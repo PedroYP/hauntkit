@@ -22,5 +22,13 @@
   "viewer.capability.domOverlay.label": "on-screen controls",
   "viewer.capability.cameraAccess.label": "camera access",
   "viewer.capability.geolocation.label": "location",
-  "viewer.capability.orientation.label": "compass"
+  "viewer.capability.orientation.label": "compass",
+  "viewer.preview.reason.requested.legend": "3D view requested in the address (?preview).",
+  "viewer.ar.denied.legend": "Camera not allowed: showing the 3D view.",
+  "viewer.ar.failed.legend": "AR could not start: showing the 3D view.",
+  "viewer.exit.label": "Exit",
+  "viewer.scan.move.hint": "Move the phone slowly over a surface",
+  "viewer.scan.tap.hint": "Tap to place it here",
+  "viewer.scan.needVertical.hint": "Point at a wall and move slowly",
+  "viewer.tracking.lost.hint": "Lost track: point back where you were"
 }

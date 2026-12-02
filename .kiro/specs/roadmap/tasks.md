@@ -7,7 +7,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R1, R2, R9, R12_
 - [x] 2. Viewer bootstrap: createARApp, capability object, preview adapter, i18n, themes, hello-ar
   - _Requirements: R3, R4_
-- [ ] 3. Real AR: WebXR adapter, stage machine, placement, IWER emulation, GitHub Pages workflow
+- [x] 3. Real AR: WebXR adapter, stage machine, placement, IWER emulation, GitHub Pages workflow
   - _Requirements: R3, R4, R10_
 - [ ] 4. Diagnostics, device MCP server and phone test session skill
   - _Requirements: R9_

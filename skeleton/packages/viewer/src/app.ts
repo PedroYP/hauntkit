@@ -2,14 +2,16 @@
  * createARApp: the single entry point of an AR app built on HauntKit.
  *
  * It validates the manifest, resolves language, theme and capabilities,
- * picks a platform adapter, sets up modules in dependency order, and calls
- * the app's lifecycle hooks. Platform APIs are only touched by adapters.
+ * picks a platform adapter, sets up modules in dependency order, runs the
+ * stage and placement rules, and calls the app's lifecycle hooks. Platform
+ * APIs are only touched by adapters.
  */
 import {
   DirectionalLight,
   Group,
   HemisphereLight,
   PerspectiveCamera,
+  Quaternion,
   Scene,
   WebGLRenderer,
 } from 'three';
@@ -30,6 +32,7 @@ import {
   type ThemeInput,
 } from './config.ts';
 import { createEventLog, type EventLog } from './events.ts';
+import { acceptsSurface, faceUserYaw, yawQuat } from './geometry.ts';
 import enStrings from './i18n/locales/en.json';
 import esStrings from './i18n/locales/es.json';
 import {
@@ -42,15 +45,37 @@ import {
 } from './i18n/strings.ts';
 import { createDispatcher, type HookError } from './lifecycle.ts';
 import { orderModules, type ModuleDescriptor } from './modules.ts';
-import type { FrameInfo, PlacementEvent, PlatformAdapter } from './platform/adapter.ts';
+import {
+  INITIAL_PLACEMENT,
+  reducePlacement,
+  type PlacementInput,
+  type PlacementState,
+  type Stage,
+} from './placement.ts';
+import type {
+  AdapterHost,
+  Candidate,
+  FrameInfo,
+  PlacementEvent,
+  PlatformAdapter,
+  Pose,
+} from './platform/adapter.ts';
 import { PreviewAdapter } from './platform/preview.ts';
-import { choosePlatform, readUrlFlags, type PlatformChoice } from './platform/select.ts';
+import {
+  choosePlatform,
+  readUrlFlags,
+  type PlatformChoice,
+  type PreviewReason,
+} from './platform/select.ts';
+import { WebXRAdapter } from './platform/webxr.ts';
 import { applyTheme } from './theme.ts';
+import { createHud } from './ui/hud.ts';
+import { createReticle } from './ui/reticle.ts';
 import { renderErrorScreen, renderStartScreen } from './ui/start-screen.ts';
 
 export const VIEWER_STRINGS: Dictionaries = { en: enStrings, es: esStrings };
 
-export type Stage = 'intro' | 'scanning' | 'experience';
+export type { Stage } from './placement.ts';
 
 export interface ViewerModule extends ModuleDescriptor {
   setup?(ctx: ARAppContext): void | Promise<void>;
@@ -68,10 +93,10 @@ export interface ARAppHooks {
   onExit?(ctx: ARAppContext): void;
 }
 
-/** Factory for platform adapters that are not built in (WebXR, emulator). */
+/** Factories for adapters that are not always loaded. */
 export interface AdapterFactories {
-  webxr?: () => PlatformAdapter;
-  emulated?: () => PlatformAdapter;
+  webxr?: (request: Manifest['capabilities']) => PlatformAdapter;
+  emulated?: (request: Manifest['capabilities']) => Promise<PlatformAdapter>;
 }
 
 export interface ARAppConfig extends ARAppHooks {
@@ -95,22 +120,26 @@ export interface ARAppContext {
   readonly renderer: WebGLRenderer;
   /** Follows the placement anchor. */
   readonly anchorRoot: Group;
-  /** Where apps add their content (child of anchorRoot). */
+  /** Where apps add their content (child of anchorRoot). Metres, +Y up, +Z faces the user. */
   readonly content: Group;
   readonly overlay: HTMLElement;
-  readonly choice: PlatformChoice;
+  choice(): PlatformChoice;
   capabilities(): Capabilities;
   requirements(): RequirementResult;
   tier(): DeviceTier;
   stage(): Stage;
   placed(): boolean;
+  /** Whether the current placement is kept by a platform anchor. */
+  anchored(): boolean;
   lastError(): HookError | undefined;
-  /** Starts the chosen platform (called by the start button). */
+  /** Starts the chosen platform (called by the start button, inside the user gesture). */
   start(): Promise<void>;
-  /** Removes the placement and calls onReset. */
+  /** Removes the placement, returns to scanning and calls onReset. */
   reset(): void;
-  /** Stops the platform and calls onExit. */
+  /** Stops the platform, returns to the intro and calls onExit. */
   exit(): Promise<void>;
+  /** A UI mode that owns touches (menus, tools) must capture placement while open. */
+  setCapture(owner: string, active: boolean): void;
 }
 
 function storedLanguage(): string | null {
@@ -147,6 +176,10 @@ function hardware(): { memoryGB?: number; cores?: number } {
   };
 }
 
+function failureReason(err: unknown): PreviewReason {
+  return err instanceof DOMException && err.name === 'NotAllowedError' ? 'denied' : 'failed';
+}
+
 export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   const container = config.container ?? document.body;
 
@@ -162,13 +195,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
 
   const flags = readUrlFlags(window.location.search);
   const dictionaries = mergeDictionaries(VIEWER_STRINGS, config.strings ?? {});
-  const lang = resolveLanguage({
-    available: Object.keys(dictionaries),
-    query: flags.lang,
-    stored: storedLanguage(),
-    browser: navigator.languages,
-  });
-  const i18n = createTranslator(dictionaries, lang);
+  const i18n = createTranslator(
+    dictionaries,
+    resolveLanguage({
+      available: Object.keys(dictionaries),
+      query: flags.lang,
+      stored: storedLanguage(),
+      browser: navigator.languages,
+    }),
+  );
   i18n.onChange((next) => {
     storeLanguage(next);
     document.documentElement.lang = next;
@@ -181,23 +216,37 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     events.push('hook-error', { hook: e.hook, message: e.message }),
   );
 
+  const factories: Required<AdapterFactories> = {
+    webxr: config.adapters?.webxr ?? ((request) => new WebXRAdapter(request)),
+    emulated:
+      config.adapters?.emulated ??
+      (async (request) => (await import('./platform/emulated.ts')).createEmulatedAdapter(request)),
+  };
+
+  // The emulator must install its WebXR runtime before anything probes navigator.xr.
+  const emulatedAdapter =
+    flags.emulate && !flags.forcePreview
+      ? await factories.emulated(manifest.capabilities)
+      : undefined;
   const webxr = await probeWebXR();
-  const choice = choosePlatform({
+  let choice: PlatformChoice = choosePlatform({
     ...webxr,
-    emulate: flags.emulate && config.adapters?.emulated !== undefined,
+    emulate: emulatedAdapter !== undefined,
     forcePreview: flags.forcePreview,
-    webxrAdapter: config.adapters?.webxr !== undefined,
+    webxrAdapter: true,
   });
+
   let adapter: PlatformAdapter;
-  if (choice.platform === 'webxr' && config.adapters?.webxr) adapter = config.adapters.webxr();
-  else if (choice.platform === 'emulated' && config.adapters?.emulated)
-    adapter = config.adapters.emulated();
+  if (choice.platform === 'emulated' && emulatedAdapter) adapter = emulatedAdapter;
+  else if (choice.platform === 'webxr') adapter = factories.webxr(manifest.capabilities);
   else adapter = new PreviewAdapter();
   events.setMode(choice.platform);
   events.push('platform', { platform: choice.platform, reason: choice.reason ?? null });
 
   let capabilities = adapter.capabilities();
   let requirements = evaluateRequirements(capabilities, manifest.capabilities, manifest.fallback);
+  // AR support was probed but the session has not started: treat AR as possible until it does.
+  if (choice.platform !== 'preview') requirements = { mode: 'ar', missing: [] };
   let tier = deviceTier({ caps: capabilities, ...hardware() });
 
   const renderer = new WebGLRenderer({
@@ -229,21 +278,173 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   anchorRoot.add(content);
   scene.add(anchorRoot);
 
+  const reticle = createReticle();
+  reticle.setColors(theme.accent, '#82b1ff');
+  scene.add(reticle.object);
+
   const overlay = document.createElement('div');
   overlay.className = 'hk-overlay';
   container.appendChild(overlay);
 
-  let stage: Stage = 'intro';
-  let placed = false;
-  const setStage = (next: Stage): void => {
-    stage = next;
-    document.body.dataset.stage = next;
-    events.push('stage', { stage: next });
-  };
-  document.body.dataset.stage = stage;
+  let placement: PlacementState = INITIAL_PLACEMENT;
+  let anchored = false;
+  let switching = false;
+  let lastCandidate: Candidate | undefined;
+  document.body.dataset.stage = placement.stage;
   document.body.dataset.platform = choice.platform;
 
   const modules = orderModules(config.modules ?? []);
+
+  // `ctx` is declared further down; the closures below only run after that.
+
+  const hud = createHud(overlay, {
+    i18n,
+    onExit: () => void ctx.exit(),
+    onControlTouch: (nowMs) => dispatchPlacement({ type: 'controlTouch', nowMs }),
+  });
+
+  function dispatchPlacement(input: PlacementInput): void {
+    const before = placement.stage;
+    const result = reducePlacement(placement, input);
+    placement = result.state;
+    for (const effect of result.effects) {
+      if (effect === 'requestPlacement') {
+        events.push('place-request');
+        adapter.requestPlacement();
+      } else {
+        adapter.clearPlacement();
+      }
+    }
+    if (placement.stage !== before) {
+      document.body.dataset.stage = placement.stage;
+      events.push('stage', { stage: placement.stage });
+    }
+  }
+
+  const setPose = (pose: Pose): void => {
+    const [x, y, z] = pose.position;
+    const [qx, qy, qz, qw] = pose.orientation;
+    anchorRoot.position.set(x, y, z);
+    anchorRoot.quaternion.set(qx, qy, qz, qw);
+  };
+
+  const host: AdapterHost = {
+    renderer,
+    scene,
+    camera,
+    overlay,
+    acceptCandidate: (orientation) => acceptsSurface(manifest.placement.surface, orientation),
+    onFrame: (frame) => {
+      const present = frame.candidate !== undefined;
+      if (present !== (lastCandidate !== undefined)) {
+        events.push('candidate', { present, orientation: frame.candidate?.orientation ?? null });
+        dispatchPlacement({ type: 'candidate', present });
+      }
+      lastCandidate = frame.candidate;
+      const scanning = placement.stage === 'scanning';
+      reticle.update(frame.candidate, scanning && frame.tracking !== 'lost');
+      if (scanning) {
+        if (frame.tracking === 'lost') hud.setHint('viewer.tracking.lost.hint');
+        else if (present) hud.setHint('viewer.scan.tap.hint');
+        else
+          hud.setHint(
+            manifest.placement.surface === 'vertical'
+              ? 'viewer.scan.needVertical.hint'
+              : 'viewer.scan.move.hint',
+          );
+      } else {
+        hud.setHint(undefined);
+      }
+      for (const m of modules) {
+        if (!m.onFrame) continue;
+        try {
+          m.onFrame(ctx, frame);
+        } catch (err) {
+          events.push('module-error', {
+            module: m.id,
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+      if (placement.placed) dispatcher.call('onFrame', ctx, frame);
+    },
+    onSelect: (nowMs) => {
+      events.push('select', { stage: placement.stage, candidate: placement.candidate });
+      dispatchPlacement({ type: 'select', nowMs });
+    },
+    onPlace: (event) => {
+      setPose(event.pose);
+      // Face the user: yaw only, expressed in the anchor's frame so it follows the anchor.
+      const yaw = event.viewer ? faceUserYaw(event.pose.position, event.viewer.position) : 0;
+      const [yx, yy, yz, yw] = yawQuat(yaw);
+      content.quaternion.copy(
+        anchorRoot.quaternion
+          .clone()
+          .invert()
+          .multiply(new Quaternion(yx, yy, yz, yw)),
+      );
+      anchorRoot.visible = true;
+      anchored = event.anchored;
+      events.push('placed', {
+        surface: event.surface,
+        simulated: event.simulated,
+        anchored: event.anchored,
+      });
+      dispatchPlacement({ type: 'placed' });
+      dispatcher.call('onPlace', ctx, event);
+    },
+    onPlaceFailed: (reason) => {
+      events.push('place-failed', { reason });
+      dispatchPlacement({ type: 'placeFailed' });
+    },
+    onAnchorPose: (pose) => setPose(pose),
+    onSessionEnd: (reason) => {
+      events.push('session-end', { reason });
+      if (switching) return;
+      returnToIntro();
+    },
+  };
+
+  function returnToIntro(): void {
+    dispatchPlacement({ type: 'exit' });
+    anchorRoot.visible = false;
+    reticle.update(undefined, false);
+    hud.hide();
+    renderer.setAnimationLoop(null);
+    dispatcher.call('onExit', ctx);
+    renderStartScreen(ctx, { onStart: () => void ctx.start() });
+  }
+
+  async function startPreview(
+    reason: PreviewReason,
+    missing: readonly string[] = [],
+  ): Promise<void> {
+    adapter = new PreviewAdapter();
+    choice = { platform: 'preview', reason };
+    events.setMode('preview');
+    document.body.dataset.platform = 'preview';
+    capabilities = adapter.capabilities();
+    requirements = evaluateRequirements(capabilities, manifest.capabilities, manifest.fallback);
+    await adapter.start(host);
+    hud.show();
+    if (reason === 'missing') {
+      hud.notice(
+        'viewer.preview.reason.missing.legend',
+        {
+          features: missing.map((c) => i18n.t(`viewer.capability.${c}.label`)).join(', '),
+        },
+        6000,
+      );
+    } else {
+      hud.notice(
+        reason === 'denied' ? 'viewer.ar.denied.legend' : 'viewer.ar.failed.legend',
+        {},
+        6000,
+      );
+    }
+    dispatchPlacement({ type: 'start', platform: 'preview' });
+    dispatcher.call('onStart', ctx);
+  }
 
   const ctx: ARAppContext = {
     manifest,
@@ -256,66 +457,66 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     anchorRoot,
     content,
     overlay,
-    choice,
+    choice: () => choice,
     capabilities: () => capabilities,
     requirements: () => requirements,
     tier: () => tier,
-    stage: () => stage,
-    placed: () => placed,
+    stage: () => placement.stage,
+    placed: () => placement.placed,
+    anchored: () => anchored,
     lastError: () => dispatcher.lastError(),
     async start() {
       if (requirements.mode === 'unsupported') return;
-      setStage(choice.platform === 'preview' ? 'experience' : 'scanning');
-      await adapter.start({
-        renderer,
-        scene,
-        camera,
-        overlay,
-        onFrame: (frame) => {
-          for (const m of modules) {
-            if (!m.onFrame) continue;
-            try {
-              m.onFrame(ctx, frame);
-            } catch (err) {
-              events.push('module-error', {
-                module: m.id,
-                message: err instanceof Error ? err.message : String(err),
-              });
-            }
-          }
-          dispatcher.call('onFrame', ctx, frame);
-        },
-        onPlace: (placement) => {
-          const [x, y, z] = placement.pose.position;
-          const [qx, qy, qz, qw] = placement.pose.orientation;
-          anchorRoot.position.set(x, y, z);
-          anchorRoot.quaternion.set(qx, qy, qz, qw);
-          anchorRoot.visible = true;
-          placed = true;
-          setStage('experience');
-          events.push('placed', { surface: placement.surface, simulated: placement.simulated });
-          dispatcher.call('onPlace', ctx, placement);
-        },
-      });
+      const ar = adapter.kind !== 'preview';
+      try {
+        // No await before adapter.start(): WebXR needs the user gesture.
+        await adapter.start(host);
+      } catch (err) {
+        events.push('session-failed', {
+          message: err instanceof Error ? err.message : String(err),
+        });
+        if (ar && manifest.fallback === 'preview') await startPreview(failureReason(err));
+        else renderStartScreen(ctx, { onStart: () => void ctx.start() });
+        return;
+      }
       capabilities = adapter.capabilities();
       requirements = evaluateRequirements(capabilities, manifest.capabilities, manifest.fallback);
-      const nextTier = deviceTier({ caps: capabilities, ...hardware() });
-      if (nextTier !== tier) tier = nextTier;
+      if (ar) {
+        events.push('session-start', { capabilities: { ...capabilities } });
+        if (requirements.mode !== 'ar') {
+          switching = true;
+          await adapter.stop();
+          switching = false;
+          if (requirements.mode === 'preview') await startPreview('missing', requirements.missing);
+          else renderStartScreen(ctx, { onStart: () => void ctx.start() });
+          return;
+        }
+      }
+      tier = deviceTier({ caps: capabilities, ...hardware() });
+      hud.show();
+      dispatchPlacement({ type: 'start', platform: adapter.kind });
       dispatcher.call('onStart', ctx);
       dispatcher.call('onQualityChange', ctx, tier);
     },
     reset() {
-      placed = false;
       anchorRoot.visible = false;
+      anchored = false;
       events.push('reset');
+      dispatchPlacement({ type: 'reset' });
+      if (adapter.kind === 'preview') adapter.requestPlacement();
       dispatcher.call('onReset', ctx);
     },
     async exit() {
+      if (adapter.kind === 'preview') {
+        await adapter.stop();
+        returnToIntro();
+        return;
+      }
+      // Ending the session fires onSessionEnd, which returns to the intro.
       await adapter.stop();
-      for (const m of [...modules].reverse()) m.dispose?.();
-      setStage('intro');
-      events.push('exit');
-      dispatcher.call('onExit', ctx);
+    },
+    setCapture(owner, active) {
+      dispatchPlacement({ type: 'capture', owner, active });
     },
   };
 
@@ -333,11 +534,22 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
 
   renderStartScreen(ctx, { onStart: () => void ctx.start() });
 
+  // In the emulator there is no touch screen: a click on the scene is the tap.
+  if (choice.platform === 'emulated') {
+    renderer.domElement.addEventListener('click', () => host.onSelect(performance.now()));
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) host.onSelect(performance.now());
+    });
+  }
+
   if (import.meta.env?.DEV) {
     (window as Window & { __hk?: unknown }).__hk = {
       state: () => ({
-        stage,
-        placed,
+        stage: placement.stage,
+        placed: placement.placed,
+        pending: placement.pending,
+        candidate: placement.candidate,
+        anchored,
         platform: choice.platform,
         reason: choice.reason ?? null,
         tier,
@@ -347,6 +559,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         lastError: dispatcher.lastError() ?? null,
       }),
       events: () => events.all(),
+      /** Same as a tap in the scene (useful over CDP, where taps cannot be sent). */
+      place: () => host.onSelect(performance.now()),
+      reset: () => ctx.reset(),
       ctx,
     };
   }

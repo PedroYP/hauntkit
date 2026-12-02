@@ -38,6 +38,18 @@ Hooks were created with Kiro's hook tool, so the files follow the current `versi
 
 Spec `viewer-core/` (requirements with EARS clauses, design with the module map, tasks with property IDs P1 to P8) drove the implementation; every property became a fast-check test.
 
+### Added in T03
+
+- Spec `viewer-ar/`: requirements for session, stages, placement, emulation and publishing; a sequence diagram in the design; properties P1 to P5 turned into fast-check tests over random sequences of taps, captures and outcomes.
+- The agent tested on the phone itself:
+  - it pressed "Start AR" over CDP as a user gesture;
+  - it waited for a candidate;
+  - it read the event log back.
+
+  It found and fixed three bugs with the desktop emulator first (FN-007).
+
+- Workflows for CI and GitHub Pages are written but not pushed, following the rule to ask before publishing.
+
 ## Not yet used (planned)
 
 Custom agents (`ar-guide`, `asset-artist`), skills (`device-test-session` and authoring skills), MCP servers (`hauntkit-device`, Context7, optional Blender), a Power, and Stop hooks with `confirmCommand` for milestone phone tests.

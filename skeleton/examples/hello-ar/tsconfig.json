@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["webxr", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.json", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.json", "e2e/**/*.ts", "vite.config.ts"]
 }

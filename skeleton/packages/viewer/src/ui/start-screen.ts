@@ -1,11 +1,11 @@
 /**
  * Intro stage: shown before the scene, so it may use the full screen.
  * It states what the app needs, why the 3D view is used when AR is not
- * available, and how camera images are handled. Replaced by the level bar
- * once the experience starts.
+ * available, and how camera images are handled.
  */
 import type { ARAppContext } from '../app.ts';
 import type { Capability } from '../config.ts';
+import type { PreviewReason } from '../platform/select.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -22,14 +22,26 @@ function capabilityList(ctx: ARAppContext, missing: readonly Capability[]): stri
   return missing.map((c) => ctx.i18n.t(`viewer.capability.${c}.label`)).join(', ');
 }
 
+const REASON_KEY: Record<PreviewReason, string> = {
+  noXr: 'viewer.preview.reason.noXr.legend',
+  noAr: 'viewer.preview.reason.noAr.legend',
+  requested: 'viewer.preview.reason.requested.legend',
+  missing: 'viewer.preview.reason.missing.legend',
+  denied: 'viewer.ar.denied.legend',
+  failed: 'viewer.ar.failed.legend',
+};
+
 export function renderStartScreen(ctx: ARAppContext, actions: { onStart: () => void }): void {
+  ctx.overlay.querySelector('.hk-start')?.remove();
   const screen = el('section', 'hk-start');
   screen.setAttribute('aria-labelledby', 'hk-start-title');
   ctx.overlay.appendChild(screen);
 
   const paint = (): void => {
+    if (!screen.isConnected) return;
     const { t } = ctx.i18n;
     const req = ctx.requirements();
+    const choice = ctx.choice();
     screen.replaceChildren();
 
     const title = el('h1', 'hk-start__title', t(ctx.manifest.title));
@@ -46,20 +58,14 @@ export function renderStartScreen(ctx: ARAppContext, actions: { onStart: () => v
         ),
       );
     } else {
-      const ar = ctx.choice.platform !== 'preview';
-      if (!ar) {
-        const reason = ctx.choice.reason ?? 'noAr';
-        const key =
-          req.missing.length > 0
-            ? 'viewer.preview.reason.missing.legend'
-            : reason === 'noXr'
-              ? 'viewer.preview.reason.noXr.legend'
-              : 'viewer.preview.reason.noAr.legend';
+      const ar = choice.platform !== 'preview';
+      if (ar) {
+        screen.appendChild(el('p', 'hk-start__body', t('viewer.camera.permission.body')));
+      } else {
+        const key = REASON_KEY[choice.reason ?? 'noAr'];
         screen.appendChild(
           el('p', 'hk-start__legend', t(key, { features: capabilityList(ctx, req.missing) })),
         );
-      } else {
-        screen.appendChild(el('p', 'hk-start__body', t('viewer.camera.permission.body')));
       }
       const start = el(
         'button',
@@ -67,6 +73,7 @@ export function renderStartScreen(ctx: ARAppContext, actions: { onStart: () => v
         t(ar ? 'viewer.start.ar.label' : 'viewer.start.preview.label'),
       );
       start.type = 'button';
+      start.dataset.hkControl = '';
       start.addEventListener('click', () => {
         screen.remove();
         actions.onStart();
@@ -88,7 +95,13 @@ export function renderStartScreen(ctx: ARAppContext, actions: { onStart: () => v
   };
 
   paint();
-  ctx.i18n.onChange(paint);
+  const unsubscribe = ctx.i18n.onChange(paint);
+  new MutationObserver((_, observer) => {
+    if (!screen.isConnected) {
+      unsubscribe();
+      observer.disconnect();
+    }
+  }).observe(ctx.overlay, { childList: true });
 }
 
 export function renderErrorScreen(container: HTMLElement, message: string): void {

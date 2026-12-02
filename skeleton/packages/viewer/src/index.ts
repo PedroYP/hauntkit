@@ -38,6 +38,18 @@ export type { Capability, Manifest, ManifestInput, Theme, ThemeInput } from './c
 export { createEventLog, DEFAULT_EVENT_CAPACITY } from './events.ts';
 export type { EventLog, ViewerEvent } from './events.ts';
 export {
+  acceptsSurface,
+  distance,
+  faceUserYaw,
+  normalY,
+  quatConjugate,
+  quatMultiply,
+  rotate,
+  surfaceOrientation,
+  yawQuat,
+} from './geometry.ts';
+export type { Quat, SurfaceOrientation, Vec3 } from './geometry.ts';
+export {
   BUDGETS,
   checkStrings,
   createTranslator,
@@ -50,14 +62,24 @@ export type { Dictionaries, Dictionary, StringProblem, Translator } from './i18n
 export { createDispatcher, HOOK_NAMES } from './lifecycle.ts';
 export type { HookError } from './lifecycle.ts';
 export { ModuleGraphError, orderModules } from './modules.ts';
+export { canPlace, CONTROL_GUARD_MS, INITIAL_PLACEMENT, reducePlacement } from './placement.ts';
+export type { PlacementEffect, PlacementInput, PlacementState } from './placement.ts';
 export type {
   AdapterHost,
+  Candidate,
   FrameInfo,
   PlacementEvent,
   PlatformAdapter,
   Pose,
+  TrackingState,
 } from './platform/adapter.ts';
-export { PREVIEW_TABLE_HEIGHT_M, PreviewAdapter } from './platform/preview.ts';
+export {
+  buildPreviewEnvironment,
+  PREVIEW_TABLE_HEIGHT_M,
+  PreviewAdapter,
+} from './platform/preview.ts';
 export { choosePlatform, readUrlFlags } from './platform/select.ts';
 export type { PlatformChoice, PlatformProbe, PreviewReason } from './platform/select.ts';
+export { WebXRAdapter } from './platform/webxr.ts';
+export type { WebXRAdapterOptions } from './platform/webxr.ts';
 export { applyTheme, THEME_VARIABLES, themeToCssVariables } from './theme.ts';

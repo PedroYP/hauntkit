@@ -87,3 +87,38 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (tests, bundle size, canvas size and state read over CDP on the phone) and verified (screenshots of the intro and preview on the Redmi; lint, typecheck, i18n, refs and format checks).
 
 **Next.** T03: WebXR adapter, stage machine, placement with anchors, IWER emulation, GitHub Pages workflow.
+
+## 2026-12-02 · T03 · Real AR on the phone: WebXR adapter, stages, placement, emulation
+
+**What was done.**
+
+- `platform/webxr.ts`, the only file that calls WebXR:
+  - the session is requested inside the user gesture, with every feature optional (ADR-012);
+  - capabilities come from `enabledFeatures`, and depth is read only when granted;
+  - a hit-test source from the viewer space, filtered by the manifest's surface type;
+  - anchors are created inside the XR frame from that frame's hit;
+  - the scene is never drawn without a viewer pose;
+  - a session that fails is always ended.
+- `placement.ts`: a pure reducer for stages and placement. It covers "one touch, one owner": captures, a 700 ms guard after a control touch, at most one pending request, and no placement outside scanning. Taps on viewer controls cancel the WebXR select they would produce (`beforexrselect`).
+- `geometry.ts`: facing the user (yaw only, kept in the anchor's frame) and surface orientation from the hit pose.
+- A reticle coloured by orientation, a one-line hint during scanning, and an exit control.
+- Fallbacks to the 3D preview with the reason when the camera is denied, the session fails, or a required capability is missing.
+- `platform/emulated.ts` (IWER + synthetic room, lazy) and three Playwright tests on the installed Edge.
+- CI workflow (lint, typecheck, unit and property tests, i18n, logbook, format, e2e) and a GitHub Pages workflow. **Not pushed**: publishing waits for the team's go-ahead.
+
+**Decisions.** ADR-013: desktop AR emulation with IWER and Playwright on the installed Edge.
+
+**Findings.**
+
+- The emulator caught three bugs before the phone did (FN-007). The phone session then worked on the first attempt (FN-006):
+  - hit-test, anchors, planes, light and DOM overlay granted;
+  - a real tap placed the cube, anchored, 29 ms after the select;
+  - later taps were correctly ignored.
+- Hit-test candidates flicker: 14 changes in about 130 s. T06 will add a short grace period.
+- A screen capture taken during automation recorded personal notifications. It was deleted, and the tools now capture only when Chrome is in focus, preferring page-only captures (FN-005). This became a rule for the device MCP (T04).
+
+**Numbers.** 73 unit and property tests and 3 end-to-end tests, all passing. 8 new placement and geometry properties (P1 to P5 of the viewer-ar spec).
+
+**Evidence:** measured (event log read over CDP from the phone; test counts) and verified (emulated AR flow end to end in Edge; lint, typecheck and format). The visual check of the cube on the phone is **not verified** by the agent and is left to the person holding the phone.
+
+**Next.** T04: diagnostics, the device MCP server (with the capture rules from FN-005) and the phone test session skill.

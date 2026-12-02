@@ -1,7 +1,8 @@
 /**
  * 3D preview adapter: the same scene without AR, for iPhone, desktop and any
  * device without WebXR `immersive-ar`. It simulates a floor and a table and
- * places the content on the table so apps receive the same `onPlace` call.
+ * places the content on the table when asked, so apps receive the same
+ * `onPlace` call as in AR.
  */
 import {
   BoxGeometry,
@@ -14,13 +15,13 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { previewCapabilities, type Capabilities } from '../capabilities.ts';
-import type { AdapterHost, PlatformAdapter } from './adapter.ts';
+import type { AdapterHost, PlatformAdapter, Pose } from './adapter.ts';
 
 /** Table top height in metres (a common desk height). */
 export const PREVIEW_TABLE_HEIGHT_M = 0.75;
 const TABLE_SIZE_M: readonly [number, number] = [1.2, 0.7];
 
-function buildEnvironment(): Group {
+export function buildPreviewEnvironment(): Group {
   const env = new Group();
   env.name = 'hk-preview-environment';
 
@@ -56,6 +57,7 @@ export class PreviewAdapter implements PlatformAdapter {
   private readonly onResize = (): void => this.resize();
   private lastTimeMs = 0;
   private lastCostMs = 0;
+  private placeRequested = false;
 
   capabilities(): Capabilities {
     return previewCapabilities({
@@ -67,11 +69,12 @@ export class PreviewAdapter implements PlatformAdapter {
   async start(host: AdapterHost): Promise<void> {
     this.host = host;
     const { renderer, scene, camera } = host;
-    scene.background = new Color(
-      getComputedStyle(document.documentElement).getPropertyValue('--hk-background') || '#0b0b12',
-    );
+    const bg = getComputedStyle(document.documentElement)
+      .getPropertyValue('--hk-background')
+      .trim();
+    scene.background = new Color(bg === '' ? '#0b0b12' : bg);
 
-    this.environment = buildEnvironment();
+    this.environment = buildPreviewEnvironment();
     scene.add(this.environment);
 
     camera.position.set(0.9, 1.35, 1.25);
@@ -85,14 +88,24 @@ export class PreviewAdapter implements PlatformAdapter {
 
     window.addEventListener('resize', this.onResize);
     this.resize();
-
-    host.onPlace({
-      pose: { position: [0, PREVIEW_TABLE_HEIGHT_M, 0], orientation: [0, 0, 0, 1] },
-      surface: 'table',
-      simulated: true,
-    });
-
     renderer.setAnimationLoop((time: number) => this.frame(time));
+  }
+
+  requestPlacement(): void {
+    this.placeRequested = true;
+  }
+
+  clearPlacement(): void {
+    this.placeRequested = false;
+  }
+
+  private viewerPose(): Pose {
+    const c = this.host?.camera;
+    if (!c) return { position: [0, 1.4, 1], orientation: [0, 0, 0, 1] };
+    return {
+      position: [c.position.x, c.position.y, c.position.z],
+      orientation: [c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w],
+    };
   }
 
   private frame(timeMs: number): void {
@@ -102,7 +115,18 @@ export class PreviewAdapter implements PlatformAdapter {
     const deltaMs = this.lastTimeMs === 0 ? 16 : Math.min(100, timeMs - this.lastTimeMs);
     this.lastTimeMs = timeMs;
     this.controls?.update();
-    host.onFrame({ timeMs, deltaMs, loopCostMs: this.lastCostMs });
+    const viewer = this.viewerPose();
+    if (this.placeRequested) {
+      this.placeRequested = false;
+      host.onPlace({
+        pose: { position: [0, PREVIEW_TABLE_HEIGHT_M, 0], orientation: [0, 0, 0, 1] },
+        viewer,
+        surface: 'table',
+        simulated: true,
+        anchored: true,
+      });
+    }
+    host.onFrame({ timeMs, deltaMs, loopCostMs: this.lastCostMs, tracking: 'tracking', viewer });
     host.renderer.render(host.scene, host.camera);
     this.lastCostMs = performance.now() - started;
   }

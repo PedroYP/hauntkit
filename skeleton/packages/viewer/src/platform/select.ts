@@ -4,7 +4,13 @@
  */
 import type { Platform } from '../capabilities.ts';
 
-export type PreviewReason = 'noXr' | 'noAr' | 'missing' | 'requested';
+/**
+ * Why the 3D preview is used instead of AR.
+ * noXr: no WebXR in this browser · noAr: WebXR without immersive-ar ·
+ * requested: ?preview in the URL · missing: a required capability was not granted ·
+ * denied: camera permission refused · failed: the AR session could not start.
+ */
+export type PreviewReason = 'noXr' | 'noAr' | 'requested' | 'missing' | 'denied' | 'failed';
 
 export interface PlatformChoice {
   platform: Platform;
@@ -17,11 +23,11 @@ export interface PlatformProbe {
   hasWebXR: boolean;
   /** `navigator.xr.isSessionSupported('immersive-ar')` resolved true. */
   arSupported: boolean;
-  /** `?emulate` is present and an emulator adapter is registered. */
+  /** `?emulate` is present and an emulator adapter is available. */
   emulate: boolean;
   /** `?preview` forces the 3D preview (useful on a phone to compare). */
   forcePreview: boolean;
-  /** A WebXR adapter is registered with the viewer. */
+  /** A WebXR adapter is available. */
   webxrAdapter: boolean;
 }
 

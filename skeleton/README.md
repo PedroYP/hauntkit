@@ -2,11 +2,11 @@
 
 Everything an AR app reuses lives here. Apps in `apps/` depend on these packages and never the other way round.
 
-| Path                | Status                            | What it gives you                                                                                                                                      |
-| ------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/viewer`   | core done (T02); WebXR next (T03) | `createARApp(config)`, capability object, platform adapters (3D preview now, WebXR in T03), lifecycle hooks, modules, i18n with length budgets, themes |
-| `tools/doctor`      | done (T01)                        | `npm run doctor`: phone, ARCore, Chrome, ffmpeg, Blender, NVIDIA GPU and the capability tiers this machine supports                                    |
-| `examples/hello-ar` | done (T02)                        | The smallest app: a 10 cm cube with labelled faces                                                                                                     |
+| Path                | Status                         | What it gives you                                                                                                                                                                                                  |
+| ------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/viewer`   | AR and preview done (T02, T03) | `createARApp(config)`, capability object, platform adapters (WebXR, 3D preview, desktop emulation with `?emulate`), stage and placement rules, reticle, lifecycle hooks, modules, i18n with length budgets, themes |
+| `tools/doctor`      | done (T01)                     | `npm run doctor`: phone, ARCore, Chrome, ffmpeg, Blender, NVIDIA GPU and the capability tiers this machine supports                                                                                                |
+| `examples/hello-ar` | done (T02, T03)                | The smallest app: a 10 cm cube with labelled faces; e2e tests in `e2e/`                                                                                                                                            |
 
 ## The smallest app
 

@@ -22,5 +22,13 @@
   "viewer.capability.domOverlay.label": "controles en pantalla",
   "viewer.capability.cameraAccess.label": "acceso a la cámara",
   "viewer.capability.geolocation.label": "ubicación",
-  "viewer.capability.orientation.label": "brújula"
+  "viewer.capability.orientation.label": "brújula",
+  "viewer.preview.reason.requested.legend": "Vista 3D pedida en la dirección (?preview).",
+  "viewer.ar.denied.legend": "Sin permiso de cámara: ves la vista 3D.",
+  "viewer.ar.failed.legend": "No se pudo iniciar la AR: ves la vista 3D.",
+  "viewer.exit.label": "Salir",
+  "viewer.scan.move.hint": "Mueve el celular despacio sobre una superficie",
+  "viewer.scan.tap.hint": "Toca para colocarlo aquí",
+  "viewer.scan.needVertical.hint": "Apunta a una pared y muévete despacio",
+  "viewer.tracking.lost.hint": "Se perdió el seguimiento: vuelve a apuntar allí"
 }

@@ -31,3 +31,15 @@ All 14 DOIs in [sources.md](sources.md) were resolved through Crossref, and the 
 Through `adb forward` and the Chrome DevTools Protocol, Kiro pressed the start button on the phone, read the viewer's internal state (stage, platform, tier, capabilities, last error) and captured the screen, without anyone touching the phone. This is the base of the device MCP server (T04).
 
 - **Evidence:** verified on 2026-12-02 ([FN-003](field-notes.md#fn-003--driving-the-phone-from-the-workstation)).
+
+## M-006 · AR on the phone worked on the first attempt
+
+The same WebXR adapter runs against an emulated room on the desktop (IWER) and against ARCore on the phone. The emulator exposed three bugs, so the first real session granted hit-test, anchors, planes and light, and placed an anchored cube 29 ms after a tap.
+
+- **Evidence:** measured on 2026-12-02 ([FN-006](field-notes.md#fn-006--first-ar-session-on-the-phone-hello-ar-webxr-adapter), [FN-007](field-notes.md#fn-007--bugs-the-emulator-found-before-the-phone-did)); `skeleton/examples/hello-ar/e2e/stages.spec.ts`.
+
+## M-007 · "One touch, one owner" holds on a real device
+
+Taps after placement were ignored, a tap on a control never places content (`beforexrselect` plus a 700 ms guard), and the rules are checked by properties over random sequences of taps, captures and results.
+
+- **Evidence:** measured (FN-006: 5 later selects ignored) and verified (`placement.test.ts`, properties P1 to P3).

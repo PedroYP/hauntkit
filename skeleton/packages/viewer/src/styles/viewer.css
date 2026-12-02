@@ -50,6 +50,12 @@ body {
   pointer-events: auto;
 }
 
+/* The desktop emulator moves the canvas into its own high-z-index container;
+   the viewer UI must stay on top of it. */
+body[data-platform='emulated'] .hk-overlay {
+  z-index: 2147483000;
+}
+
 /* Intro stage: before the scene, full screen is allowed. */
 .hk-start {
   position: absolute;
@@ -133,6 +139,48 @@ body {
 .hk-button[aria-pressed='true'] {
   border-color: var(--hk-accent);
   color: var(--hk-accent-2);
+}
+
+/* In-session HUD (replaced by the level bar in T05). Nothing covers the middle of the scene. */
+.hk-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hk-hud[hidden] {
+  display: none;
+}
+
+.hk-hud > * {
+  pointer-events: auto;
+}
+
+.hk-hud__exit {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  background: var(--hk-panel);
+}
+
+.hk-hud__line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--hk-radius);
+  background: var(--hk-panel);
+  color: var(--hk-text);
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+
+.hk-hud__line--notice {
+  outline: 2px solid var(--hk-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

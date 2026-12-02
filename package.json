@@ -17,6 +17,7 @@
   "scripts": {
     "doctor": "node --experimental-strip-types --disable-warning=ExperimentalWarning skeleton/tools/doctor/src/cli.ts",
     "test": "vitest run",
+    "e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.15.0",
     "eslint": "10.16.0",
     "fast-check": "4.11.0",

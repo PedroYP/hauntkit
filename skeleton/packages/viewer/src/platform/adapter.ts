@@ -1,15 +1,28 @@
 /**
  * The only boundary between the viewer and a platform (WebXR, the 3D
- * preview, the emulator). Modules and apps never call platform APIs directly.
+ * preview, the desktop scanning simulator). Modules and apps never call
+ * platform APIs directly.
  */
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Capabilities, Platform } from '../capabilities.ts';
+import type { SurfaceOrientation } from '../geometry.ts';
 
 export interface Pose {
   /** Position in metres, world space. */
   position: readonly [number, number, number];
   /** Orientation as a quaternion [x, y, z, w]. */
   orientation: readonly [number, number, number, number];
+}
+
+/** Coarse tracking state; Task 7 refines it into the full recovery model. */
+export type TrackingState = 'tracking' | 'limited' | 'lost';
+
+export interface Candidate {
+  /** Hit pose: local +Y is the surface normal. */
+  pose: Pose;
+  orientation: SurfaceOrientation;
+  /** Distance from the viewer, metres. */
+  distanceM: number;
 }
 
 export interface FrameInfo {
@@ -19,15 +32,24 @@ export interface FrameInfo {
   deltaMs: number;
   /** Cost of the previous loop iteration, in milliseconds. */
   loopCostMs: number;
+  tracking: TrackingState;
+  /** Viewer (camera) pose when known. */
+  viewer?: Pose;
+  /** Accepted hit under the screen centre, if any. */
+  candidate?: Candidate;
 }
 
 export interface PlacementEvent {
   /** Pose of the anchor the content root is attached to. */
   pose: Pose;
+  /** Viewer pose at placement time, used to face the content to the user. */
+  viewer?: Pose;
   /** Kind of surface the content was placed on. */
-  surface: 'floor' | 'table' | 'wall' | 'unknown';
-  /** True when the placement came from simulation (preview). */
+  surface: 'floor' | 'table' | 'wall' | 'horizontal' | 'vertical' | 'unknown';
+  /** True when the placement came from simulation (preview, simulator). */
   simulated: boolean;
+  /** True when a platform anchor keeps the pose; false means session-relative. */
+  anchored: boolean;
 }
 
 export interface AdapterHost {
@@ -36,8 +58,17 @@ export interface AdapterHost {
   camera: PerspectiveCamera;
   /** DOM layer for the viewer UI (DOM overlay root in AR). */
   overlay: HTMLElement;
+  /** Surface filter from the manifest. */
+  acceptCandidate(orientation: SurfaceOrientation): boolean;
   onFrame(frame: FrameInfo): void;
+  /** A tap in the scene (WebXR select, or a click on the simulator canvas). */
+  onSelect(nowMs: number): void;
   onPlace(event: PlacementEvent): void;
+  onPlaceFailed(reason: string): void;
+  /** The anchor moved (platform correction); the content root follows it. */
+  onAnchorPose(pose: Pose): void;
+  /** The platform ended the session (system back button, error). */
+  onSessionEnd(reason: string): void;
 }
 
 export interface PlatformAdapter {
@@ -45,4 +76,8 @@ export interface PlatformAdapter {
   capabilities(): Capabilities;
   start(host: AdapterHost): Promise<void>;
   stop(): Promise<void>;
+  /** Place at the current candidate on the next frame. */
+  requestPlacement(): void;
+  /** Forget the current anchor. */
+  clearPlacement(): void;
 }
