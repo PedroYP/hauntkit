@@ -1,0 +1,144 @@
+# Sources
+
+Annotated bibliography. Each entry says what HauntKit took from the source and where it is applied. DOIs were checked against Crossref on 2026-12-02; page numbers refer to the published PDF and were checked against the full text unless marked **not verified**.
+
+Rule IDs (`UI-…`, `TR-…`, `SF-…`) refer to [skeleton/docs/design-rules.md](../../skeleton/docs/design-rules.md) once that file exists (T05 onwards).
+
+## 1. Handheld AR design and evaluation
+
+### Jibon, Truong, Milky, Drysdale, Woodward (2025)
+
+_Synthesizing Evidence-Based AR Design Recommendations and Identifying Gaps in Practice._ VRST '25, pp. 1–11. https://doi.org/10.1145/3756884.3766012
+
+- Method: 175 recommendations from 27 papers (p. 3), grouped into 96 guidelines under 17 themes, then checked against 52 commercial handheld AR apps (p. 2).
+- Findings we design against (p. 5): only 6 of 52 apps (11.54 %) gave clear visual and auditory feedback for interactions or tracking events; only 13 (25 %) gave real-time feedback on whether the user was doing the task correctly; none optimised the interface for one-handed use. Only 38.46 % (n = 20) had any onboarding beyond basic instructions (p. 6). Privacy, safety, collaboration and accessibility are underrepresented in guidelines and practice (pp. 1–2).
+- **Applied:** the viewer ships tracking feedback, corrective guidance, a thumb-reachable bottom bar, onboarding and permission explanations as defaults, so every app built on it closes these gaps without extra work. Planned rules: tracking feedback, corrective feedback, one-hand reach, onboarding.
+
+### Derby, Aros, Chaparro (2025)
+
+_The validation of a heuristic toolkit for augmented reality: the Derby Dozen._ Frontiers in Virtual Reality. https://doi.org/10.3389/frvir.2025.1700915
+
+- 12 heuristics and 109 checklist items in an auto-scored spreadsheet (pp. 1, 6). Experts found Unboxing & Set-up, Cognitive Overload and User Interaction the most useful (p. 3).
+- Inter-rater reliability (Krippendorff's alpha) was higher than the control checklist but still modest, for example α = 0.4457 vs 0.072 and α = 0.4774 vs 0.1811 on two app/device pairs (p. 5).
+- **Applied:** `design-rules.md` is organised by these categories; evaluation (T30) uses two independent evaluators and reports agreement honestly.
+
+### Santos, Polvi, Taketomi, Yamamoto, Sandor, Kato (2015)
+
+_Toward Standard Usability Questionnaires for Handheld Augmented Reality._ IEEE Computer Graphics and Applications 35(5), pp. 66–75. https://doi.org/10.1109/MCG.2015.94
+
+- HARUS has two sub-scales: comprehensibility (understanding what the system shows) and manipulability (handling the device while doing the task) (p. 1 of the authors' manuscript).
+- **Applied:** user tests (T30) report both sub-scales separately; a Spanish translation is declared as a local adaptation.
+
+### Mulloni et al. (2012)
+
+_Experiences with the Impact of Tracking Technology in Mobile Augmented Reality Evaluations._ MobileHCI 2012 workshop paper. https://www.hci.otago.ac.nz/papers/MulloniMobileHCI2012.pdf (no DOI found in Crossref)
+
+- Participants read tracking-induced misplacement of AR arrows as intentional instructions (p. 2).
+- 16 participants, 267 tracking errors lasting 9 % of AR time, median 1.8 s; errors per level kept decreasing after a training phase (Kendall's τ = −0.82), and people changed how they held the phone to stabilise tracking (p. 3).
+- **Applied:** nothing moves in silence (any correction above a threshold is shown and announced); first-session tests run without a tutor and note grip changes.
+
+### Rovira, Fatah gen Schieck, Blume, Julier (2020)
+
+_Guidance and surroundings awareness in outdoor handheld augmented reality._ PLOS ONE 15(3): e0230518. https://doi.org/10.1371/journal.pone.0230518
+
+- Compared a map, an image preview of the next point and an arrow; their usefulness depended on distance and GPS accuracy (p. 1). Participants looked at the screen 86 ± 7.8 % of the time, and no aid could be shown to make the app safer (p. 10).
+- **Applied:** street mode by stops (ADR-006); the recovery strip shows the last good frame as a reference image when camera access is granted.
+
+### Labrie, Cheng (2020)
+
+_Adapting Usability Heuristics to the Context of Mobile Augmented Reality._ arXiv:2008.03174. https://arxiv.org/abs/2008.03174
+
+- Nielsen's heuristics adapted to mobile AR: warn about dark or reflective surfaces, real scale fixed to surfaces, height as a separate control, short surface-detection tutorial. **Not verified** against the full text yet.
+
+### Endsley, Sprehn, Brill, et al. (2017)
+
+_Augmented Reality Design Heuristics: Designing for Dynamic Interactions._ Proceedings of the HFES Annual Meeting 61(1), pp. 2100–2104. https://doi.org/10.1177/1541931213602007
+
+- Nine high-level AR heuristics synthesised from design statements (summarised by Jibon et al. 2025, p. 2).
+
+### Ko, Chang, Ji (2013)
+
+_Usability Principles for Augmented Reality Applications in a Smartphone Environment._ International Journal of Human-Computer Interaction 29(8), pp. 501–515. https://doi.org/10.1080/10447318.2012.722466
+
+### Gabbard, Swan, Hix, et al. (2007)
+
+_Active Text Drawing Styles for Outdoor Augmented Reality: A User-Based Study and Design Implications._ IEEE Virtual Reality 2007, pp. 35–42. https://doi.org/10.1109/VR.2007.352461
+
+- Text legibility over real backgrounds depends on the drawing style. **Applied:** critical text sits on solid, high-contrast panels.
+
+## 2. Tracking stability and spatial alignment
+
+### Scargill, Premsankar, Chen, Gorlatova (2022)
+
+_Here To Stay: A Quantitative Comparison of Virtual Object Stability in Markerless Mobile AR._ CPHS 2022, pp. 24–29. https://doi.org/10.1109/CPHS56133.2022.9804545
+
+- Position errors above 10 cm even on the best-performing smartphones (p. 1). Mean drift after walking away and returning ranged from 3.4 cm (Nokia 7.1, ARCore 1.23) to 25.1 cm (iPhone 11, ARKit 4) (p. 2). The most demanding action gave more than 8 cm of mean drift on all phones but one (Nokia 7.1: 12.6 cm) (p. 4). After a pause and after placing the phone down, the Nokia drifted 16.2 cm and 31.1 cm (p. 4). Mean relocalisation after a pause was 1.0–1.4 s on ARCore and 2.0–3.2 s on ARKit (p. 5).
+- **Applied:** a drift budget (content is designed as zones, not points), recovery designed from the first prototype, and drift measured per action in field notes.
+
+### Slocum, Ran, Chen (2021)
+
+_RealityCheck: A Tool to Evaluate Spatial Inconsistency in Augmented Reality._ IEEE ISM 2021. PDF: https://www.cs.ucr.edu/~jiasi/pub/RealityCheck_ism21.pdf (DOI **not verified**: Crossref lookup rate-limited)
+
+- Measures drift against a printed reference: 1.5 cm mean error indoors (median 1.36 cm, 90 % within 2.5 cm) and 4.6 cm outdoors, over 22 trials (pp. 1, 2, 5).
+- **Applied:** the stability test uses a printed target; field notes record tracking loss and visible drift separately.
+
+### Nuernberger, Ofek, Benko, Wilson (2016)
+
+_SnapToReality: Aligning Augmented Reality to the Real World._ CHI 2016, pp. 1233–1244. https://doi.org/10.1145/2858036.2858250
+
+- Constraints are used only after being seen in at least five frames (p. 3) and are removed after one second unseen, unless currently in use (p. 3). Snapping cut the time to position and orient content from 11.36 s to 4.45 s on average (pp. 8–9). Virtual objects were rendered about 5 cm towards the viewer to avoid occlusion artefacts (p. 5).
+- **Applied:** surface states (candidate, stable, fixed, forgotten) with hysteresis; the reticle shows which plane it captured; occlusion bias towards the camera.
+
+### Du, Turner, Dzitsiuk, et al. (2020)
+
+_DepthLab: Real-time 3D Interaction with Depth Maps for Mobile Augmented Reality._ UIST 2020, pp. 829–843. https://doi.org/10.1145/3379337.3415881
+
+- Organises 39 geometry-aware AR features by depth representation: point depth, surfaces, dense depth (p. 2). Normal estimation averages over a ring neighbourhood and culls outliers (Algorithm 1, p. 6). "Depth maps do not represent surfaces, but rather point samples of distances" and are unsuitable for collision normals from arbitrary directions (p. 8).
+- **Applied:** the depth module exposes operations per developer task (point query, normal, occlusion); resting contact uses analytic planes, never raw depth.
+
+## 3. Classic interface heuristics
+
+- Mandel, T. (1997). _The Elements of User Interface Design._ Wiley. Three golden rules: place users in control, reduce memory load, make the interface consistent.
+- Nielsen, J. (1994). Enhancing the explanatory power of usability heuristics. CHI '94. https://doi.org/10.1145/191666.191729 (**not verified** in Crossref yet). Ten heuristics: https://www.nngroup.com/articles/ten-usability-heuristics/
+- Shneiderman, B., et al. _Designing the User Interface_, eight golden rules: https://www.cs.umd.edu/users/ben/goldenrules.html
+
+## 4. Platform guidelines and standards
+
+- Google ARCore design guidelines: https://developers.google.com/ar/design (environment, user movement, safety and comfort, UI, realism, placement).
+- Apple Human Interface Guidelines, Augmented reality: https://developer.apple.com/design/human-interface-guidelines/augmented-reality
+- W3C, XR Accessibility User Requirements (XAUR): https://www.w3.org/TR/xaur/
+- W3C, WCAG 2.2: https://www.w3.org/TR/WCAG22/
+- Nielsen Norman Group, AR UX guidelines: https://www.nngroup.com/articles/ar-ux-guidelines/
+
+## 5. Drawing to 3D
+
+### Igarashi, Matsuoka, Tanaka (1999)
+
+_Teddy: A Sketching Interface for 3D Freeform Design._ SIGGRAPH '99, pp. 409–416. https://doi.org/10.1145/311535.311602 (inflating a closed silhouette into a rounded solid).
+
+### Dvorožňák, Sýkora, Curtis, et al. (2020)
+
+_Monster Mash: A Single-View Approach to Casual 3D Modeling and Animation._ ACM TOG 39(6), pp. 1–12. https://doi.org/10.1145/3414685.3417805
+
+### Smith, Zheng, Li, Jain, Hodgins (2023)
+
+_A Method for Animating Children's Drawings of the Human Figure._ ACM TOG 42(3), pp. 1–15. https://doi.org/10.1145/3592788 (figure detection and pose on amateur drawings; code and weights MIT, per the repository).
+
+### Laurentini (1994)
+
+_The Visual Hull Concept for Silhouette-Based Image Understanding._ IEEE TPAMI 16(2), pp. 150–162. https://doi.org/10.1109/34.273735 (ADR-004).
+
+### Tencent Hunyuan3D 2.0
+
+Repository and report: https://github.com/Tencent-Hunyuan/Hunyuan3D-2 (read 2026-12-02: about 6 GB VRAM for shape, 16 GB for shape and texture; `low_vram_mode`; local `api_server.py`). Community license excludes the EU, UK and South Korea.
+
+## 6. Evacuation drills and serious games
+
+- Feng, González, Amor, et al. (2018). _Immersive virtual reality serious games for evacuation training and research: A systematic literature review._ Computers & Education 127, pp. 252–266. https://doi.org/10.1016/j.compedu.2018.09.002
+- Catal, Akbulut, Tunali, et al. (2020). _Evaluation of augmented reality technology for the design of an evacuation training game._ Virtual Reality 24, pp. 359–368 (online 2019). https://doi.org/10.1007/s10055-019-00410-z
+- Great ShakeOut, Drop, Cover, and Hold On: https://www.shakeout.org/dropcoverholdon/
+
+## 7. Data
+
+- OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0: https://www.openstreetmap.org/copyright
+- OSM wiki, `emergency=assembly_point`: https://wiki.openstreetmap.org/wiki/Tag:emergency=assembly_point

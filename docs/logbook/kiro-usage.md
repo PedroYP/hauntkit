@@ -1,0 +1,35 @@
+# How HauntKit uses Kiro
+
+What each Kiro feature does in this project, why it was chosen over the alternatives, and where to see it. Updated with every task.
+
+## Steering (`.kiro/steering/`)
+
+| File                 | Inclusion                   | Why                                                                                                                              |
+| -------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `product.md`         | always                      | What HauntKit is, who it is for, the two proof apps, principles and non-goals, so every answer is aligned with the product       |
+| `tech.md`            | always                      | Stack, pinned versions and the commands that work on Windows (including the `npm.ps1` policy workaround)                         |
+| `structure.md`       | always                      | Where things go and the layering rules (apps depend on the kit, never the reverse; platform calls only in adapters)              |
+| `language-policy.md` | always                      | English in the repository, the user's language in chat and in the guide agent, en/es app strings, provenance and evidence labels |
+| `logbook.md`         | fileMatch `docs/logbook/**` | How to write the logbook; loaded only when the agent touches it, to save context                                                 |
+
+Planned next: `viewer-rules` (`skeleton/**`), `ar-ux-rules` (`apps/**`), `assets`, `geo`, `i18n`, `safety-content` (Z-Day only) and a manual `device-testing` file.
+
+## Specs (`.kiro/specs/`)
+
+- `roadmap/`: the whole programme as requirements (R1 to R12, EARS style), a design map that links the ADRs, and the 32 top-level tasks. Each task points to the requirements it serves, and the logbook check reads this file to make sure every finished task has a journal entry.
+- `foundation/`: the spec for Task 1 (repository base, doctor, logbook).
+- One spec per module and per app follows, each with correctness properties for property-based tests.
+
+## Hooks (`.kiro/hooks/`)
+
+| Hook                | Trigger      | Action                                             | Why                                                                                                                                         |
+| ------------------- | ------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session-doctor`    | SessionStart | command: the doctor in `--brief` mode              | The agent knows at once whether the phone is connected and which drawing tiers the machine supports, before proposing a test or a pipeline  |
+| `post-task-tests`   | PostTaskExec | command: `node node_modules/vitest/vitest.mjs run` | Every finished spec task is checked by the full unit and property suite; calling Node directly avoids the PowerShell `npm.ps1` policy issue |
+| `post-task-logbook` | PostTaskExec | agent prompt                                       | The logbook is written as part of finishing a task, not at the end of the project                                                           |
+
+Hooks were created with Kiro's hook tool, so the files follow the current `version: "v1"` schema with PascalCase triggers.
+
+## Not yet used (planned)
+
+Custom agents (`ar-guide`, `asset-artist`), skills (`device-test-session` and authoring skills), MCP servers (`hauntkit-device`, Context7, optional Blender), a Power, and Stop hooks with `confirmCommand` for milestone phone tests.

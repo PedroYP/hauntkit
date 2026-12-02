@@ -1,0 +1,38 @@
+{
+  "name": "hauntkit-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HauntKit: a reusable mobile AR skeleton (WebXR + three.js + TypeScript) with a Kiro development layer, plus two apps built on it.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "skeleton/packages/*",
+    "skeleton/tools/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "doctor": "node --experimental-strip-types --disable-warning=ExperimentalWarning skeleton/tools/doctor/src/cli.ts",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p scripts/tsconfig.json && npm run typecheck --workspaces --if-present",
+    "check:refs": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-refs.ts",
+    "logbook:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/logbook-check.ts",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run logbook:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "^22.15.0",
+    "eslint": "10.16.0",
+    "fast-check": "4.11.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

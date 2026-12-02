@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Environment doctor at session start",
+      "trigger": "SessionStart",
+      "description": "Adds a short environment report (phone over adb, ffmpeg, Blender, NVIDIA GPU, drawing-to-3D tiers) to the agent context when a session starts. Runs with plain Node, so it also works before npm install.",
+      "action": {
+        "type": "command",
+        "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning skeleton/tools/doctor/src/cli.ts --brief",
+        "timeout": 90
+      }
+    }
+  ]
+}

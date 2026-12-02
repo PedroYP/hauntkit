@@ -1,0 +1,30 @@
+# HauntKit
+
+**A reusable mobile AR skeleton with a Kiro development layer.** Clone it, talk to the guide agent, and build an AR app that already handles the hard parts of handheld AR: scanning, placement, correctable surfaces, tracking recovery, occlusion, adaptive quality and an AR interface that never covers the scene. Built for the Kiroween 2026 _Skeleton Crew_ track.
+
+> Status: under construction. Task 1 (repository base, Kiro foundation, environment doctor, logbook) is in place; the viewer comes next. Progress: [.kiro/specs/roadmap/tasks.md](.kiro/specs/roadmap/tasks.md).
+
+## Repository
+
+| Path                             | What it is                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [`.kiro/`](.kiro/)               | Steering, specs, hooks, agents, skills and MCP configuration                                                             |
+| [`skeleton/`](skeleton/)         | The kit: viewer, geo, assets, drawing-to-3D, tools                                                                       |
+| [`apps/`](apps/)                 | Two apps built on the kit: **Z-Day Drill** (earthquake and tsunami drills) and **Plaque Attack** (oral-health education) |
+| [`docs/logbook/`](docs/logbook/) | Decisions, sources, measurements and how Kiro was used                                                                   |
+
+## Quick start
+
+Requirements: Node.js 22.12 or newer, git. For phone testing: an Android phone with ARCore, USB debugging and the Android platform tools.
+
+```bash
+npm install
+npm run doctor     # what this machine and the connected phone can do
+npm test           # unit and property-based tests
+```
+
+On Windows, if PowerShell blocks `npm`, use `npm.cmd` (for example `npm.cmd run doctor`).
+
+## License
+
+Code: [MIT](LICENSE). OpenStreetMap data: © OpenStreetMap contributors, ODbL 1.0. Each 3D asset declares its own license in its `asset.json`.

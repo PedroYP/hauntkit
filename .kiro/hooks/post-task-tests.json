@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests after a spec task",
+      "trigger": "PostTaskExec",
+      "description": "Runs the whole Vitest suite (unit and property-based tests) once when a spec task is marked complete. Calls Node directly so it does not depend on the npm shell shim.",
+      "action": {
+        "type": "command",
+        "command": "node node_modules/vitest/vitest.mjs run",
+        "timeout": 300
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Logbook entry after a spec task",
+      "trigger": "PostTaskExec",
+      "description": "Reminds the agent to write the logbook entry, ADRs, field notes and milestones when a spec task finishes, and to run the logbook check.",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec task was just completed. Before ending the turn, update the project logbook (docs/logbook/), following .kiro/steering/logbook.md:\n1. Add a journal entry headed \"## YYYY-MM-DD · T<NN> · <title>\" with what was done, decisions, findings and numbers, and a line starting with \"**Evidence:**\" that marks claims as measured, verified or not verified.\n2. If a decision with alternatives was made, add an ADR in docs/logbook/decisions/ from TEMPLATE.md (next free number).\n3. Add own measurements to field-notes.md (FN-NNN), achievements to milestones.md, Kiro feature usage to kiro-usage.md, and only already-backed lines to pitch-material.md.\n4. If the task is a top-level roadmap task, tick it in .kiro/specs/roadmap/tasks.md.\n5. Run the logbook check (on Windows: cmd /c \"npm run logbook:check\") and fix what it reports.\nNever mention earlier private experiments or folders outside the workspace."
+      }
+    }
+  ]
+}

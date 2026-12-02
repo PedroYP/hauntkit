@@ -1,0 +1,12 @@
+{
+  "name": "@hauntkit/doctor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checks the development environment for HauntKit (Node, phone over adb, ffmpeg, Blender, NVIDIA GPU) and reports which capability tiers are available.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

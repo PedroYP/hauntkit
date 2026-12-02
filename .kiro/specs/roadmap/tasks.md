@@ -1,0 +1,69 @@
+# Tasks: HauntKit programme
+
+Top-level tasks of the approved plan. Each task opens or updates its own module spec, writes tests first, ends with a phone test when it changes AR behaviour, and ends with a logbook entry tagged `T<NN>`.
+
+- [x] 1. Repository base, Kiro foundation and logbook
+  - Monorepo, tooling, MIT license, base steering, environment doctor, SessionStart hook, logbook with planning ADRs, reference and logbook checks.
+  - _Requirements: R1, R2, R9, R12_
+- [ ] 2. Viewer bootstrap: createARApp, capability object, preview adapter, i18n, themes, hello-ar
+  - _Requirements: R3, R4_
+- [ ] 3. Real AR: WebXR adapter, stage machine, placement, IWER emulation, GitHub Pages workflow
+  - _Requirements: R3, R4, R10_
+- [ ] 4. Diagnostics, device MCP server and phone test session skill
+  - _Requirements: R9_
+- [ ] 5. AR UI system: level bar, confirmations, hints, edge indicators, design-rules.md
+  - _Requirements: R4, R11_
+- [ ] 6. Surfaces and scanning: stabilisation, classification with doubt, reflections, corrections
+  - _Requirements: R4_
+- [ ] 7. Tracking, recovery, light and adaptive quality
+  - _Requirements: R4_
+- [ ] 8. Depth and occlusion (optional module)
+  - _Requirements: R4_
+- [ ] 9. Marks, spaces with two-point realignment, far placement
+  - _Requirements: R4_
+- [ ] 10. Asset contract, loader, LOD and validation CLI
+  - _Requirements: R6_
+- [ ] 11. Crowds: instancing, shader sway, VAT playback, formations
+  - _Requirements: R4_
+- [ ] 12. Instant drawing to 3D in the browser
+  - _Requirements: R6_
+- [ ] 13. Studio pipeline and view standard
+  - _Requirements: R6_
+- [ ] 14. Kiro vision tasks, asset-artist agent and Studio page
+  - _Requirements: R6_
+- [ ] 15. Headless Blender scripts (and optional Blender MCP)
+  - _Requirements: R6_
+- [ ] 16. Local GPU shape provider
+  - _Requirements: R6_
+- [ ] 17. Geo package: location, heading, simulation, geofences
+  - _Requirements: R7_
+- [ ] 18. OSM tabletop bake and hazard-aware routes
+  - _Requirements: R7_
+- [ ] 19. App template, ar-guide agent and authoring skills
+  - _Requirements: R5_
+- [ ] 20. Z-Day Drill: base, content and safety
+  - _Requirements: R8_
+- [ ] 21. Z-Day Drill: plan mode
+  - _Requirements: R8_
+- [ ] 22. Z-Day Drill: home mode
+  - _Requirements: R8_
+- [ ] 23. Z-Day Drill: drill mode (timeline and body cues in the kit)
+  - _Requirements: R8_
+- [ ] 24. Z-Day Drill: street stops
+  - _Requirements: R8_
+- [ ] 25. Z-Day Drill: tsunami tabletop
+  - _Requirements: R8_
+- [ ] 26. Z-Day Drill: beach AR
+  - _Requirements: R8_
+- [ ] 27. Lessons module (kit)
+  - _Requirements: R4, R5_
+- [ ] 28. Dental models with clear licenses
+  - _Requirements: R8_
+- [ ] 29. Plaque Attack, authored by the dentistry student
+  - _Requirements: R5, R8_
+- [ ] 30. Design rules closure, UX synthesis and evaluation
+  - _Requirements: R11, R12_
+- [ ] 31. Kiro Power and Kiro usage documentation
+  - _Requirements: R10_
+- [ ] 32. Publishing, judging mode and submission
+  - _Requirements: R10, R12_

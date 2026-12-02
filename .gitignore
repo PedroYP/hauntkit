@@ -1,0 +1,39 @@
+# IMPORTANT: never ignore .kiro/ as a whole. It is part of the submission.
+# Only the machine-local subfolder below stays out of git.
+.kiro/local/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Test and tool output
+test-results/
+playwright-report/
+blob-report/
+.cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Device sessions (videos are 100+ MB; contact sheets are kept only when copied to docs/)
+recordings/
+sessions/
+*.mp4
+*.webm
+
+# Studio jobs: intermediate artefacts are reproducible from their inputs
+skeleton/tools/studio/jobs/*/work/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
