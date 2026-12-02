@@ -5,7 +5,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
 - [x] 1. Repository base, Kiro foundation and logbook
   - Monorepo, tooling, MIT license, base steering, environment doctor, SessionStart hook, logbook with planning ADRs, reference and logbook checks.
   - _Requirements: R1, R2, R9, R12_
-- [ ] 2. Viewer bootstrap: createARApp, capability object, preview adapter, i18n, themes, hello-ar
+- [x] 2. Viewer bootstrap: createARApp, capability object, preview adapter, i18n, themes, hello-ar
   - _Requirements: R3, R4_
 - [ ] 3. Real AR: WebXR adapter, stage machine, placement, IWER emulation, GitHub Pages workflow
   - _Requirements: R3, R4, R10_

@@ -25,15 +25,17 @@ The normative UI rules (IDs, sources, enforcement, verification) live in [skelet
 
 ## Decisions so far
 
-| ADR                                                          | Decision                                                        |
-| ------------------------------------------------------------ | --------------------------------------------------------------- |
-| [001](decisions/ADR-001-web-ar-stack.md)                     | WebXR + three.js + TypeScript                                   |
-| [002](decisions/ADR-002-capability-layer.md)                 | Capability object and platform adapters                         |
-| [003](decisions/ADR-003-drawing-to-3d-tiers.md)              | Drawing to 3D in three local tiers, Kiro models as interpreters |
-| [004](decisions/ADR-004-view-standard.md)                    | Necessary and sufficient views, one real length                 |
-| [005](decisions/ADR-005-hazards-suggested-then-confirmed.md) | Hazards suggested from data, confirmed by people                |
-| [006](decisions/ADR-006-street-mode-by-stops.md)             | Street mode by stops                                            |
-| [007](decisions/ADR-007-shoreline-by-two-taps.md)            | Shoreline by two taps                                           |
-| [008](decisions/ADR-008-licensing.md)                        | MIT for code, per-asset licenses                                |
-| [009](decisions/ADR-009-v1-scope.md)                         | What stays out of v1                                            |
-| [010](decisions/ADR-010-tools-without-build.md)              | Tools on Node type stripping; TypeScript 6.0                    |
+| ADR                                                          | Decision                                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| [001](decisions/ADR-001-web-ar-stack.md)                     | WebXR + three.js + TypeScript                                          |
+| [002](decisions/ADR-002-capability-layer.md)                 | Capability object and platform adapters                                |
+| [003](decisions/ADR-003-drawing-to-3d-tiers.md)              | Drawing to 3D in three local tiers, Kiro models as interpreters        |
+| [004](decisions/ADR-004-view-standard.md)                    | Necessary and sufficient views, one real length                        |
+| [005](decisions/ADR-005-hazards-suggested-then-confirmed.md) | Hazards suggested from data, confirmed by people                       |
+| [006](decisions/ADR-006-street-mode-by-stops.md)             | Street mode by stops                                                   |
+| [007](decisions/ADR-007-shoreline-by-two-taps.md)            | Shoreline by two taps                                                  |
+| [008](decisions/ADR-008-licensing.md)                        | MIT for code, per-asset licenses                                       |
+| [009](decisions/ADR-009-v1-scope.md)                         | What stays out of v1                                                   |
+| [010](decisions/ADR-010-tools-without-build.md)              | Tools on Node type stripping; TypeScript 6.0                           |
+| [011](decisions/ADR-011-typed-strings-with-budgets.md)       | Visible strings typed by key suffix, with length budgets               |
+| [012](decisions/ADR-012-optional-xr-features.md)             | WebXR features requested as optional; decided after the session starts |

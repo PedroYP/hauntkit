@@ -30,6 +30,14 @@ Planned next: `viewer-rules` (`skeleton/**`), `ar-ux-rules` (`apps/**`), `assets
 
 Hooks were created with Kiro's hook tool, so the files follow the current `version: "v1"` schema with PascalCase triggers.
 
+### Added in T02
+
+| Hook                 | Trigger                                            | Action                           | Why                                                                                                                                             |
+| -------------------- | -------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `i18n-check-on-save` | PostFileSave, matcher `locales[\\/][^\\/]+\.json$` | command: `scripts/i18n-check.ts` | A string that breaks the one-line budget or misses its Spanish twin is reported the moment it is written, by the agent or by a person (ADR-011) |
+
+Spec `viewer-core/` (requirements with EARS clauses, design with the module map, tasks with property IDs P1 to P8) drove the implementation; every property became a fast-check test.
+
 ## Not yet used (planned)
 
 Custom agents (`ar-guide`, `asset-artist`), skills (`device-test-session` and authoring skills), MCP servers (`hauntkit-device`, Context7, optional Blender), a Power, and Stop hooks with `confirmCommand` for milestone phone tests.

@@ -19,3 +19,15 @@ All 14 DOIs in [sources.md](sources.md) were resolved through Crossref, and the 
 `npm run check:refs` and `npm run logbook:check` fail if any tracked file matches a forbidden pattern. The patterns live in an untracked local file, so the repository never contains the names it protects.
 
 - **Evidence:** verified (17 patterns, 0 matches, 2026-12-02); tests in `scripts/lib/logbook.test.ts`.
+
+## M-004 · One app, honest about where it runs
+
+`createARApp` picks the platform, explains in one line why the 3D view is shown when AR is not possible, and places content through the same `onPlace` call in both modes. Simulated capabilities are labelled as simulated, so the interface never pretends the preview detected a real table.
+
+- **Evidence:** verified on the phone on 2026-12-02 ([FN-004](field-notes.md#fn-004--viewer-preview-on-the-phone)); 31 tests in `skeleton/packages/viewer/src/`.
+
+## M-005 · The agent can press buttons and read state on the phone
+
+Through `adb forward` and the Chrome DevTools Protocol, Kiro pressed the start button on the phone, read the viewer's internal state (stage, platform, tier, capabilities, last error) and captured the screen, without anyone touching the phone. This is the base of the device MCP server (T04).
+
+- **Evidence:** verified on 2026-12-02 ([FN-003](field-notes.md#fn-003--driving-the-phone-from-the-workstation)).

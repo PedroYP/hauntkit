@@ -1,0 +1,18 @@
+{
+  "name": "@hauntkit/example-hello-ar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smallest HauntKit app: a 10 cm cube with labelled faces placed on a surface.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hauntkit/viewer": "*",
+    "three": "0.187.0"
+  }
+}

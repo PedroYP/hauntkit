@@ -11,6 +11,7 @@
   "workspaces": [
     "skeleton/packages/*",
     "skeleton/tools/*",
+    "skeleton/examples/*",
     "apps/*"
   ],
   "scripts": {
@@ -22,7 +23,8 @@
     "typecheck": "tsc -p scripts/tsconfig.json && npm run typecheck --workspaces --if-present",
     "check:refs": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-refs.ts",
     "logbook:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/logbook-check.ts",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run logbook:check"
+    "i18n:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/i18n-check.ts",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check && npm run logbook:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -33,6 +35,7 @@
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   }
 }

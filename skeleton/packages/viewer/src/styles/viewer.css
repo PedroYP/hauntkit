@@ -1,0 +1,145 @@
+/* HauntKit viewer base styles. Themes change the --hk-* variables only. */
+
+:root {
+  --hk-accent: #ff7a1a;
+  --hk-accent-2: #ffb366;
+  --hk-panel: rgba(14, 14, 22, 0.82);
+  --hk-panel-light: rgba(40, 40, 56, 0.9);
+  --hk-text: #f4f1ea;
+  --hk-text-2: #b9b4a8;
+  --hk-border: rgba(255, 255, 255, 0.14);
+  --hk-danger: #ff4d4f;
+  --hk-success: #39d98a;
+  --hk-background: #0b0b12;
+  --hk-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --hk-radius: 12px;
+  --hk-button-height: 44px;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--hk-background);
+  color: var(--hk-text);
+  font-family: var(--hk-font);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 100dvh follows mobile browsers' dynamic toolbars (100vh is the fallback). */
+.hk-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+}
+
+.hk-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hk-overlay > * {
+  pointer-events: auto;
+}
+
+/* Intro stage: before the scene, full screen is allowed. */
+.hk-start {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 24px 20px calc(28px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent 0%, var(--hk-background) 55%);
+  box-sizing: border-box;
+}
+
+.hk-start__title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.hk-start__subtitle {
+  margin: 0;
+  font-size: 20px;
+}
+
+.hk-start__legend,
+.hk-start__body {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--hk-text-2);
+  max-width: 34em;
+}
+
+.hk-start__pre {
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: var(--hk-danger);
+}
+
+.hk-start__languages {
+  display: flex;
+  gap: 8px;
+}
+
+.hk-button {
+  min-height: var(--hk-button-height);
+  min-width: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-radius);
+  background: var(--hk-panel-light);
+  color: var(--hk-text);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease-out;
+}
+
+.hk-button:active {
+  transform: scale(0.96);
+}
+
+.hk-button:focus-visible {
+  outline: 3px solid var(--hk-accent-2);
+  outline-offset: 2px;
+}
+
+.hk-button--primary {
+  background: var(--hk-accent);
+  border-color: transparent;
+  color: #1a0d00;
+  font-weight: 600;
+}
+
+.hk-button--small {
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.hk-button[aria-pressed='true'] {
+  border-color: var(--hk-accent);
+  color: var(--hk-accent-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hk-button {
+    transition: none;
+  }
+  .hk-button:active {
+    transform: none;
+  }
+}

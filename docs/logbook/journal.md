@@ -52,3 +52,38 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (test counts, versions from the doctor) and verified (lint, typecheck, `check:refs`, `logbook:check`, doctor run on this laptop with the phone connected).
 
 **Next.** T02: `@hauntkit/viewer` bootstrap with the capability object, preview adapter, i18n and themes.
+
+## 2026-12-02 · T02 · Viewer bootstrap: createARApp, capabilities, preview, i18n, themes
+
+**What was done.**
+
+- `@hauntkit/viewer` (three 0.187.0, zod 4.6.7) with `createARApp(config)`, pure modules and a thin DOM/three.js shell:
+  - `config` (manifest and theme schemas whose errors name each field by its path);
+  - `capabilities` (WebXR feature mapping, requirement evaluation, device tier);
+  - `lifecycle` (hooks that never crash the viewer);
+  - `modules` (dependency order);
+  - `events` (bounded log with protected fields);
+  - `i18n` (language resolution, interpolation, string checker);
+  - `theme` (tokens to CSS variables).
+- `PreviewAdapter`: orbit camera, floor grid and a simulated 0.75 m table. The content is placed through the same `onPlace` call that AR will use. The adapter reports hit-test, anchors and planes as **simulated**, not as hardware capabilities.
+- Intro stage: title, the reason AR is not used (one line), the camera privacy note before AR, the start button and the language switch.
+- `skeleton/examples/hello-ar`: a 10 cm cube with labelled faces, to check scale and orientation by eye.
+- `scripts/i18n-check.ts` and the `i18n-check-on-save` hook (PostFileSave on `locales/*.json`).
+
+**Decisions.**
+
+- ADR-011: visible strings are typed by key suffix, with a length budget per type.
+- ADR-012: all WebXR features are requested as optional, and the decision is taken after the session starts.
+
+**Findings.**
+
+- Property testing caught a wrong assumption in the tests themselves: a generated label made only of spaces is correctly reported as empty, so the generator had to require a letter.
+- On the phone (FN-004): intro in Spanish, preview stage reached with no hook errors, tier `medium`, cube oriented as specified.
+- Driving the phone needs care (FN-003): name the Chrome component explicitly, quote URLs for the device shell, and run Vite without a `cmd` wrapper so stopping it frees the port. One cold-load `ERR_EMPTY_RESPONSE` stayed unexplained. My first guess, IPv6 binding, was ruled out by measurement and is not recorded as a cause.
+- Bundle: 663.6 kB minified (169.1 kB gzip), mostly three.js. Code splitting is a later optimisation.
+
+**Numbers.** 65 tests (31 new for the viewer), all passing; 24 viewer strings in each of en/es within budget.
+
+**Evidence:** measured (tests, bundle size, canvas size and state read over CDP on the phone) and verified (screenshots of the intro and preview on the Redmi; lint, typecheck, i18n, refs and format checks).
+
+**Next.** T03: WebXR adapter, stage machine, placement with anchors, IWER emulation, GitHub Pages workflow.
