@@ -333,3 +333,23 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (FN-017: strip delay, cause, resume time, light levels, frame rate, skin temperatures); verified (the new e2e test fails with the old dock inset and passes with the fix; property tests for the floor and through-a-wall rules). The fixes are **not verified** on the phone yet.
 
 **Next.** A short phone re-check of the fixes (spec task 13), then T08.
+
+## 2026-12-03 · T07 · Re-check on the phone, and task 7 done
+
+**What was done.** A 45 s guided re-check of the fixes from FN-017, with stills every 3 s and page samples (FN-018), then one more fix.
+
+**Findings.**
+
+- The table read 82 to 84 cm over a real floor, against about 84 cm by the person's estimate. No surface took the floor's place, and the mirror produced no surface this time.
+- The light started at 1.03 instead of 1.5.
+- The edge arrow stayed above the dock in every sample, with and without a level open.
+- Steps reached the phone within 0.6 s of their time, against 4 to 6 s late before connections were reused.
+- New: the floor's fill and its label were drawn over the table top, because the floor plane extends under the table and nothing hid it. Tables now write a depth-only copy of their outline, which hides fills under them, and labels skip points under a table top. A property test covers the label rule; on the phone it is **not verified** yet.
+
+**Decisions.** None new. The heat was recorded (42.7 to 49.5 °C) and the test went on (ADR-018).
+
+**Numbers.** 153 unit and property tests and 16 e2e tests passing locally. 17 stills, 16 page samples.
+
+**Evidence:** measured (FN-018: heights, light scale, arrow and dock positions, step times); verified (property tests; e2e in the emulated room). Milestone M-011.
+
+**Next.** T08: depth and occlusion (optional module). Its first phone session also checks that tables hide the floor's fill and label.

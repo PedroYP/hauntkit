@@ -15,7 +15,7 @@ import { classifySurfaces, FLOOR_RULES, REFLECTION, type FloorRef } from './clas
 import { FLOOR_MEMORY, setUserFloor, updateFloor, type FloorMemory } from './floor.ts';
 import { scanHint } from './guidance.ts';
 import { observePlane, type PlaneObservation } from './observation.ts';
-import { coverage, pointInPolygon, polygonArea, type P2 } from './polygon.ts';
+import { coverage, pointInPolygon, pointsNotUnder, polygonArea, type P2 } from './polygon.ts';
 import { correctSurfaceKind, EMPTY_SURFACES, stepSurfaces } from './system.ts';
 import {
   correctSurface,
@@ -92,6 +92,19 @@ const coord = fc.double({ min: -3, max: 3, noNaN: true });
 const angle = fc.double({ min: -Math.PI, max: Math.PI, noNaN: true });
 
 // ---------- S6: polygons and coverage ----------
+
+describe('labels never sit under a table top (FN-017)', () => {
+  it('drops exactly the points inside a footprint at least the gap above them', () => {
+    const table = { outlineXZ: rect(1.2, 0.7), y: 0.74 };
+    fc.assert(
+      fc.property(coord, coord, fc.double({ min: -0.5, max: 1, noNaN: true }), (x, z, y) => {
+        const kept = pointsNotUnder([[x, y, z]], [table], 0.08);
+        const under = table.y >= y + 0.08 && pointInPolygon([x, z], table.outlineXZ);
+        expect(kept.length).toBe(under ? 0 : 1);
+      }),
+    );
+  });
+});
 
 describe('polygons and coverage (S6)', () => {
   it('rectangles have their area, contain their centre, and cover themselves', () => {

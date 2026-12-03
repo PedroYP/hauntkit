@@ -222,3 +222,13 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **The edge arrow over an open level:** with "¿Está donde estaba?" open, the arrow to the cube sat over the level's breadcrumbs (stills at 60 to 66 s). The inset came from the bar's full-screen root, which never changes size; it now comes from the dock. A new e2e test fails with the old code and passes with the fix.
 - **Step timing:** each step reached the phone 4 to 6 s late, because every page call opened a new DevTools connection (about 4 s, FN-008). The device server now reuses the connection.
 - **Other:** Chrome's own "to exit full screen, drag from the top" hint covered the bar for the first 3 s (system interface). Pointing at the mirror showed no labels on it in the stills.
+
+## FN-018 · Re-check of the T07 fixes: the table at 83 cm, light at 100 %, arrows above the bar
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Method:** guided test "Revisión: suelo, espejo, luz y flecha", 45 s planned, a still every 3 s (17 stills over 48 s), a page sample every 3 s with the surfaces, the light, the arrow and the dock. Skin 42.7 °C at the start and 49.5 °C at 30 s, recorded and not acted on (ADR-018). **Label:** measured.
+- **Floor and table:** the floor was found 1.19 m below the start pose (1.34 m², growing to 1.81 m²), and the table top read "Mesa · 82 cm" to "Mesa · 84 cm", against about 84 cm by the person's estimate (FN-016). No surface became a floor at table height, and no surface appeared while the phone pointed at the mirror and the chair. Whether the through-a-wall rule fired is **not verified**: no reflected plane appeared this time.
+- **Light:** the scale started at 1.03 (FN-017: 1.5) and stayed between 0.67 and 1.5 as the phone turned from the table to a bright curtain.
+- **Arrow:** with the cube off screen, the arrow's bottom was at 810 px against the dock's top at 817 px; with "Ajustes" open, 514 to 519 px against 723 px. It stayed above the bar in every sample.
+- **Steps on time:** every step reached the phone within 0.6 s of its planned time (FN-017: 4 to 6 s late), now that page calls reuse their DevTools connection.
+- **New problem:** the floor's fill and its "Suelo" label were drawn over the table top (stills at 18 to 30 s): the floor plane extends under the table, and without depth nothing hides it. After this session, tables hide the fills under them (a depth-only copy of their outline), and labels skip points under a table top. Both are **not verified** on the phone yet.
+- **Frame rate:** 18.3 to 29.9 fps (median about 26) at 42.7 to 49.5 °C skin.

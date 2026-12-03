@@ -78,6 +78,21 @@ export function pointInPolygon(p: P2, poly: Polygon): boolean {
 }
 
 /** Grid cells are never smaller than this, so large floors stay cheap. */
+/**
+ * World points that do not lie under a higher horizontal surface (its footprint at
+ * least `minGapM` above the point). A floor label under a table top would look as
+ * if it named the table (FN-017).
+ */
+export function pointsNotUnder(
+  points: readonly (readonly [number, number, number])[],
+  covers: readonly { outlineXZ: Polygon; y: number }[],
+  minGapM: number,
+): (readonly [number, number, number])[] {
+  return points.filter(
+    (p) => !covers.some((c) => c.y >= p[1] + minGapM && pointInPolygon([p[0], p[2]], c.outlineXZ)),
+  );
+}
+
 export const MAX_COVERAGE_CELLS = 2500;
 
 /**

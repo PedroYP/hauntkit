@@ -15,7 +15,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R4, R11_
 - [x] 6. Surfaces and scanning: stabilisation, classification with doubt, reflections, corrections
   - _Requirements: R4_
-- [ ] 7. Tracking, recovery, light and adaptive quality
+- [x] 7. Tracking, recovery, light and adaptive quality
   - _Requirements: R4_
 - [ ] 8. Depth and occlusion (optional module)
   - _Requirements: R4_

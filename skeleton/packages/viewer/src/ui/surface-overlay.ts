@@ -47,6 +47,7 @@ interface Entry {
   group: Group;
   fill: Mesh<ShapeGeometry, MeshBasicMaterial>;
   line: LineLoop<BufferGeometry, LineBasicMaterial>;
+  occluder: Mesh<ShapeGeometry, MeshBasicMaterial>;
   version: number;
   builtMs: number;
 }
@@ -100,6 +101,7 @@ export function createSurfaceOverlay(): SurfaceOverlay {
     e.fill.material.dispose();
     e.line.geometry.dispose();
     e.line.material.dispose();
+    e.occluder.material.dispose();
     entries.delete(key);
   };
 
@@ -125,10 +127,16 @@ export function createSurfaceOverlay(): SurfaceOverlay {
             outlineOf(item.plane),
             new LineBasicMaterial({ transparent: true, depthWrite: false }),
           );
+          // Depth only, drawn in the opaque pass before every translucent fill.
+          const occluder = new Mesh(
+            fill.geometry,
+            new MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: DoubleSide }),
+          );
+          occluder.renderOrder = -1;
           const group = new Group();
-          group.add(fill, line);
+          group.add(occluder, fill, line);
           root.add(group);
-          e = { group, fill, line, version: item.version, builtMs: performance.now() };
+          e = { group, fill, line, occluder, version: item.version, builtMs: performance.now() };
           entries.set(item.key, e);
         } else if (
           e.version !== item.version &&
@@ -142,6 +150,10 @@ export function createSurfaceOverlay(): SurfaceOverlay {
           e.builtMs = performance.now();
         }
         place(e, item.plane);
+        // A table hides what lies under it: without depth, the floor's fill showed
+        // through the table top on the phone (FN-017).
+        e.occluder.visible = item.kind === 'table';
+        e.occluder.geometry = e.fill.geometry;
         const colour = colours[item.kind];
         e.fill.material.color.copy(colour);
         e.fill.material.opacity = item.doubt ? 0.1 : 0.18;

@@ -89,10 +89,10 @@ import { createFrameStats } from './stats.ts';
 import { IDLE } from './session/idle.ts';
 import { createCare, type LineText } from './tracking/care.ts';
 import { EMPTY_GRACE, graceCandidate, snapCandidate, type Snapped } from './surfaces/candidate.ts';
-import type { ClassifiedSurface } from './surfaces/classify.ts';
+import { FLOOR_RULES, type ClassifiedSurface } from './surfaces/classify.ts';
 import { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
 import { toWorld, type PlaneObservation } from './surfaces/observation.ts';
-import { polygonCentroid } from './surfaces/polygon.ts';
+import { pointsNotUnder, polygonCentroid } from './surfaces/polygon.ts';
 import {
   classifiedByKey,
   correctSurfaceKind,
@@ -821,6 +821,13 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         const chipItems: ChipItem[] = [];
         const eye = frame.viewer?.position;
         const want = manifest.placement.surface;
+        // Tables hide what lies under them: labels never sit under a table top (FN-017).
+        const covers = surfaces.classified
+          .filter((c) => c.kind === 'table' && c.orientation === 'horizontal')
+          .flatMap((c) => {
+            const s = byKey.get(c.key);
+            return s ? [{ outlineXZ: s.published.outlineXZ, y: s.published.centre[1] }] : [];
+          });
         for (const c of surfaces.classified) {
           const s = byKey.get(c.key);
           const kind = visibleKind(c);
@@ -834,15 +841,26 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
               version: s.version,
               d: eye ? distance(eye, s.published.centre) : 0,
             });
-          if (c.chip)
-            chipItems.push({
-              key: c.key,
-              kind,
-              doubt: c.doubt,
-              text: surfaceName(c),
-              world: s.published.centre,
-              alternates: chipAlternates(s.key, s.version, s.published),
-            });
+          if (c.chip) {
+            const candidates = [
+              s.published.centre,
+              ...chipAlternates(s.key, s.version, s.published),
+            ];
+            const points =
+              c.orientation === 'horizontal'
+                ? pointsNotUnder(candidates, covers, FLOOR_RULES.sameLevelM)
+                : candidates;
+            const [world, ...alternates] = points;
+            if (world)
+              chipItems.push({
+                key: c.key,
+                kind,
+                doubt: c.doubt,
+                text: surfaceName(c),
+                world,
+                alternates,
+              });
+          }
         }
         items.sort((a, b) => a.d - b.d);
         surfaceOverlay.update(
