@@ -13,3 +13,11 @@
 - [x] 8. Phone session: marks on the floor, a space saved and recovered in a new AR session (FN-029; the page was not reloaded, the space was read again from storage); the view from below the table (FN-020)
 - [x] 8b. Phone: a mark on a wall (FN-030); far targets refused by depth in front of a wall that is not yet a plane (`farBlockedByDepth`, F4, `farCheck`, `ctx.setFarGuard`; FN-030)
 - [ ] 8c. Phone, outdoors: a far mark beyond hit-test (indoors hit-test reached 6.8 m; planned with roadmap task 26, beach AR)
+
+## Open observations and features not done (not blocking)
+
+- [ ] O1. The error at returned marks is estimated (±24 cm at about 3.8 m in FN-029), not measured. Measure it once with a tape: the distance between a mark before and after a return.
+- [ ] O2. Several named places in one app (the kit allows one per `id`; there is no list to choose from) (FN-027).
+- [ ] O3. The app's content saved with a place: today a place keeps marks only, not the cube (FN-027).
+- [ ] O4. Place cards with a QR link and interchangeable aligners (ADR-023, proposed): needs a phone test of camera access with the projection-layer workaround, `BarcodeDetector` and a known start pose, then the team's decision.
+- [ ] O5. Points that work: two door-frame corners on the floor, each aimed at from a spot the person can stand on again, matched at the first try (FN-029). The default point wording could say so ("two corners of a door frame"); not changed yet.

@@ -22,4 +22,13 @@
 - [x] 17. Design rules TR-01 and TR-03 to TR-05 updated; TR-18 added
 - [x] 19. Content anchored in the session's world (ADR-020, FN-024); a no-sinking rule for stable surfaces, withdrawn after FN-025 (ADR-021)
 - [x] 20. A floor measured by depth (10.4, S16; TR-19)
-- [ ] 18. Phone session: the floor seen from a chair and standing, an answer against the heights, the Surfaces section after placing, placing again after a loss
+- [x] 18. Phone session: the floor seen standing (FN-023) and from a chair (FN-024), an answer against the heights (FN-024), the Surfaces section after placing (FN-023), placing again after a loss (FN-024)
+
+## Open observations (not blocking; seen on the phone)
+
+- [ ] O1. A hit through a part of the table that is not yet a plane lands on the floor plane under it: the surface button names the floor, and floor chips show over the table (FN-024 seated, FN-029: a "No es superficie" answer went to the floor). Depth could refuse a hit that lies far behind the real surface.
+- [ ] O2. A surface 30 to 35 cm above the real floor was taken as the floor: the table read 47 cm instead of about 84 (FN-029, part 1). What that surface was is not known.
+- [ ] O3. On the glossy floor, floor planes appear at many heights: the floor memory jumped 33 and 38 cm within 15 s, and eight planes were ignored as reflections (FN-030, first test; FN-024, FN-025).
+- [ ] O4. The floor memory keeps the lower of two floor planes, while "Find the floor again" takes the largest one: the table's height moved by 8 cm (FN-023).
+- [ ] O5. A new AR session started 2 s after the previous one reported planes at impossible heights (12 m² at 4.7 m below the start) and none at the table for 26 s (FN-029, part 2, at 55 °C). Cause not known; watch for it again.
+- [ ] O6. A mark on a wall carried no surface name: the hit lay outside the stable wall's outline (FN-030).

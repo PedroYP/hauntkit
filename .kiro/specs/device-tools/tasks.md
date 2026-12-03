@@ -6,3 +6,4 @@
 - [x] 4. Milestone script and Stop hook (P5)
 - [x] 5. Skill `device-test-session`
 - [x] 6. Run on the phone: open, state, page screenshot, 30 s recording with contact sheet, battery and thermal
+- [ ] 7. Guided tests: a step's text replaces the bar's line for 8 s, so a step that asks the person to wait for a line hides that line (FN-030). Show the step elsewhere, or let a step leave the line visible.

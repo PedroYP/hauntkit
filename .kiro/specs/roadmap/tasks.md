@@ -19,8 +19,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R4_
 - [x] 8. Depth and occlusion (optional module)
   - _Requirements: R4_
-- [ ] 9. Marks, spaces with two-point realignment, far placement
+- [x] 9. Marks, spaces with two-point realignment, far placement
   - _Requirements: R4_
+  - Carried over: a far mark beyond hit-test on the phone, outdoors (task 26; viewer-places 8c, FN-030). Open observations: viewer-surfaces O1 to O6, viewer-places O1 to O5.
 - [ ] 10. Asset contract, loader, LOD and validation CLI
   - _Requirements: R6_
 - [ ] 11. Crowds: instancing, shader sway, VAT playback, formations
@@ -47,6 +48,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R8_
 - [ ] 22. Z-Day Drill: home mode
   - _Requirements: R8_
+  - Open decision before it starts: how the home mode realigns, with two points (verified in FN-029) or with place cards (ADR-023, proposed). If the team accepts ADR-023, a kit task for place cards comes first.
 - [ ] 23. Z-Day Drill: drill mode (timeline and body cues in the kit)
   - _Requirements: R8_
 - [ ] 24. Z-Day Drill: street stops
@@ -55,6 +57,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R8_
 - [ ] 26. Z-Day Drill: beach AR
   - _Requirements: R8_
+  - Includes the far-mark check on the phone carried over from task 9 (viewer-places 8c): the waterline 20 to 40 m away, beyond hit-test.
 - [ ] 27. Lessons module (kit)
   - _Requirements: R4, R5_
 - [ ] 28. Dental models with clear licenses

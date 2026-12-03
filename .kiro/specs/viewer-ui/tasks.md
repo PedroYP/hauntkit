@@ -10,4 +10,4 @@
 - [x] 8. `skeleton/docs/design-rules.md` (first rules with ID, source, enforcement, verification)
 - [x] 9. Phone session with recording; fix what the contact sheet shows (FN-010: root row width, edge arrow on the right edge, UI events in the log)
 - [x] 10. Pinned controls in the bar and the camera dimmer (8.1 to 8.4, UI-11, ADR-022): `ui/dimmer.ts`, `bar.pin`, manifest `dimmer`; P6; `stages.spec.ts`
-- [ ] 11. Phone check of the dimmer: content bright, room darkened, frame rate unchanged
+- [x] 11. Phone check of the dimmer: content bright, room darkened, frame rate unchanged (FN-028)
