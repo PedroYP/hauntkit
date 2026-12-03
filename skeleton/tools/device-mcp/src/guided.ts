@@ -45,8 +45,18 @@ const log = (line: string): void =>
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 type Part = { type: string; text?: string };
+/**
+ * Tools that wait for a person or convert files take longer than the MCP client's
+ * default request timeout of 60 s (the first T07 run lost its dialog to it).
+ */
+const SLOW_TOOLS_MS: Readonly<Record<string, number>> = {
+  confirm_test: 330_000,
+  record_stop: 240_000,
+};
+
 async function call(name: string, args: Record<string, unknown> = {}): Promise<string> {
-  const r = (await client.callTool({ name, arguments: args })) as {
+  const timeout = SLOW_TOOLS_MS[name] ?? 60_000;
+  const r = (await client.callTool({ name, arguments: args }, undefined, { timeout })) as {
     content: Part[];
     isError?: boolean;
   };
