@@ -627,3 +627,24 @@ The person also asked for a review of every phone sensor the kit could use.
 **Evidence:** measured (FN-025); verified on desktop (D7, D8, S16, `depth.spec.ts`). The support check is **not verified** on the phone.
 
 **Next.** A phone test of the support check on this floor, then the place test again, T09's close and T10.
+
+## 2026-12-03 · T09 · The support check holds the cube on the floor; a noise gate for it
+
+**What happened.** The phone test of TR-19 ran on the sunlit glossy floor (FN-026).
+
+- The cube stayed whole on the floor for the whole session.
+- The floor measured by depth gave the table 82 cm, against about 84 cm by the person's estimate.
+- One noisy episode moved the cube 12 cm down for 7 s.
+- The return to the place was not reached: the test's fixed step times left no time for the table to appear in the second session.
+
+**What was done.** The support check skips measurements whose heights spread more than 4 cm, and waits 3 s after each move. A property test covers the gate.
+
+**Numbers.**
+
+- Six moves: +5, −12, +3, +4, +5 and +4 cm.
+- From 23 to 97 s the cube stayed put; depth was within ±1.5 cm of its base in 19 of 24 sampled measurements.
+- Floor: −1.21 m by depth, against −1.29 m from the plane.
+
+**Evidence:** measured (FN-026); verified on desktop (D7 with the gate, `depth.spec.ts`). The gate is **not verified** on the phone.
+
+**Next.** The place test again, with time for the table to appear in both sessions.

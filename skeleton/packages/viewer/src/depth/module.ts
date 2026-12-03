@@ -121,6 +121,7 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   let supportHeights: number[] = [];
   let lastSupportMs = -Infinity;
   let lastSupport: { measuredY: number | null; baseY: number } | undefined;
+  let supportQuietUntilMs = -Infinity;
 
   const available = (): boolean =>
     injectedM !== undefined ||
@@ -223,6 +224,7 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
         supportY !== undefined &&
         latest &&
         isFresh(latest.timeMs, nowMs, DEPTH.queryFreshMs) &&
+        nowMs >= supportQuietUntilMs &&
         nowMs - lastSupportMs >= SUPPORT_CHECK.everyMs
       ) {
         lastSupportMs = nowMs;
@@ -231,7 +233,12 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
         lastSupport = { measuredY: measured ?? null, baseY: restY };
         const step = stepSupportCheck(supportHeights, measured);
         supportHeights = step.heights;
-        if (step.confirmedY !== undefined) c.confirmSupport(step.confirmedY);
+        if (step.confirmedY !== undefined) {
+          // Moves 3 cm or more are announced; let the content settle before the next one.
+          if (Math.abs(step.confirmedY - restY) >= SUPPORT_CHECK.minOffsetM)
+            supportQuietUntilMs = nowMs + SUPPORT_CHECK.cooldownMs;
+          c.confirmSupport(step.confirmedY);
+        }
       } else if (restY === undefined) {
         supportHeights = [];
         lastSupport = undefined;

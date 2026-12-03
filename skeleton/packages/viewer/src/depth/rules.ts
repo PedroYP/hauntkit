@@ -66,6 +66,14 @@ export const SUPPORT_CHECK = {
   /** ...and within this height of it count as its support. */
   windowM: 0.2,
   minPoints: 12,
+  /**
+   * A measurement whose heights spread more than this (interquartile range) is skipped:
+   * on the glossy floor one noisy episode, with the floor band at its 12 cm ceiling,
+   * confirmed a height 12 cm too low and the cube took three moves to come back (FN-026).
+   */
+  maxSpreadM: 0.04,
+  /** After a move, the check waits this long before it may move the content again. */
+  cooldownMs: 3000,
   /** The content moves only when its support lies at least this far from its base... */
   minOffsetM: 0.03,
   /** ...in `needed` measurements in a row that agree within `agreeM`. */
@@ -95,6 +103,7 @@ export function supportHeightM(
     )
     .map((p) => p[1] ?? 0);
   if (ys.length < SUPPORT_CHECK.minPoints) return undefined;
+  if (percentile(ys, 0.75) - percentile(ys, 0.25) > SUPPORT_CHECK.maxSpreadM) return undefined;
   return percentile(ys, 0.5);
 }
 

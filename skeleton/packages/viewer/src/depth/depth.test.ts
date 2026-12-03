@@ -263,6 +263,23 @@ describe('the support check (D7, D8; TR-19, FN-024, FN-025)', () => {
     );
   });
 
+  it('D7: a noisy measurement, spread wider than 4 cm, gives no height (FN-026)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: SUPPORT_CHECK.maxSpreadM + 0.005, max: 0.38, noNaN: true }),
+        (spread) => {
+          const base: Vec3 = [0, -1, 0];
+          // Half the points at one height, half at another: the interquartile range is the spread.
+          const pts = Array.from(
+            { length: 40 },
+            (_, i) => [((i % 8) - 4) * 0.05, -1 - 0.19 + (i % 2) * spread, 0.1] as Vec3,
+          );
+          expect(supportHeightM(pts, base)).toBeUndefined();
+        },
+      ),
+    );
+  });
+
   it('D7: too few points near the base give no height', () => {
     const base: Vec3 = [0, 0, 0];
     const few = Array.from(

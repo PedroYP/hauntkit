@@ -396,3 +396,19 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The person chose "Marcar de nuevo", but the test ended first. A pair aimed at planes whose heights are off by up to 30 cm can land several centimetres off along the line of sight. That this caused the mismatch is **not verified**.
 - **Decision (ADR-021):** the no-sinking rule is withdrawn. Depth checks the surface under placed content: the median height of depth points around the base, confirmed by three measurements, moves the content onto it and, on the floor, sets the floor memory. Desktop tests only.
 - **Other:** Chrome stayed open across both sessions. The frame rate while tracking was 15 to 28 per second.
+
+## FN-026 · The support check on the phone: the cube stayed on the floor, after six moves
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Method:** guided test "Cubo sobre el suelo real y lugar con la mesa", 140 s, with a 720 × 1600 video and a page sample every second. Skin 54.2 to 57.3 °C, recorded (ADR-018). The same sunlit glossy floor as FN-024 and FN-025, with the support check of TR-19. **Label:** measured, unless marked.
+- **Support check:**
+  - The cube was placed at 5.8 s at −1.27 m, on a floor plane between −1.24 and −1.29 m.
+  - The support check moved it six times in 92 s: 5 cm up (7 s), 12 cm down (16 s), then 3, 4 and 5 cm up (17 to 23 s), and 4 cm up (98 s). From 23 to 97 s it stayed at −1.21 to −1.22 m. In the 24 page samples of that span that carry a measurement, depth was within ±1.5 cm of its base in 19; two more noisy readings (−8.5 and −12.2 cm, at 41 and 89 s) did not reach three in a row.
+  - The floor memory became a floor measured by depth at −1.21 to −1.22 m. The table then read "Mesa · 82 cm", against 89 cm from the floor plane and about 84 cm by the person's estimate. **Verified:** the person's estimate and the depth floor agree within 2 cm, closer than the plane's 5 cm.
+  - In the video the cube stood whole on the floor from placement to 36 s, also seen from 30 cm away (25 to 33 s). It was never hidden inside the floor, unlike FN-024 and FN-025.
+- **The 12 cm drop:**
+  - Two measurements 6 and 13 cm below the base came while the person walked around the cube, with the floor band at its 12 cm ceiling, which means very noisy depth. The third agreed, and the cube dropped. Three moves brought it back.
+  - Fixes: a measurement whose heights spread more than 4 cm is skipped, and after a move the check waits 3 s. The noisy episode's spread was not recorded, so that the gate would have stopped it is **not verified**.
+- **Place with the table's corners:**
+  - Saved with two points on the table 0.51 m apart. The line said "Punto 2 · Mesa: otra, a 50 cm o más".
+  - The person exited 31 s after the step said so. In the new session no table plane appeared within the 30 s left. The pair tapped was 1.25 m apart and was refused, and the test ended.
+  - The plan's fixed times were too short for two sessions: the return was **not tested**. The next plan gives the table time to appear before returning.
