@@ -83,7 +83,7 @@ test('emulated room: surfaces are classified, shown, corrected and used for plac
   await surfaceButton.click();
   await expect(page.locator('.hk-level__path')).toHaveText('This surface');
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Floor' }).click();
-  await expect(page.locator('.hk-line')).toHaveText('Surface marked: Floor');
+  await expect(page.locator('.hk-line')).toHaveText('Surface set to: Floor');
   await expect.poll(async () => (await surfaces(page)).floor.source).toBe('user');
   const corrected = await page.evaluate(() =>
     (window as unknown as Hk).__hk.events().filter((e) => e.type === 'surface-corrected'),

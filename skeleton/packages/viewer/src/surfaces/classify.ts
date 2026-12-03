@@ -18,6 +18,9 @@ export const FLOOR_RULES = {
    * chair became the floor that way (FN-017), so area no longer makes a floor.
    */
   minDropM: 1.0,
+  /** Without a floor, a surface this large and this far below is "Floor?" (shown only). */
+  doubtAreaM2: 1.2,
+  doubtMinDropM: 0.6,
   /** Deeper than this below the highest camera point: not a real floor. */
   maxDropM: 2.2,
   /** Within this of the floor, a horizontal surface is floor; above it, a table. */
@@ -189,6 +192,16 @@ export function classifySurfaces(
     }
     if (isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY))
       return { ...base, kind: 'floor', doubt: false, chip: true };
+    // A large surface well below the camera is probably the floor seen by someone sitting
+    // (FN-021: "¿Mesa?" on the floor from about 1 m). It is shown as "Floor?", but it is
+    // not floor evidence (only the 1.0 m rule is), so a large low table or its reflection
+    // never becomes the floor (FN-017).
+    if (
+      ctx.cameraMaxY !== undefined &&
+      p.areaM2 >= FLOOR_RULES.doubtAreaM2 &&
+      ctx.cameraMaxY - heightM >= FLOOR_RULES.doubtMinDropM
+    )
+      return { ...base, kind: 'floor', doubt: true, chip: true };
     // No floor known yet: any other horizontal surface is a table, with doubt (2.3).
     return { ...base, kind: 'table', doubt: true, chip: true };
   });

@@ -51,7 +51,7 @@
   "viewer.surface.title": "Esta superficie",
   "viewer.surface.legend": "¿Qué es? Tu respuesta manda.",
   "viewer.surface.fix.hint": "Dile a la app qué es esta superficie",
-  "viewer.surface.marked.toast": "Superficie marcada: {name}",
+  "viewer.surface.marked.toast": "Superficie corregida: {name}",
   "viewer.recovery.hidden.hint": "En pausa: vuelve a esta pantalla para seguir",
   "viewer.recovery.dark.hint": "Muy oscuro: enciende una luz o apunta a algo claro",
   "viewer.recovery.fast.hint": "Muy rápido: quédate quieto y apunta donde estabas",
@@ -96,5 +96,6 @@
   "viewer.space.accept.label": "Usar igual",
   "viewer.confirm.forgetSpace.title": "¿Olvidar este lugar?",
   "viewer.confirm.forgetSpace.legend": "Se pierden sus marcas guardadas.",
-  "viewer.space.forgotten.toast": "Lugar olvidado"
+  "viewer.space.forgotten.toast": "Lugar olvidado",
+  "viewer.aim.useBar.toast": "Usa los botones de abajo, no la pantalla"
 }

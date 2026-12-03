@@ -51,7 +51,7 @@
   "viewer.surface.title": "This surface",
   "viewer.surface.legend": "What is it? Your answer wins.",
   "viewer.surface.fix.hint": "Tell the app what this surface is",
-  "viewer.surface.marked.toast": "Surface marked: {name}",
+  "viewer.surface.marked.toast": "Surface set to: {name}",
   "viewer.recovery.hidden.hint": "Paused: come back to this screen to go on",
   "viewer.recovery.dark.hint": "Too dark: turn on a light or aim at a lit spot",
   "viewer.recovery.fast.hint": "Too fast: hold still and aim where you were",
@@ -96,5 +96,6 @@
   "viewer.space.accept.label": "Use anyway",
   "viewer.confirm.forgetSpace.title": "Forget this place?",
   "viewer.confirm.forgetSpace.legend": "Its saved marks will be lost.",
-  "viewer.space.forgotten.toast": "Place forgotten"
+  "viewer.space.forgotten.toast": "Place forgotten",
+  "viewer.aim.useBar.toast": "Use the buttons below, not the screen"
 }

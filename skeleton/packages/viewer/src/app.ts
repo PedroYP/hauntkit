@@ -418,6 +418,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let requestedFar = false;
   /** Modules that aim with the reticle outside scanning (marks), and what they accept. */
   const aimers = new Map<string, SurfaceWanted>();
+  let lastAimTapNoticeMs = -Infinity;
   const aimingSurface = (): SurfaceWanted | undefined => {
     const wanted = new Set(aimers.values());
     if (wanted.size === 0) return undefined;
@@ -1028,6 +1029,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     onSelect: (nowMs) => {
       touched = true;
       events.push('select', { stage: placement.stage, candidate: placement.candidate });
+      // A tool is aiming (marks, spaces): its actions are buttons, so a tap on the scene
+      // gets an answer instead of silence (FN-021).
+      if (aimers.size > 0) {
+        if (nowMs >= placement.guardUntilMs && nowMs - lastAimTapNoticeMs > 2000) {
+          lastAimTapNoticeMs = nowMs;
+          bar.notice('viewer.aim.useBar.toast');
+        }
+        return;
+      }
       dispatchPlacement({ type: 'select', nowMs });
     },
     onPlace: (event) => {

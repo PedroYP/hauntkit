@@ -79,6 +79,11 @@ test('marks are added and undone; a saved space brings them back in a new sessio
   await aim(page, 0, 75);
   await page.locator('[data-hk-button="hk-marks"]').click();
   await expect(page.locator('.hk-level__path')).toHaveText('Marks');
+  // A tap on the scene does not mark: the line says where the actions are (FN-021).
+  await page.waitForTimeout(900); // past the control guard (UI-10)
+  await page.mouse.click(196, 300);
+  await expect(line).toHaveText('Use the buttons below, not the screen');
+  expect(await marksOf(page)).toHaveLength(0);
   await page.locator('.hk-level .hk-button', { hasText: 'Hazard' }).click();
   await expect(line).toHaveText('Marked: ⚠ Hazard');
   await aim(page, 20, 70);

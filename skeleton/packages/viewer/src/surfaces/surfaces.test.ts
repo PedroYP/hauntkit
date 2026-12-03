@@ -11,7 +11,13 @@ import {
   SNAP_MAX_M,
   snapCandidate,
 } from './candidate.ts';
-import { classifySurfaces, FLOOR_RULES, REFLECTION, type FloorRef } from './classify.ts';
+import {
+  classifySurfaces,
+  FLOOR_RULES,
+  isFloorCandidate,
+  REFLECTION,
+  type FloorRef,
+} from './classify.ts';
 import { FLOOR_MEMORY, setUserFloor, updateFloor, type FloorMemory } from './floor.ts';
 import { scanHint } from './guidance.ts';
 import { observePlane, type PlaneObservation } from './observation.ts';
@@ -377,7 +383,7 @@ describe('classification with doubt (S5)', () => {
     expect(c?.heightAboveFloorM).toBeCloseTo(0.74, 9);
   });
 
-  it('without a floor, a surface less than 1.0 m below the highest camera point is never a floor, however large (FN-017)', () => {
+  it('without a floor, a surface less than 1.0 m below the highest camera point is never a sure floor nor floor evidence (FN-017, FN-021)', () => {
     fc.assert(
       fc.property(
         fc.double({ min: 0, max: FLOOR_RULES.minDropM - 0.001, noNaN: true }),
@@ -385,7 +391,17 @@ describe('classification with doubt (S5)', () => {
         (drop, side) => {
           const big = stableSurface('big', horizontalPlane('big', [0, 1.2 - drop, 0], side, side));
           const [c] = classifySurfaces([big], { cameraMaxY: 1.2, floor: undefined });
-          expect(c).toMatchObject({ kind: 'table', doubt: true });
+          const doubtFloor =
+            side * side >= FLOOR_RULES.doubtAreaM2 && drop >= FLOOR_RULES.doubtMinDropM;
+          // Large and well below: "Floor?"; otherwise "Table?". Never a sure floor.
+          expect(c).toMatchObject({ kind: doubtFloor ? 'floor' : 'table', doubt: true });
+          expect(isFloorCandidate(1.2 - drop, side * side, 1.2)).toBe(false);
+          // And the floor memory never takes it.
+          const sys = stepSurfaces(
+            { ...EMPTY_SURFACES, tracker: { ...EMPTY_TRACKER, surfaces: [big] } },
+            { cameraY: 1.2, nowMs: 5000 },
+          );
+          expect(sys.state.floor.y).toBeUndefined();
         },
       ),
     );
