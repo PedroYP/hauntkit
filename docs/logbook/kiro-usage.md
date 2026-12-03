@@ -53,3 +53,14 @@ Spec `viewer-core/` (requirements with EARS clauses, design with the module map,
 ## Not yet used (planned)
 
 Custom agents (`ar-guide`, `asset-artist`), skills (`device-test-session` and authoring skills), MCP servers (`hauntkit-device`, Context7, optional Blender), a Power, and Stop hooks with `confirmCommand` for milestone phone tests.
+
+### Added in T04
+
+| Feature                                        | File                                                             | Why                                                                                                                                                                                  |
+| ---------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| MCP server (own)                               | `skeleton/tools/device-mcp/` (config: `mcp.example.json`)        | Eleven typed tools that let any Kiro agent see the phone: live viewer state, screenshots, recordings with telemetry and contact sheets. Privacy guards live in the server (ADR-014). |
+| MCP server (Context7)                          | same config                                                      | Up-to-date documentation for three.js, WebXR, Vite and gltf-transform when versions change.                                                                                          |
+| Skill                                          | `.kiro/skills/device-test-session/SKILL.md`                      | Step-by-step USB debugging per brand for non-technical people, test routes, recording and analysis, privacy, logbook. Invoked as `/device-test-session` or picked up automatically.  |
+| Hook (Stop, with `confirm` + `confirmCommand`) | `.kiro/hooks/phone-test-milestone.json` + `scripts/milestone.ts` | Asks "test on the phone now?" only when a milestone is ready, once per milestone, and hands the route to the agent when the person accepts.                                          |
+
+The hook scripts and the MCP server run on Node's built-in TypeScript support. No build step and no npm shim are needed, which also avoids the PowerShell execution policy problem on Windows.

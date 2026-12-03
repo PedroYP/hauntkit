@@ -62,3 +62,28 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - A session that failed half-way was left running, which keeps the camera on. Now it is ended before falling back to the 3D preview.
 - IWER moves the canvas into its own container with a very high z-index, which covered the viewer's controls. In emulation the overlay is raised above it.
 - All three were fixed before the phone test, which then worked on the first attempt.
+
+## FN-008 · First recorded session through the device MCP server
+
+- **Date:** 2026-12-02. **Device:** FN-001 phone, Chrome 151, on USB power (55 %, battery 36.1 °C, skin 40.9 °C, thermal status "none" at the start). **Method:** `skeleton/tools/device-mcp/src/smoke.ts` drives the real MCP server through an MCP client over stdio, the same path Kiro uses. Steps: open the page, press "Start AR" over CDP, take a page screenshot, record 33.8 s with telemetry every second, stop, build an 18-tile contact sheet. The person pointed the phone at the floor and tapped once. **Label:** measured.
+- **Tool timings:** `list_devices` 5.3 s (first adb call starts the daemon); `battery_thermal` 0.5 s; `open_url` 11.0 s (includes the 4 s wait and the load check); `viewer_state` and `cdp_eval` about 4.3 s each (adb forward + tab choice); `record_stop` 8.8 s, including the pull and the contact sheet.
+- **Telemetry, 29 samples:**
+  - Session start to first viewer pose: about 9 s. The camera image appeared after about 5.6 s.
+  - First candidate at 13 s; placed and anchored at 16 s.
+  - fps 26 to 30 before the first pose, then 13 to 15 while recording at 4 Mbit/s.
+  - Loop cost p90 at most 7.8 ms, so the frame rate is limited by the camera, compositing and the recorder, not by viewer code.
+  - Chrome stayed in focus for the whole recording.
+- **Contact sheet:**
+  - The cube stood on the floor with FRONT towards the camera and kept its place while the phone moved around it (frames 15 to 26 s).
+  - At 28 to 32 s it left the field of view with no hint of where it went: an off-screen indicator is needed (T05).
+- **Bug found and fixed:** for the first 5.6 s the hint said "Lost track: point back where you were" while the camera was only starting. The adapter now reports `initializing` until the first pose of the session, and the hint says "Starting the camera…". This is an instance of P4 "nothing in silence, and nothing false": a loss message before any tracking teaches people to ignore it.
+- **Next measurement:** repeat without recording to separate the recorder's cost from the AR cost (fps with and without `screenrecord`).
+
+## FN-009 · Picture-in-picture windows appear in recordings even with Chrome in focus
+
+- **Date:** 2026-12-02. **Label:** verified.
+- During the FN-008 recording a floating video window from another app (picture-in-picture) stayed on top of Chrome. `dumpsys window` still reported Chrome as the focused window, so the focus guard of the device tools (FN-005) does not catch it.
+- **Rule:**
+  - The `device-test-session` skill asks people to close floating windows as well as turning on Do Not Disturb.
+  - When the agent describes a contact sheet, it describes only the app under test.
+  - Contact sheets are not copied out of `sessions/` without the person's consent.

@@ -47,6 +47,8 @@ export class WebXRAdapter implements PlatformAdapter {
   private lastCostMs = 0;
   private ending = false;
   private failed = false;
+  /** A viewer pose has been seen in this session (distinguishes starting from lost). */
+  private hadPose = false;
 
   constructor(request: CapabilityRequest, options: WebXRAdapterOptions = {}) {
     this.request = request;
@@ -81,6 +83,7 @@ export class WebXRAdapter implements PlatformAdapter {
     }
     this.ending = false;
     this.failed = false;
+    this.hadPose = false;
     // No await before this call: it must run inside the user gesture.
     const session = await xr.requestSession('immersive-ar', init);
     this.session = session;
@@ -183,8 +186,11 @@ export class WebXRAdapter implements PlatformAdapter {
     this.lastTimeMs = timeMs;
 
     const viewerPose = frame.getViewerPose(this.refSpace);
+    if (viewerPose) this.hadPose = true;
     const tracking: TrackingState = !viewerPose
-      ? 'lost'
+      ? this.hadPose
+        ? 'lost'
+        : 'initializing'
       : viewerPose.emulatedPosition
         ? 'limited'
         : 'tracking';

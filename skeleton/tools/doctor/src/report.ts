@@ -5,7 +5,8 @@
 import type { AdbDevice, NvidiaGpu } from './parsers.ts';
 import { compareVersions } from './parsers.ts';
 
-export const MIN_NODE = '22.12.0';
+/** Native TypeScript type stripping without a flag; also required by the AR emulator's dependencies. */
+export const MIN_NODE = '22.18.0';
 /** Oldest Blender the Studio scripts target (glTF exporter with the options we use). */
 export const MIN_BLENDER = '4.2';
 /** Local image-to-shape models need about 6 GB of VRAM for shape only (no texture). */

@@ -1,0 +1,23 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Ask for a phone test at milestones",
+      "trigger": "Stop",
+      "description": "When the agent has marked a milestone (node scripts/milestone.ts mark ...), asks once whether to test it on the phone now. Accepting hands the numbered test route to the agent, which then follows the device-test-session skill.",
+      "action": {
+        "type": "command",
+        "command": "node --disable-warning=ExperimentalWarning scripts/milestone.ts consume",
+        "timeout": 30
+      },
+      "confirm": {
+        "question": "A change is ready to try on the phone. Test it now?",
+        "confirmCommand": "node --disable-warning=ExperimentalWarning scripts/milestone.ts confirm",
+        "options": [
+          { "id": "test", "label": "Test now", "run": true },
+          { "id": "later", "label": "Not now", "run": false }
+        ]
+      }
+    }
+  ]
+}

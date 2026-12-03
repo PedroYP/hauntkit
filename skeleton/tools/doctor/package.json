@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli.ts",
+    "start": "node --disable-warning=ExperimentalWarning src/cli.ts",
     "typecheck": "tsc -p tsconfig.json"
   }
 }

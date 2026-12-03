@@ -9,6 +9,8 @@ Lines, numbers and moments for the video, the Devpost text and the README. **Rul
 - "Outdoors, people looked at the screen 86 % of the time." (Rovira et al. 2020, p. 10). This is why Z-Day's street mode works by stops.
 - "HauntKit checks your machine when Kiro starts: phone, ARCore, Chrome, Blender, GPU, and tells you which drawing-to-3D tiers you can run." ([M-001](milestones.md))
 
+- "Kiro watches the AR session on the phone: it records the screen with telemetry and reads an 18-frame contact sheet; its first look found a real bug." ([M-008](milestones.md))
+
 ## Pending evidence
 
 | Line                                                                                               | Backed by                      |
@@ -17,7 +19,6 @@ Lines, numbers and moments for the video, the Devpost text and the README. **Rul
 | "No windows over the scene: the whole UI fits in a bottom bar within thumb reach."                 | T05 measurements               |
 | "A child's drawing becomes a zombie standing at your window, in seconds, on the phone."            | T12 measured time on the phone |
 | "A dentistry student built an AR app without touching the kit."                                    | T29 `check-skeleton-untouched` |
-| "Your agent can see the live AR session on the phone."                                             | T04                            |
 
 ## Possible taglines (to choose later)
 

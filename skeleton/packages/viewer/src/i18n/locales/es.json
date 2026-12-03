@@ -30,5 +30,6 @@
   "viewer.scan.move.hint": "Mueve el celular despacio sobre una superficie",
   "viewer.scan.tap.hint": "Toca para colocarlo aquí",
   "viewer.scan.needVertical.hint": "Apunta a una pared y muévete despacio",
-  "viewer.tracking.lost.hint": "Se perdió el seguimiento: vuelve a apuntar allí"
+  "viewer.tracking.lost.hint": "Se perdió el seguimiento: vuelve a apuntar allí",
+  "viewer.scan.starting.hint": "Iniciando la cámara…"
 }

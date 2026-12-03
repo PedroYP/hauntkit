@@ -30,5 +30,6 @@
   "viewer.scan.move.hint": "Move the phone slowly over a surface",
   "viewer.scan.tap.hint": "Tap to place it here",
   "viewer.scan.needVertical.hint": "Point at a wall and move slowly",
-  "viewer.tracking.lost.hint": "Lost track: point back where you were"
+  "viewer.tracking.lost.hint": "Lost track: point back where you were",
+  "viewer.scan.starting.hint": "Starting the camera…"
 }

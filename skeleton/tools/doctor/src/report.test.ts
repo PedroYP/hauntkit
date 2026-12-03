@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Probe } from './report.ts';
 import { evaluate, exitCode, formatBrief, MIN_GPU_SHAPE_MIB } from './report.ts';
 
-const base: Probe = { node: '22.16.0', depsInstalled: true, git: '2.48.1', gpus: [] };
+const base: Probe = { node: '26.14.0', depsInstalled: true, git: '2.48.1', gpus: [] };
 
 describe('evaluate', () => {
   it('reports only the in-browser drawing tier on a bare machine', () => {

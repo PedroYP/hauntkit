@@ -6,17 +6,17 @@ inclusion: always
 
 ## Stack
 
-| Area              | Choice                                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Language          | TypeScript (strict, `erasableSyntaxOnly`, `verbatimModuleSyntax`, relative imports with `.ts` extensions)        |
-| Runtime for tools | Node.js >= 22.12 with type stripping: tools run as `node --experimental-strip-types src/cli.ts`, no build step   |
-| AR and 3D         | WebXR (`immersive-ar`) + three.js; IWER emulator for desktop tests                                               |
-| Apps              | Vite, one npm workspace per app under `apps/`                                                                    |
-| Validation        | zod schemas, exported to JSON Schema for hooks and editors                                                       |
-| Tests             | Vitest + fast-check (property-based tests) for pure logic; Playwright + IWER for stage flows and UI measurements |
-| Lint/format       | ESLint (typescript-eslint strict) + Prettier                                                                     |
-| 3D assets         | glTF/GLB with meshopt + KTX2/WebP; gltf-transform; USDZ for iPhone Quick Look                                    |
-| Studio            | Blender (headless `blender -b -P`), optional local GPU shape model                                               |
+| Area              | Choice                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Language          | TypeScript (strict, `erasableSyntaxOnly`, `verbatimModuleSyntax`, relative imports with `.ts` extensions)          |
+| Runtime for tools | Node.js >= 22.18 (team machines: 26 LTS) with native type stripping: tools run as `node src/cli.ts`, no build step |
+| AR and 3D         | WebXR (`immersive-ar`) + three.js; IWER emulator for desktop tests                                                 |
+| Apps              | Vite, one npm workspace per app under `apps/`                                                                      |
+| Validation        | zod schemas, exported to JSON Schema for hooks and editors                                                         |
+| Tests             | Vitest + fast-check (property-based tests) for pure logic; Playwright + IWER for stage flows and UI measurements   |
+| Lint/format       | ESLint (typescript-eslint strict) + Prettier                                                                       |
+| 3D assets         | glTF/GLB with meshopt + KTX2/WebP; gltf-transform; USDZ for iPhone Quick Look                                      |
+| Studio            | Blender (headless `blender -b -P`), optional local GPU shape model                                                 |
 
 TypeScript is pinned to 6.0.x because typescript-eslint supports `<6.1`. Check versions with Context7 or the npm registry before adding or upgrading a dependency; record pins in the logbook.
 

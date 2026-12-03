@@ -14,8 +14,12 @@ export interface Pose {
   orientation: readonly [number, number, number, number];
 }
 
-/** Coarse tracking state; Task 7 refines it into the full recovery model. */
-export type TrackingState = 'tracking' | 'limited' | 'lost';
+/**
+ * Coarse tracking state; Task 7 refines it into the full recovery model.
+ * `initializing`: no pose yet in this session (the camera is starting), which
+ * must not be reported to people as a loss (FN-008).
+ */
+export type TrackingState = 'initializing' | 'tracking' | 'limited' | 'lost';
 
 export interface Candidate {
   /** Hit pose: local +Y is the surface normal. */

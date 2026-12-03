@@ -6,6 +6,7 @@ Everything an AR app reuses lives here. Apps in `apps/` depend on these packages
 | ------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/viewer`   | AR and preview done (T02, T03) | `createARApp(config)`, capability object, platform adapters (WebXR, 3D preview, desktop emulation with `?emulate`), stage and placement rules, reticle, lifecycle hooks, modules, i18n with length budgets, themes |
 | `tools/doctor`      | done (T01)                     | `npm run doctor`: phone, ARCore, Chrome, ffmpeg, Blender, NVIDIA GPU and the capability tiers this machine supports                                                                                                |
+| `tools/device-mcp`  | done (T04)                     | MCP server for the phone: open the app, live viewer state, screenshots, recordings with telemetry and contact sheets, logcat, battery and heat                                                                     |
 | `examples/hello-ar` | done (T02, T03)                | The smallest app: a 10 cm cube with labelled faces; e2e tests in `e2e/`                                                                                                                                            |
 
 ## The smallest app

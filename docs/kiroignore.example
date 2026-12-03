@@ -1,0 +1,21 @@
+# Copy this file to .kiroignore at the repository root (agents cannot create it).
+#
+# What it does: Kiro will not read matching files. Keep it short.
+# - Secrets must never reach the agent.
+# - Raw videos are not readable by the agent anyway; it analyses the contact
+#   sheets (JPEG) and telemetry (JSONL) next to them in sessions/, which stay visible.
+# - dist/ and coverage/ stay visible: they help when debugging builds and tests.
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Third-party code (large, not ours)
+node_modules/
+
+# Raw screen recordings (use the contact sheets instead)
+*.mp4
+*.webm

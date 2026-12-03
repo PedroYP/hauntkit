@@ -40,3 +40,4 @@ The normative UI rules (IDs, sources, enforcement, verification) live in [skelet
 | [011](decisions/ADR-011-typed-strings-with-budgets.md)       | Visible strings typed by key suffix, with length budgets                   |
 | [012](decisions/ADR-012-optional-xr-features.md)             | WebXR features requested as optional; decided after the session starts     |
 | [013](decisions/ADR-013-desktop-ar-emulation.md)             | Desktop AR emulation with IWER, driven by Playwright on the installed Edge |
+| [014](decisions/ADR-014-device-mcp-server.md)                | Own MCP server for the phone, with privacy guards                          |

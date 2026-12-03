@@ -1,0 +1,78 @@
+---
+name: device-test-session
+description: Test a HauntKit app on an Android phone connected over USB. Covers enabling USB debugging (per brand, step by step for non-technical people), connecting, opening the app, recording the screen with telemetry, analysing contact sheets, and writing findings to the logbook. Use when someone wants to try a change on the phone, when a milestone is ready, or when something only reproduces on the device.
+---
+
+# Phone test session
+
+The goal is that the agent can see what the person sees on the phone: live viewer state, screenshots, and recordings turned into contact sheets (grids of time-stamped frames). Talk to the person in their own language. Write files in English.
+
+## 0. Before starting
+
+1. Run `npm run doctor`. If "Phone over USB" is OK, skip to step 2.
+2. The MCP server `hauntkit-device` must be enabled. If its tools are missing, ask the person to copy `skeleton/tools/device-mcp/mcp.example.json` to `.kiro/settings/mcp.json` (or merge it) and reconnect MCP servers.
+3. Ask the person to turn on **Do Not Disturb** and to **close floating windows** (picture-in-picture videos, chat bubbles). Notifications and floating windows appear in recordings even while Chrome is in front (FN-005, FN-009).
+4. Check battery and heat with `battery_thermal`. Below 20 % battery, or skin temperature above ~43 °C, results are not comparable: suggest charging or a short cool-down first.
+
+## 1. Enable USB debugging (explain step by step)
+
+Use a data cable (some cables only charge). Then:
+
+**Every Android phone**
+
+1. Settings → About phone → tap **Build number** 7 times until it says "You are now a developer". Some brands require the screen-lock PIN.
+2. Settings → System → Developer options → turn on **USB debugging**.
+3. Plug the phone into the computer and unlock it. On the prompt "Allow USB debugging?", tick "Always allow from this computer" and press **Allow**.
+
+**Brand differences**
+
+- **Xiaomi, Redmi, POCO (MIUI / HyperOS):** "Build number" is called **MIUI version** or **OS version** (Settings → About phone). Developer options are in Settings → Additional settings → Developer options. Also turn on **USB debugging (Security settings)**, which needs a signed-in Mi account and SIM data. Without it, the agent cannot send taps. MIUI may block `adb shell input tap` anyway, so scene taps are done by the person.
+- **Samsung (One UI):** Settings → About phone → Software information → Build number. Developer options appear at the bottom of Settings.
+- **Huawei / Honor:** Settings → About phone → Build number. Also allow "Allow ADB debugging in charge only mode" if the prompt never appears.
+- **Motorola, Google Pixel, Nokia (stock Android):** as above. Developer options are under System.
+- **OPPO, realme, OnePlus (ColorOS):** Settings → About device → Version → Build number. Developer options are under Additional settings or System settings.
+
+If the doctor says "connected but not authorized", the person must unlock the phone and accept the prompt. If the phone does not appear at all, try another cable or USB port and set the USB mode to "File transfer".
+
+## 2. Open the app
+
+1. Ask the person to start the dev server (never start servers from the agent shell): for example `npm run dev -w @hauntkit/example-hello-ar`.
+2. Call `open_url` with `http://localhost:<port>/?lang=<person's language>`. It reverses the port, opens Chrome and reloads once if the first load came back empty.
+3. Call `viewer_state` to confirm the page is up (`stage: intro`).
+
+## 3. Agree on a test route
+
+Write the route as numbered steps, each with **what to do** and **what should be seen**. A recording without a route rarely covers what matters. Example:
+
+1. Press "Start AR" and allow the camera. → The hint says "Move the phone slowly over a surface".
+2. Point at a table and move slowly. → An orange ring appears on the table.
+3. Tap once. → The cube appears, FRONT towards you.
+4. Cover the camera for 10 s, then uncover it. → (from T07) A strip explains what happened. Everything stays in place.
+5. Press "Exit". → Back to the start screen.
+
+After a change in behaviour, also repeat what the person valued before. Regressions in features nobody is looking at go unnoticed.
+
+To ask at the end of the turn, mark a milestone: `node scripts/milestone.ts mark "<title>" "<step>" ... --url <url>`. The Stop hook asks once.
+
+## 4. Record and analyse
+
+1. Press buttons that need a user gesture (Start AR) with `cdp_eval` and `userGesture: true`, or ask the person. Taps in the AR scene must come from the person. `window.__hk.place()` is the scripted equivalent of a tap.
+2. Start `record_start` **after** the AR session has begun (`stage` is `scanning`). Use 60 to 150 s and telemetry every 1000 ms.
+3. Guide the person through the route, one step at a time.
+4. Call `record_stop`. It returns a contact sheet of the whole recording, the telemetry file (stage, tracking, fps, loop p90, candidate, focus) and any focus changes.
+5. Read the telemetry next to the sheet. To look closer at a moment, call `contact_sheet` with `startS`/`endS`. Use `screenshot` with mode `page` for a full-resolution still of the page alone.
+6. Describe only the app under test. If the focus left Chrome during the recording, or a floating window covers part of the screen, ignore that content and do not describe it.
+
+What to look for:
+
+- **UI:** text cut off, two lines where one was designed, controls covering the scene, controls out of thumb reach.
+- **Stage and placement:** content appearing where expected, after one tap, facing the user.
+- **Tracking:** drops in fps, `tracking` changes, candidates flickering.
+- **Errors:** `lastError` and `logcat` (Chrome and ARCore lines).
+
+## 5. Record findings
+
+- Add a field note to `docs/logbook/field-notes.md` (`FN-NNN`): date, device, conditions, the numbers, and what was seen. Mark each claim measured, verified or not verified.
+- Bugs go into the current task. Mention them in the journal entry with the field note ID.
+- Session files stay in `sessions/` (git-ignored). Copy a contact sheet into `docs/` only if the person agrees and it shows nothing private.
+- Recordings take about 30 MB per minute at 4 Mbit/s. Offer to delete old session folders.

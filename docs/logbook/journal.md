@@ -122,3 +122,43 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (event log read over CDP from the phone; test counts) and verified (emulated AR flow end to end in Edge; lint, typecheck and format). The visual check of the cube on the phone is **not verified** by the agent and is left to the person holding the phone.
 
 **Next.** T04: diagnostics, the device MCP server (with the capture rules from FN-005) and the phone test session skill.
+
+## 2026-12-02 · T04 · Device tools: the agent can see the phone
+
+**What was done.**
+
+- `skeleton/tools/device-mcp`, an MCP server over stdio with eleven tools:
+  - `list_devices`, `reverse_ports` and `open_url`, which reloads once if the first load came back empty;
+  - `viewer_state` and `cdp_eval`, with an optional user gesture;
+  - `screenshot`, either the page only or the whole screen, the latter refused unless Chrome is in front;
+  - `record_start` and `record_stop`: screen recording plus telemetry every second, returning a contact sheet;
+  - `contact_sheet` for any time range, `logcat` and `battery_thermal`.
+- Pure helpers with property tests:
+  - shell quoting, which round-trips through an exact POSIX parser;
+  - URL checks, which reject everything but http(s);
+  - contact-sheet layout, evenly covering the requested range;
+  - tab choice, preferring the visible tab;
+  - parsers for focus, battery and thermal status.
+- Viewer telemetry: rolling fps and loop-cost percentiles (`stats.ts`), `window.__hk.telemetry()` and tracking events.
+- Skill `device-test-session`:
+  - USB debugging per brand, including MIUI's "USB debugging (Security settings)";
+  - the test-route format;
+  - recording and analysis steps;
+  - privacy rules and how findings reach the logbook.
+- Milestone flow: `scripts/milestone.ts mark` writes a flag. The Stop hook `phone-test-milestone` asks once per flag (through `confirmCommand`) and, on "Test now", hands the numbered route to the agent.
+- Node upgraded to 26.14.0 LTS on this workstation. TypeScript type stripping no longer needs a flag, so hooks and scripts call `node file.ts` directly.
+
+**Decisions.** ADR-014: an own MCP server for the device, with the privacy guards in one place.
+
+**Findings.**
+
+- The first recorded session through the server (FN-008) showed a false "lost tracking" message for the first 5.6 s while the camera started. Fixed with an `initializing` tracking state and a "Starting the camera…" hint.
+- fps fell to 13 to 15 while recording, with the viewer's loop p90 at 7.8 ms or less: the limit is outside our code. To be measured without the recorder.
+- Picture-in-picture windows show up in recordings even with Chrome in focus (FN-009). The skill now asks to close them.
+- The agent may not write `.kiro/settings/mcp.json` or `.kiroignore` (workspace permission rules). The repository ships `skeleton/tools/device-mcp/mcp.example.json` and `docs/kiroignore.example` for a person to copy.
+
+**Numbers.** 92 unit and property tests (19 new for device tools, statistics and milestones) and 3 e2e tests, all passing. A 33.8 s recording with 29 telemetry samples and an 18-tile contact sheet.
+
+**Evidence:** measured (FN-008 timings and telemetry, test counts) and verified (MCP client to server to phone end to end; e2e in Edge).
+
+**Next.** T05: the AR interface system (level bar, confirmations, hints, edge indicators) and `skeleton/docs/design-rules.md`.

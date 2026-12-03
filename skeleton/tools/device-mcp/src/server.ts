@@ -1,0 +1,527 @@
+/**
+ * HauntKit device MCP server: what the agent needs to see the phone.
+ * Tools are thin: argument building, parsing and layout rules live in pure,
+ * tested modules (adb.ts, ffmpeg.ts, cdp.ts, session.ts).
+ */
+import type { ChildProcess } from 'node:child_process';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import {
+  buildOpenUrl,
+  DEVTOOLS_PORT,
+  DEVTOOLS_SOCKET,
+  filterLog,
+  isChromeForeground,
+  localPort,
+  parseBattery,
+  parseFocus,
+  parseThermal,
+  THERMAL_STATUS_NAMES,
+  withSerial,
+  type Focus,
+} from './adb.ts';
+import { connectToPage, type CdpSession } from './cdp.ts';
+import { contactSheetArgs, defaultFontFile, parseDuration, sheetLayout } from './ffmpeg.ts';
+import {
+  adb,
+  defaultSerial,
+  devices,
+  ffprobePath,
+  run,
+  runBinary,
+  spawnTool,
+  tool,
+} from './run.ts';
+import { ensureSessionDir } from './session.ts';
+
+type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+const text = (t: string): Content => ({ type: 'text', text: t });
+const image = (data: Buffer, mimeType: string): Content => ({
+  type: 'image',
+  data: data.toString('base64'),
+  mimeType,
+});
+const ok = (...content: Content[]) => ({ content });
+const fail = (message: string) => ({ content: [text(message)], isError: true });
+
+const DEFAULT_FILTER = 'localhost';
+const MAX_RECORD_S = 180;
+
+export interface ServerOptions {
+  /** Repository root: session folders go to <root>/sessions/. */
+  root: string;
+}
+
+interface Recording {
+  serial: string;
+  child: ChildProcess;
+  devicePath: string;
+  dir: string;
+  label: string;
+  startedAtMs: number;
+  telemetryTimer: ReturnType<typeof setInterval>;
+  telemetrySamples: number;
+  focusChanges: string[];
+  cdp: CdpSession | undefined;
+}
+
+async function focusOf(serial: string): Promise<Focus | undefined> {
+  return parseFocus((await adb(serial, ['shell', 'dumpsys', 'window'], 10_000)).stdout);
+}
+
+async function forwardDevtools(serial: string): Promise<void> {
+  await adb(serial, ['forward', `tcp:${DEVTOOLS_PORT}`, DEVTOOLS_SOCKET]);
+}
+
+async function withPage<T>(
+  serial: string,
+  filter: string,
+  fn: (s: CdpSession) => Promise<T>,
+): Promise<T> {
+  await forwardDevtools(serial);
+  const { session } = await connectToPage(DEVTOOLS_PORT, filter);
+  try {
+    return await fn(session);
+  } finally {
+    session.close();
+  }
+}
+
+const VIEWER_SNAPSHOT = (events: number): string => `(() => {
+  const hk = window.__hk;
+  if (!hk) return JSON.stringify({ error: 'window.__hk is missing: is this a development build of a HauntKit app?' });
+  return JSON.stringify({
+    state: hk.state(),
+    telemetry: hk.telemetry ? hk.telemetry() : null,
+    events: hk.events().slice(-${events}).map((e) => [e.t, e.type, e.data]),
+  });
+})()`;
+
+const TELEMETRY_SAMPLE = `JSON.stringify(window.__hk && window.__hk.telemetry ? window.__hk.telemetry() : (window.__hk ? window.__hk.state() : null))`;
+
+export async function makeContactSheet(
+  video: string,
+  output: string,
+  opts: { cols: number; rows: number; startS?: number; endS?: number },
+): Promise<{ output: string; times: number[]; durationS: number }> {
+  const probe = await run(ffprobePath(), [
+    '-v',
+    'error',
+    '-show_entries',
+    'format=duration',
+    '-of',
+    'default=nw=1:nk=1',
+    video,
+  ]);
+  const durationS = parseDuration(probe.stdout);
+  if (durationS === undefined)
+    throw new Error(`Could not read the video duration: ${probe.stderr.trim()}`);
+  const layout = sheetLayout({ durationS, ...opts });
+  const fontFile = defaultFontFile(process.platform, process.env);
+  const r = await run(
+    tool('ffmpeg'),
+    contactSheetArgs({
+      layout,
+      cols: opts.cols,
+      rows: opts.rows,
+      video,
+      output,
+      ...(fontFile ? { fontFile } : {}),
+    }),
+    120_000,
+  );
+  if (r.code !== 0) throw new Error(`ffmpeg failed: ${r.stderr.trim().slice(0, 800)}`);
+  return { output, times: layout.times, durationS };
+}
+
+export function createServer(options: ServerOptions): McpServer {
+  const server = new McpServer({ name: 'hauntkit-device', version: '0.1.0' });
+  let recording: Recording | undefined;
+  const rel = (p: string): string => relative(options.root, p).split('\\').join('/');
+
+  server.registerTool(
+    'list_devices',
+    {
+      description: 'List Android devices connected over USB with their state and model.',
+      inputSchema: {},
+    },
+    async () => ok(text(JSON.stringify(await devices(), null, 1))),
+  );
+
+  server.registerTool(
+    'reverse_ports',
+    {
+      description:
+        'Make dev servers on this computer reachable from the phone as http://localhost:<port> (adb reverse).',
+      inputSchema: {
+        ports: z.array(z.number().int().min(1).max(65535)).min(1),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ ports, serial }) => {
+      const s = serial ?? (await defaultSerial());
+      for (const p of ports) await adb(s, ['reverse', `tcp:${p}`, `tcp:${p}`]);
+      return ok(
+        text(
+          `Reversed ${ports.join(', ')} on ${s}.\n${(await adb(s, ['reverse', '--list'])).stdout.trim()}`,
+        ),
+      );
+    },
+  );
+
+  server.registerTool(
+    'open_url',
+    {
+      description:
+        'Open a URL in Chrome on the phone (localhost ports are reversed automatically). Checks that the page loaded and reloads once if it did not.',
+      inputSchema: {
+        url: z.string(),
+        serial: z.string().optional(),
+        waitMs: z.number().int().min(0).max(30_000).optional(),
+      },
+    },
+    async ({ url, serial, waitMs }) => {
+      const s = serial ?? (await defaultSerial());
+      const command = buildOpenUrl(url);
+      const port = localPort(url);
+      if (port) await adb(s, ['reverse', `tcp:${port}`, `tcp:${port}`]);
+      await adb(s, ['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']);
+      const started = await adb(s, ['shell', command], 20_000);
+      await new Promise((r) => setTimeout(r, waitMs ?? 4000));
+      let status: string;
+      try {
+        const host = new URL(url).host;
+        status = await withPage(s, host, async (page) => {
+          const ready = String(
+            await page.evaluate(`document.readyState + '|' + (typeof window.__hk)`, {
+              timeoutMs: 4000,
+            }),
+          );
+          if (ready.startsWith('complete') && !ready.endsWith('undefined'))
+            return `loaded (${ready})`;
+          await page.send('Page.reload', { ignoreCache: true });
+          await new Promise((r) => setTimeout(r, 3000));
+          return `reloaded once (was ${ready})`;
+        });
+      } catch (err) {
+        status = `not checked: ${(err as Error).message}`;
+      }
+      const focus = await focusOf(s);
+      return ok(
+        text(`${started.stdout.trim()}\nPage: ${status}\nFocus: ${focus?.window ?? 'unknown'}`),
+      );
+    },
+  );
+
+  server.registerTool(
+    'viewer_state',
+    {
+      description:
+        'Read the HauntKit viewer on the phone: state, telemetry (fps, loop cost, tracking) and the last events.',
+      inputSchema: {
+        urlFilter: z.string().optional(),
+        events: z.number().int().min(0).max(400).optional(),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ urlFilter, events, serial }) => {
+      const s = serial ?? (await defaultSerial());
+      const value = await withPage(s, urlFilter ?? DEFAULT_FILTER, (page) =>
+        page.evaluate(VIEWER_SNAPSHOT(events ?? 30)),
+      );
+      return ok(text(String(value)));
+    },
+  );
+
+  server.registerTool(
+    'cdp_eval',
+    {
+      description:
+        'Evaluate JavaScript in the app page on the phone and return the JSON value. Set userGesture to press buttons that need a user gesture (Start AR). Taps in the AR scene cannot be simulated: use window.__hk.place() or ask the person.',
+      inputSchema: {
+        expression: z.string(),
+        userGesture: z.boolean().optional(),
+        urlFilter: z.string().optional(),
+        timeoutMs: z.number().int().min(100).max(60_000).optional(),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ expression, userGesture, urlFilter, timeoutMs, serial }) => {
+      const s = serial ?? (await defaultSerial());
+      const value = await withPage(s, urlFilter ?? DEFAULT_FILTER, (page) =>
+        page.evaluate(expression, {
+          ...(userGesture !== undefined ? { userGesture } : {}),
+          ...(timeoutMs ? { timeoutMs } : {}),
+        }),
+      );
+      const out = typeof value === 'string' ? value : JSON.stringify(value, null, 1);
+      return ok(text((out ?? 'undefined').slice(0, 20_000)));
+    },
+  );
+
+  server.registerTool(
+    'screenshot',
+    {
+      description:
+        'Capture the phone. mode "page" captures only the web page over CDP (cannot include other apps). mode "screen" captures the whole screen and refuses unless Chrome is in front (or force is true). The image is saved in the session folder and returned.',
+      inputSchema: {
+        mode: z.enum(['page', 'screen']).optional(),
+        label: z.string().optional(),
+        force: z.boolean().optional(),
+        urlFilter: z.string().optional(),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ mode, label, force, urlFilter, serial }) => {
+      const s = serial ?? (await defaultSerial());
+      const dir = ensureSessionDir(options.root, label ?? 'screenshot');
+      if ((mode ?? 'screen') === 'page') {
+        const data = await withPage(s, urlFilter ?? DEFAULT_FILTER, async (page) => {
+          const r = (await page.send('Page.captureScreenshot', {
+            format: 'jpeg',
+            quality: 80,
+          })) as { data?: string };
+          return Buffer.from(r.data ?? '', 'base64');
+        });
+        const file = join(dir, 'page.jpg');
+        writeFileSync(file, data);
+        return ok(text(`Saved ${rel(file)}`), image(data, 'image/jpeg'));
+      }
+      const focus = await focusOf(s);
+      if (!isChromeForeground(focus) && !force) {
+        return fail(
+          `Not captured: "${focus?.window ?? 'unknown'}" is in front, not Chrome. Ask the person, or pass force: true.`,
+        );
+      }
+      const data = await runBinary(
+        tool('adb'),
+        withSerial(s, ['exec-out', 'screencap', '-p']),
+        20_000,
+      );
+      const file = join(dir, 'screen.png');
+      writeFileSync(file, data);
+      return ok(
+        text(`Saved ${rel(file)} (focus: ${focus?.window ?? 'unknown'})`),
+        image(data, 'image/png'),
+      );
+    },
+  );
+
+  server.registerTool(
+    'record_start',
+    {
+      description:
+        'Start recording the phone screen (max 180 s) while sampling viewer telemetry over CDP. Start it after the AR session has begun. Stop with record_stop.',
+      inputSchema: {
+        label: z.string(),
+        maxSeconds: z.number().int().min(5).max(MAX_RECORD_S).optional(),
+        telemetryIntervalMs: z.number().int().min(250).max(10_000).optional(),
+        urlFilter: z.string().optional(),
+        force: z.boolean().optional(),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ label, maxSeconds, telemetryIntervalMs, urlFilter, force, serial }) => {
+      if (recording)
+        return fail(`A recording is already running (${recording.label}). Call record_stop first.`);
+      const s = serial ?? (await defaultSerial());
+      const focus = await focusOf(s);
+      if (!isChromeForeground(focus) && !force) {
+        return fail(
+          `Not started: "${focus?.window ?? 'unknown'}" is in front, not Chrome. Ask the person, or pass force: true.`,
+        );
+      }
+      const dir = ensureSessionDir(options.root, label);
+      const devicePath = `/sdcard/Movies/hk-${Date.now()}.mp4`;
+      const seconds = maxSeconds ?? 150;
+      const child = spawnTool(
+        tool('adb'),
+        withSerial(s, [
+          'shell',
+          'screenrecord',
+          '--time-limit',
+          String(seconds),
+          '--bit-rate',
+          '4000000',
+          devicePath,
+        ]),
+      );
+      const startedAtMs = Date.now();
+      const telemetryFile = join(dir, 'telemetry.jsonl');
+      const rec: Recording = {
+        serial: s,
+        child,
+        devicePath,
+        dir,
+        label,
+        startedAtMs,
+        telemetrySamples: 0,
+        focusChanges: [],
+        cdp: undefined,
+        telemetryTimer: setInterval(() => undefined, 1 << 30),
+      };
+      clearInterval(rec.telemetryTimer);
+      try {
+        await forwardDevtools(s);
+        rec.cdp = (await connectToPage(DEVTOOLS_PORT, urlFilter ?? DEFAULT_FILTER)).session;
+      } catch {
+        rec.cdp = undefined;
+      }
+      let lastFocus = focus?.window ?? 'unknown';
+      let tick = 0;
+      rec.telemetryTimer = setInterval(() => {
+        tick += 1;
+        const tS = (Date.now() - startedAtMs) / 1000;
+        void (async () => {
+          const sample: Record<string, unknown> = { tS: Math.round(tS * 10) / 10 };
+          if (rec.cdp) {
+            try {
+              sample.viewer = JSON.parse(
+                String(await rec.cdp.evaluate(TELEMETRY_SAMPLE, { timeoutMs: 2000 })),
+              );
+            } catch (err) {
+              sample.viewerError = (err as Error).message;
+            }
+          }
+          if (tick % 3 === 0) {
+            const f = (await focusOf(s))?.window ?? 'unknown';
+            sample.focus = f;
+            if (f !== lastFocus) rec.focusChanges.push(`${sample.tS}s: ${f}`);
+            lastFocus = f;
+          }
+          appendFileSync(telemetryFile, `${JSON.stringify(sample)}\n`);
+          rec.telemetrySamples += 1;
+        })();
+      }, telemetryIntervalMs ?? 1000);
+      recording = rec;
+      return ok(
+        text(
+          `Recording "${label}" for up to ${seconds} s into ${rel(dir)}. Telemetry: ${rec.cdp ? 'on' : 'off (no matching tab)'}.`,
+        ),
+      );
+    },
+  );
+
+  server.registerTool(
+    'record_stop',
+    {
+      description:
+        'Stop the recording, pull the video, write telemetry and return a contact sheet of the whole recording.',
+      inputSchema: {
+        cols: z.number().int().min(1).max(8).optional(),
+        rows: z.number().int().min(1).max(6).optional(),
+      },
+    },
+    async ({ cols, rows }) => {
+      const rec = recording;
+      if (!rec) return fail('No recording is running.');
+      recording = undefined;
+      clearInterval(rec.telemetryTimer);
+      await adb(rec.serial, ['shell', 'pkill', '-INT', 'screenrecord']);
+      await new Promise<void>((resolve) => {
+        if (rec.child.exitCode !== null) return resolve();
+        const timer = setTimeout(resolve, 10_000);
+        rec.child.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      rec.cdp?.close();
+      await new Promise((r) => setTimeout(r, 800));
+      const video = join(rec.dir, 'recording.mp4');
+      const pulled = await run(
+        tool('adb'),
+        withSerial(rec.serial, ['pull', rec.devicePath, video]),
+        120_000,
+      );
+      await adb(rec.serial, ['shell', 'rm', '-f', rec.devicePath]);
+      if (pulled.code !== 0) return fail(`Could not pull the video: ${pulled.stderr.trim()}`);
+      const sheet = await makeContactSheet(video, join(rec.dir, 'contact-sheet.jpg'), {
+        cols: cols ?? 6,
+        rows: rows ?? 3,
+      });
+      const summary = [
+        `Video: ${rel(video)} (${sheet.durationS.toFixed(1)} s)`,
+        `Telemetry: ${rec.telemetrySamples} samples in ${rel(join(rec.dir, 'telemetry.jsonl'))}`,
+        `Contact sheet: ${rel(sheet.output)}, tiles at ${sheet.times.map((t) => `${t.toFixed(1)}s`).join(', ')}`,
+        rec.focusChanges.length > 0
+          ? `Focus changed: ${rec.focusChanges.join('; ')}`
+          : 'Chrome stayed in front.',
+        'Use contact_sheet with startS/endS to zoom into a moment.',
+      ].join('\n');
+      return ok(text(summary), image(readFileSync(sheet.output), 'image/jpeg'));
+    },
+  );
+
+  server.registerTool(
+    'contact_sheet',
+    {
+      description:
+        'Build a contact sheet (time-stamped grid of frames) from a video, optionally for a time range.',
+      inputSchema: {
+        video: z.string(),
+        cols: z.number().int().min(1).max(8).optional(),
+        rows: z.number().int().min(1).max(6).optional(),
+        startS: z.number().min(0).optional(),
+        endS: z.number().min(0).optional(),
+      },
+    },
+    async ({ video, cols, rows, startS, endS }) => {
+      const path = join(options.root, video);
+      const suffix =
+        startS !== undefined || endS !== undefined ? `-${startS ?? 0}-${endS ?? 'end'}` : '';
+      const output = path.replace(/\.[a-z0-9]+$/i, `${suffix}-sheet.jpg`);
+      const sheet = await makeContactSheet(path, output, {
+        cols: cols ?? 6,
+        rows: rows ?? 3,
+        ...(startS !== undefined ? { startS } : {}),
+        ...(endS !== undefined ? { endS } : {}),
+      });
+      return ok(
+        text(
+          `Contact sheet ${rel(output)}; tiles at ${sheet.times.map((t) => `${t.toFixed(1)}s`).join(', ')}`,
+        ),
+        image(readFileSync(output), 'image/jpeg'),
+      );
+    },
+  );
+
+  server.registerTool(
+    'logcat',
+    {
+      description: 'Recent Android log lines, filtered (default: Chrome, ARCore and crashes).',
+      inputSchema: {
+        lines: z.number().int().min(10).max(2000).optional(),
+        filter: z.string().optional(),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ lines, filter, serial }) => {
+      const s = serial ?? (await defaultSerial());
+      const r = await adb(s, ['logcat', '-d', '-t', '5000'], 30_000);
+      const re = new RegExp(filter ?? 'chromium|ARCore|arcore|WebXR|AndroidRuntime|FATAL', 'i');
+      return ok(text(filterLog(r.stdout, re, lines ?? 200).join('\n') || '(no matching lines)'));
+    },
+  );
+
+  server.registerTool(
+    'battery_thermal',
+    {
+      description:
+        'Battery level, charging, battery temperature and Android thermal status (sessions above ~50 °C skin get slow).',
+      inputSchema: { serial: z.string().optional() },
+    },
+    async ({ serial }) => {
+      const s = serial ?? (await defaultSerial());
+      const battery = parseBattery((await adb(s, ['shell', 'dumpsys', 'battery'])).stdout);
+      const thermal = parseThermal((await adb(s, ['shell', 'dumpsys', 'thermalservice'])).stdout);
+      const statusName =
+        thermal.status !== undefined ? THERMAL_STATUS_NAMES[thermal.status] : undefined;
+      return ok(text(JSON.stringify({ battery, thermal: { ...thermal, statusName } }, null, 1)));
+    },
+  );
+
+  return server;
+}

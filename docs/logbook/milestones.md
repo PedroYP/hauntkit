@@ -43,3 +43,9 @@ The same WebXR adapter runs against an emulated room on the desktop (IWER) and a
 Taps after placement were ignored, a tap on a control never places content (`beforexrselect` plus a 700 ms guard), and the rules are checked by properties over random sequences of taps, captures and results.
 
 - **Evidence:** measured (FN-006: 5 later selects ignored) and verified (`placement.test.ts`, properties P1 to P3).
+
+## M-008 · The agent watches the AR session on the phone
+
+Through its own MCP server, Kiro opens the app on the phone, presses Start AR, reads the viewer's live state, records the screen with telemetry every second, and gets back a contact sheet: 18 time-stamped frames of a 33.8 s session next to fps, tracking and placement. Its first analysis found a real bug: a false "lost tracking" message while the camera started. The bug was fixed the same hour.
+
+- **Evidence:** measured on 2026-12-02 ([FN-008](field-notes.md#fn-008--first-recorded-session-through-the-device-mcp-server)); `skeleton/tools/device-mcp/src/smoke.ts`.

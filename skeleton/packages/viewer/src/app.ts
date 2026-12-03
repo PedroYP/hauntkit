@@ -68,6 +68,7 @@ import {
   type PreviewReason,
 } from './platform/select.ts';
 import { WebXRAdapter } from './platform/webxr.ts';
+import { createFrameStats } from './stats.ts';
 import { applyTheme } from './theme.ts';
 import { createHud } from './ui/hud.ts';
 import { createReticle } from './ui/reticle.ts';
@@ -290,6 +291,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let anchored = false;
   let switching = false;
   let lastCandidate: Candidate | undefined;
+  let lastTracking: FrameInfo['tracking'] = 'initializing';
+  const frameStats = createFrameStats();
   document.body.dataset.stage = placement.stage;
   document.body.dataset.platform = choice.platform;
 
@@ -335,6 +338,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     overlay,
     acceptCandidate: (orientation) => acceptsSurface(manifest.placement.surface, orientation),
     onFrame: (frame) => {
+      frameStats.push(frame.deltaMs, frame.loopCostMs);
+      if (frame.tracking !== lastTracking) events.push('tracking', { tracking: frame.tracking });
+      lastTracking = frame.tracking;
       const present = frame.candidate !== undefined;
       if (present !== (lastCandidate !== undefined)) {
         events.push('candidate', { present, orientation: frame.candidate?.orientation ?? null });
@@ -342,9 +348,11 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       }
       lastCandidate = frame.candidate;
       const scanning = placement.stage === 'scanning';
-      reticle.update(frame.candidate, scanning && frame.tracking !== 'lost');
+      const posed = frame.tracking === 'tracking' || frame.tracking === 'limited';
+      reticle.update(frame.candidate, scanning && posed);
       if (scanning) {
-        if (frame.tracking === 'lost') hud.setHint('viewer.tracking.lost.hint');
+        if (frame.tracking === 'initializing') hud.setHint('viewer.scan.starting.hint');
+        else if (frame.tracking === 'lost') hud.setHint('viewer.tracking.lost.hint');
         else if (present) hud.setHint('viewer.scan.tap.hint');
         else
           hud.setHint(
@@ -559,6 +567,21 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         lastError: dispatcher.lastError() ?? null,
       }),
       events: () => events.all(),
+      /** Compact snapshot sampled by the device MCP while it records the screen. */
+      telemetry: () => ({
+        t: Math.round(performance.now()),
+        stage: placement.stage,
+        platform: choice.platform,
+        tracking: lastTracking,
+        ...frameStats.snapshot(),
+        candidate: placement.candidate,
+        placed: placement.placed,
+        anchored,
+        tier,
+        lang: i18n.lang,
+        events: events.count(),
+        lastError: dispatcher.lastError()?.message ?? null,
+      }),
       /** Same as a tap in the scene (useful over CDP, where taps cannot be sent). */
       place: () => host.onSelect(performance.now()),
       reset: () => ctx.reset(),
