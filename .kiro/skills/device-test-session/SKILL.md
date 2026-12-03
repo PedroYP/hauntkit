@@ -36,11 +36,23 @@ Use a data cable (some cables only charge). Then:
 
 If the doctor says "connected but not authorized", the person must unlock the phone and accept the prompt. If the phone does not appear at all, try another cable or USB port and set the USB mode to "File transfer".
 
-## 2. Open the app
+## 2. Ask first, then let the person start AR
+
+The person may not be looking at the phone or at the chat when a test begins (FN-015). Nothing happens on the phone without their answer, and AR never starts behind their back.
 
 1. Ask the person to start the dev server (never start servers from the agent shell): for example `npm run dev -w @hauntkit/example-hello-ar`.
-2. Call `open_url` with `http://localhost:<port>/?lang=<person's language>`. It reverses the port, opens Chrome and reloads once if the first load came back empty.
-3. Call `viewer_state` to confirm the page is up (`stage: intro`).
+2. Write a test plan in `.kiro/local/plans/<name>.json` (git-ignored). The schema is `planSchema` in `skeleton/tools/device-mcp/src/plan.ts`:
+   - `title` and `purpose`, in the person's language;
+   - `url`;
+   - `recordSeconds` (at most 170);
+   - `steps`, each with `atS` and `say`, the instruction shown on the phone at that second;
+   - optional `sample` (a page expression read every few seconds);
+   - the heat limits `maxSkinC` (default 43) and `stopSkinC` (default 49).
+3. Run the guided session as a background job:
+   `node scripts/job.ts run <name> -- skeleton/tools/device-mcp/src/guided.ts .kiro/local/plans/<name>.json`
+   It checks the heat, then opens a **dialog on top of every window** at the computer with the plan: what is tested, how long, and each step. Only a "Yes" opens the page on the phone, which shows the steps as a banner. The person presses "Iniciar AR" when ready; the script records for the planned time and shows each step as a notice. It stops early if the phone gets too hot. Then it ends AR, removes the banner and writes `summary.json` next to the recording.
+4. From the Kiro chat, with the `hauntkit-device` server enabled, use the tools in the same order: `confirm_test` (the dialog), `open_url`, `phone_brief`, then wait in `viewer_state` until the person has started AR. Do not press "Iniciar AR" over CDP unless the person asked you to.
+5. Say the same plan in the chat. If a recording does not show what you needed, write a new plan and ask again.
 
 ## 3. Agree on a test route
 
@@ -58,8 +70,8 @@ To ask at the end of the turn, mark a milestone: `node scripts/milestone.ts mark
 
 ## 4. Record and analyse
 
-1. Press buttons that need a user gesture (Start AR) with `cdp_eval` and `userGesture: true`, or ask the person. Taps in the AR scene must come from the person. `window.__hk.place()` is the scripted equivalent of a tap.
-2. Start `record_start` **after** the AR session has begun (`stage` is `scanning`). Use 60 to 150 s and telemetry every 1000 ms.
+1. The person presses "Iniciar AR" and taps in the AR scene. `cdp_eval` with `userGesture: true` can press buttons and `window.__hk.place()` is the scripted equivalent of a tap, but use them only when the person asked for it.
+2. Start `record_start` **after** the AR session has begun (`stage` is `scanning`). Use 60 to 150 s and telemetry every 1000 ms. On the team's phone, skin temperature rose about 11 °C in 2 minutes of AR with recording while charging (FN-014), so keep recordings short.
 3. Guide the person through the route, one step at a time.
 4. Call `record_stop`. It returns a contact sheet of the whole recording, the telemetry file (stage, tracking, fps, loop p90, candidate, focus) and any focus changes.
 5. Read the telemetry next to the sheet. To look closer at a moment, call `contact_sheet` with `startS`/`endS`. Use `screenshot` with mode `page` for a full-resolution still of the page alone.

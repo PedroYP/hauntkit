@@ -242,3 +242,36 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** verified (property tests; e2e in the emulated room: floor found, chips shown, correction through the bar, placement reported on the floor with a snap of at most 5 cm); measured (FN-013 and FN-014 on the phone). The post-session fixes are verified on the desktop only; on the phone they are **not verified** yet.
 
 **Next.** T07: tracking, recovery, light and adaptive quality. Its first phone session re-checks the T06 fixes and gives a table 30 to 60 s of slow scanning.
+
+## 2026-12-03 · Planning · Phone tests that ask first, and commands with a reliable end
+
+**What happened.** The person reported two problems.
+
+- Phone tests started without warning: the page opened and AR began while nobody was looking at the phone, and the chat had scrolled past the explanation.
+- The agent's terminal often returned before commands finished. The agent kept reading files that did not exist yet, or came out garbled.
+
+**What was done.**
+
+- **Guided phone tests.** The device MCP server gained `confirm_test` and `phone_brief`, with a test plan schema (`plan.ts`, property-tested). `guided.ts` runs a whole test in this order:
+  1. a heat check;
+  2. a dialog on top of every window at the computer, with what is tested, how long it lasts and each step;
+  3. the page on the phone with the steps as a banner;
+  4. the person presses "Iniciar AR";
+  5. the recording, with each step shown on the phone at its time, stopping early when the phone gets too hot;
+  6. AR ends, the banner is removed and `summary.json` is written.
+- **Reliable commands.** `scripts/job.ts` runs the CI checks, or any Node script, without a shell. Each job writes a UTF-8 log and a status file with every step's exit code (FN-015). The `tech.md` steering now tells agents to use it.
+- **Skill.** `device-test-session` now requires the guided flow, and forbids pressing "Iniciar AR" for the person unless they ask.
+- **Mirror.** The person confirmed a mirror stands where the false "Mesa · 12 cm" surfaces of FN-014 were.
+
+**Decisions.** ADR-016: phone tests ask first (a plan, a dialog at the computer, a banner on the phone), and the person starts AR.
+
+**Findings.**
+
+- The first guided test (FN-016) worked as designed. The person answered after 13 s and started AR 29 s later.
+- The table was found as an 84 cm surface, and labels stayed on screen.
+- The phone went from 42 °C to 52 °C in about a minute, so the test stopped at 31 s.
+- The job runner's first run found an intermittent property test failure in `compareVersions` (0 against −0); it is fixed.
+
+**Evidence:** verified (dialog, banner and steps on the phone in FN-016; job status files; 125 unit and property tests and 14 e2e tests passing, job `verify-guided2`); measured (FN-016 heat, table and label positions).
+
+**Next.** T07. Phone tests start below about 38 °C and last at most 60 s.

@@ -123,9 +123,12 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
         // Keep the whole label on screen (FN-014: "Suelo" was cut at the right edge).
         const half = estimateWidth(item.text) / 2 + EDGE_MARGIN_PX;
         const cx = Math.min(Math.max(x, half), width - half);
+        // And vertically: below the top edge, above the bar (FN-016: labels touched the top).
+        const halfH = CHIP_HEIGHT_PX / 2 + EDGE_MARGIN_PX;
+        const cy = Math.min(Math.max(y, halfH), height - bottomInset - halfH);
         node.dataset.kind = item.kind;
         node.classList.toggle('hk-chip--doubt', item.doubt);
-        node.style.transform = `translate(${cx.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        node.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
         node.hidden = false;
         shown.add(item.key);
       }

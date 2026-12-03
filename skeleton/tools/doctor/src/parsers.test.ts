@@ -128,7 +128,8 @@ describe('compareVersions', () => {
     fc.assert(
       fc.property(version, version, (a, b) => {
         expect(compareVersions(a, a)).toBe(0);
-        expect(compareVersions(a, b)).toBe(-compareVersions(b, a));
+        // Numeric equality: for equal versions -0 and +0 are the same answer.
+        expect(compareVersions(a, b) + compareVersions(b, a)).toBe(0);
       }),
     );
   });

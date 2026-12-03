@@ -75,4 +75,5 @@ The hook scripts and the MCP server run on Node's built-in TypeScript support. N
 
 - Spec `viewer-surfaces/` with properties S1 to S10, all written as fast-check tests before the integration.
 - The agent used the desktop emulator as a second test device: a Playwright script read the viewer's classified surfaces in the synthetic room. That found a floor-memory flaw (a large low table about to become the floor) before any phone test (FN-012).
+- After T06 (journal, 2026-12-03), every phone test asks first. A dialog at the computer shows the plan, and the person starts AR themselves (`confirm_test`, `phone_brief`, `guided.ts`). When the agent calls these tools from the Kiro chat, Kiro's own approval prompt also shows the plan as the tool's arguments, unless the tools are in `autoApprove`.
 - The device skill learned three rules from this task. Scripts check the phone's temperature themselves and stop (FN-013). The agent ends the AR sessions it starts. Nobody edits app or kit source while a phone session runs, because the dev server reloads the page (FN-014). In the T06 session the temperature check stopped the recording on its own when skin reached 52 °C.

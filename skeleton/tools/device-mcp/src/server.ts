@@ -23,6 +23,8 @@ import {
   type Focus,
 } from './adb.ts';
 import { connectToPage, type CdpSession } from './cdp.ts';
+import { askAtComputer } from './consent.ts';
+import { briefText, parsePlan, planSchema, words } from './plan.ts';
 import { contactSheetArgs, defaultFontFile, parseDuration, sheetLayout } from './ffmpeg.ts';
 import {
   adb,
@@ -101,6 +103,22 @@ const VIEWER_SNAPSHOT = (events: number): string => `(() => {
 
 const TELEMETRY_SAMPLE = `JSON.stringify(window.__hk && window.__hk.telemetry ? window.__hk.telemetry() : (window.__hk ? window.__hk.state() : null))`;
 
+/** Shows (or removes, with null) a banner at the top of the page; not visible inside AR. */
+export const BRIEF_BANNER = (lines: readonly string[] | null): string => `(() => {
+  const id = 'hk-test-brief';
+  const old = document.getElementById(id);
+  if (old) old.remove();
+  const lines = ${JSON.stringify(lines)};
+  if (!lines) return 'cleared';
+  const el = document.createElement('div');
+  el.id = id;
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:2147483646;padding:12px 14px;border-radius:12px;background:rgba(14,14,22,0.94);color:#f4f1ea;font:15px/1.4 system-ui,sans-serif;box-shadow:0 0 0 2px #ff7a1a;pointer-events:none;white-space:pre-line';
+  el.textContent = lines.join('\\n');
+  document.body.appendChild(el);
+  return 'shown';
+})()`;
+
 export async function makeContactSheet(
   video: string,
   output: string,
@@ -148,6 +166,44 @@ export function createServer(options: ServerOptions): McpServer {
       inputSchema: {},
     },
     async () => ok(text(JSON.stringify(await devices(), null, 1))),
+  );
+
+  server.registerTool(
+    'confirm_test',
+    {
+      description:
+        'Ask the person at the computer, with a dialog on top of every window, before a phone test. Call it before open_url or record_start. The plan says what is tested, how long the recording is and what the person does at each step; nothing should happen on the phone if the answer is not "yes".',
+      inputSchema: { plan: planSchema },
+    },
+    async ({ plan }) => {
+      const checked = parsePlan(plan);
+      const brief = briefText(checked);
+      const answer = await askAtComputer(`HauntKit · ${checked.title}`, brief, 300);
+      return ok(text(JSON.stringify({ answer, brief }, null, 1)));
+    },
+  );
+
+  server.registerTool(
+    'phone_brief',
+    {
+      description:
+        'Show the test plan as a banner at the top of the app page on the phone (outside AR), or remove it with clear. Remove it when the test ends.',
+      inputSchema: {
+        lines: z.array(z.string().max(120)).max(14).optional(),
+        clear: z.boolean().optional(),
+        lang: z.enum(['es', 'en']).optional(),
+        urlFilter: z.string().optional(),
+        serial: z.string().optional(),
+      },
+    },
+    async ({ lines, clear, lang, urlFilter, serial }) => {
+      const s = serial ?? (await defaultSerial());
+      const content = clear ? null : [words({ lang: lang ?? 'es' }).banner, ...(lines ?? [])];
+      const value = await withPage(s, urlFilter ?? DEFAULT_FILTER, (page) =>
+        page.evaluate(BRIEF_BANNER(content)),
+      );
+      return ok(text(String(value)));
+    },
   );
 
   server.registerTool(

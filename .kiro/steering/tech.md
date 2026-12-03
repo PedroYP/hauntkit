@@ -34,6 +34,16 @@ TypeScript is pinned to 6.0.x because typescript-eslint supports `<6.1`. Check v
 
 **Windows note:** PowerShell may block `npm.ps1` (execution policy). Use `npm.cmd ...` or `cmd /c "npm ..."` instead of changing the policy.
 
+**Long commands for agents (FN-015):** when the terminal cannot tell that a command ended, run it as a job in the background and read its status file instead of the terminal:
+
+| Command                                                | What it does                                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `node scripts/job.ts verify <name> [--fix] [--all]`    | The CI checks (`--fix` formats first; `--all` adds the hello-ar build and e2e)                  |
+| `node scripts/job.ts run <name> -- <script> [args...]` | Any Node script, for example the guided phone session                                           |
+| `.kiro/local/jobs/<name>.json` / `.log`                | Status (`running`, `passed`, `failed`, exit code per step) and a UTF-8 log without colour codes |
+
+Use a new name per run (Kiro reuses a background process with the same command), and never wait with `Start-Sleep` in the agent terminal: it blocks every later command.
+
 ## Rules
 
 - Never start dev servers or watchers from the agent shell; tell the user the exact command (for example `npm run dev -w apps/z-day-drill`).
