@@ -16,7 +16,5 @@
   "app.occlusion.hint": "Still objects in front hide the cube (uses depth)",
   "app.mark.hazard.label": "Hazard",
   "app.mark.exit.label": "Exit",
-  "app.mark.note.label": "Note",
-  "app.pointA.legend": "the left front corner of the table",
-  "app.pointB.legend": "the right front corner of the table"
+  "app.mark.note.label": "Note"
 }

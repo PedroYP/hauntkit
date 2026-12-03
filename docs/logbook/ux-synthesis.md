@@ -40,6 +40,8 @@ T05 turned this principle into rules UI-01 to UI-05 and UI-08 to UI-10 (ADR-015)
 
 Detected surfaces are visible, labelled with type and height, and correctable with one tap. The reticle shows which plane it captured. Surfaces become usable only after they have been stable for several updates and are retired after they go unseen, unless in use. This follows SnapToReality, where constraints needed five frames and were removed after one unseen second unless in use (Nuernberger et al. 2016, p. 3), and where snapping to visible structure cut placement time from 11.36 s to 4.45 s (pp. 8–9). A person's correction outranks detection.
 
+Showing doubt also means not guessing out loud. When the viewer cannot tell the floor from a table, it says "Floor or table?" instead of "Table?". A person reads a label on the floor as a claim about the floor, and then asks how a floor can be 80 cm high (FN-022). What was understood can be reopened at any time, over the placed content (TR-18), because people notice mistakes after placing, not before.
+
 ### P4. Nothing in silence
 
 Tracking has explicit states. Each loss shows a probable cause and one concrete action, and waits always have both an automatic and a manual exit. Any correction of placed content above a threshold is animated and announced with its size. This is the feedback that 46 of 52 audited apps did not give (Jibon et al. 2025, p. 5).
@@ -54,10 +56,10 @@ The viewer resolves what the device can do once and degrades per capability, tel
 
 ### P7. People stay in control, and only the irreversible is confirmed
 
-Back always cancels without loss, and anything that destroys work asks first. Reversible actions never ask: confirming everything teaches people to accept without reading. In the viewer a confirmation is itself a level of the bar, so it never covers the room (UI-06). Privacy and accessibility are defaults: camera frames stay on the phone, there are captions, controls are at least 44 px with icon and text, and motion can be reduced. These are among the areas Jibon et al. (2025, pp. 1–2) found underrepresented in guidelines and practice.
+Back always cancels without loss, and anything that destroys work asks first. Reversible actions never ask: confirming everything teaches people to accept without reading. The one exception asks about a likely mistake, not about a loss: an answer that contradicts the measured heights, such as a floor with a real surface 80 cm below it (TR-04). In the viewer a confirmation is itself a level of the bar, so it never covers the room (UI-06). Privacy and accessibility are defaults: camera frames stay on the phone, there are captions, controls are at least 44 px with icon and text, and motion can be reduced. These are among the areas Jibon et al. (2025, pp. 1–2) found underrepresented in guidelines and practice.
 
 ## Limits we state up front
 
-- Phone WebXR has no semantic labels, no persistent anchors and no geospatial anchoring; the model compensates with user correction, realignment and stops, but does not remove the limits.
+- Phone WebXR has no persistent anchors and no geospatial anchoring. It also gives no semantic labels on ARCore phones; the plane detection module allows them and the viewer uses them where a platform fills them (skeleton/docs/sensors.md). The model compensates with user correction, realignment and stops, but does not remove the limits.
 - The Derby Dozen's inter-rater reliability, while better than its control, was modest (for example α ≈ 0.45 to 0.48 on two app/device pairs, Derby et al. 2025, p. 5). Heuristic scores will be reported with that caveat.
 - Several thresholds in the rules are field lessons from one phone. They are labelled as such and should be re-measured on other devices.

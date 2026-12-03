@@ -44,6 +44,88 @@ type PressureObserverCtor = new (
 
 const PRESSURES: readonly Pressure[] = ['nominal', 'fair', 'serious', 'critical'];
 
+/** Generic Sensor API classes (https://www.w3.org/TR/generic-sensor/, read 2026-12-03). */
+const GENERIC_SENSORS = [
+  'Accelerometer',
+  'LinearAccelerationSensor',
+  'GravitySensor',
+  'Gyroscope',
+  'AbsoluteOrientationSensor',
+  'RelativeOrientationSensor',
+  'Magnetometer',
+  'AmbientLightSensor',
+] as const;
+
+/**
+ * Which sensor and device APIs this browser exposes: feature detection only, so no
+ * permission prompt and no sensor data (skeleton/docs/sensors.md says what each is
+ * used for). Exposed is not the same as working: phones without a magnetometer still
+ * expose the class, and some classes need a flag.
+ */
+export interface SensorSupport {
+  deviceOrientation: boolean;
+  /** `deviceorientationabsolute` (Chrome): compass-referenced orientation events. */
+  absoluteOrientationEvent: boolean;
+  deviceMotion: boolean;
+  genericSensors: string[];
+  vibration: boolean;
+  geolocation: boolean;
+  battery: boolean;
+  pressure: boolean;
+  wakeLock: boolean;
+}
+
+export function sensorSupport(): SensorSupport {
+  const g = globalThis as Record<string, unknown>;
+  const nav = navigator as Navigator & Record<string, unknown>;
+  return {
+    deviceOrientation: typeof g.DeviceOrientationEvent === 'function',
+    absoluteOrientationEvent: 'ondeviceorientationabsolute' in globalThis,
+    deviceMotion: typeof g.DeviceMotionEvent === 'function',
+    genericSensors: GENERIC_SENSORS.filter((name) => typeof g[name] === 'function'),
+    vibration: typeof nav.vibrate === 'function',
+    geolocation: 'geolocation' in navigator,
+    battery: typeof nav.getBattery === 'function',
+    pressure: typeof g.PressureObserver === 'function',
+    wakeLock: 'wakeLock' in navigator,
+  };
+}
+
+/** The orientation capability: absolute (compass) when the browser offers it. */
+export function orientationKind(
+  s: SensorSupport = sensorSupport(),
+): 'none' | 'relative' | 'absolute' {
+  if (s.absoluteOrientationEvent || s.genericSensors.includes('AbsoluteOrientationSensor'))
+    return 'absolute';
+  return s.deviceOrientation || s.genericSensors.includes('RelativeOrientationSensor')
+    ? 'relative'
+    : 'none';
+}
+
+/**
+ * Development builds only: counts `devicemotion` events, to measure on a phone whether
+ * motion events keep arriving during an AR session and how often (FN-022 plan). It
+ * reads no values. Production builds do not listen to motion at all.
+ */
+export function createMotionProbe(): { hz(): number; dispose(): void } {
+  const times: number[] = [];
+  const onMotion = (): void => {
+    const now = performance.now();
+    times.push(now);
+    while (times.length > 0 && (times[0] ?? now) < now - 1000) times.shift();
+  };
+  window.addEventListener('devicemotion', onMotion);
+  return {
+    hz() {
+      const now = performance.now();
+      return times.filter((t) => t >= now - 1000).length;
+    },
+    dispose() {
+      window.removeEventListener('devicemotion', onMotion);
+    },
+  };
+}
+
 export function createDeviceSignals(
   onChange: (what: 'battery' | 'pressure' | 'screen') => void = () => undefined,
 ): DeviceSignals {

@@ -71,7 +71,7 @@ test('marks are added and undone; a saved space brings them back in a new sessio
 }) => {
   test.setTimeout(180_000);
   await page.goto('/?emulate&lang=en');
-  await page.evaluate(() => window.localStorage.removeItem('hk.space.hello-ar.desk'));
+  await page.evaluate(() => window.localStorage.removeItem('hk.space.hello-ar.room'));
   await startAr(page);
   const line = page.locator('.hk-line');
 
@@ -99,18 +99,23 @@ test('marks are added and undone; a saved space brings them back in a new sessio
   // Save the place from two aimed points about a metre apart.
   await page.locator('[data-hk-button="hk-space"]').click();
   await page.locator('.hk-level .hk-button', { hasText: 'Save place' }).click();
-  await expect(line).toHaveText('Point 1: the left front corner of the table');
+  // What makes a good point first, then which point, on what, and what to pick (FN-022).
+  await expect(line).toHaveText('2 fixed corners: table, tile or door');
   await aim(page, -30, 55);
+  await expect(line).toHaveText('Point 1 · Floor: a fixed corner', {
+    timeout: 10_000,
+  });
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
-  await expect(line).toHaveText('Point 2: the right front corner of the table');
+  await expect(line).toHaveText('Point 2 · Floor: another, 50 cm+ away');
   await aim(page, 30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
   await expect(line).toHaveText('Place saved with 1 marks');
   const stored = await page.evaluate(() =>
-    JSON.parse(window.localStorage.getItem('hk.space.hello-ar.desk') ?? 'null'),
+    JSON.parse(window.localStorage.getItem('hk.space.hello-ar.room') ?? 'null'),
   );
   expect(stored?.marks).toHaveLength(1);
   expect(stored?.separationM).toBeGreaterThan(0.5);
+  expect(stored?.pointSurfaces).toEqual(['floor', 'floor']);
 
   // End the session: marks without a space are gone, the space stays.
   await page.locator('[data-hk-button="hk-exit"]').click();
@@ -127,10 +132,21 @@ test('marks are added and undone; a saved space brings them back in a new sessio
   await aim(page, 0, 75);
   await page.locator('[data-hk-button="hk-space"]').click();
   await page.locator('.hk-level .hk-button', { hasText: 'Return to place' }).click();
+  // Returning, the line says what the point lay on when it was saved.
+  await expect(line).toHaveText('Point 1: it was on Floor');
   await aim(page, -30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
-  // Returning, the line shows the distance to point 1 against the saved one.
+  // Then the distance to point 1 against the saved one, and a ring where point 2 must be.
   await expect(line).toContainText('m from point 1; saved');
+  const guide = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __hk: { ctx: { scene: { getObjectByName(n: string): { visible: boolean } | undefined } } };
+      }
+    ).__hk.ctx.scene;
+    return scene.getObjectByName('hk-space-guide')?.visible ?? null;
+  });
+  expect(guide).toBe(true);
   await aim(page, 30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
   await expect(line).toContainText('Back in place: ±');

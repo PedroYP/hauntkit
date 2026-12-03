@@ -476,3 +476,58 @@ The dev server had closed with the IDE; the next guided test asks for it. The in
 **Evidence:** measured (FN-021); verified (desktop tests for every fix). The return with recognisable points (the table's corners) is **not verified** yet: the combined test's window got no answer within 5 minutes, and nothing happened on the phone.
 
 **Next.** The combined test "Lugar: guardar y volver con la mesa", then T09's close and T10.
+
+## 2026-12-03 · T09 · Floor and table consistency, surfaces kept, the Surfaces section, sensors
+
+**What happened.** The person reported four problems after the T09 sessions (FN-022):
+
+- the floor read as a table;
+- "Guardar lugar" asked for table corners on a floor;
+- surfaces seemed lost after "Reubicar";
+- no way to reopen the surface analysis.
+
+The person also asked for a review of every phone sensor the kit could use.
+
+**What was done.**
+
+- **Labels:**
+  - Without a floor, another real level at least 30 cm away tells which surface is higher.
+  - A small surface 0.6 to 1.0 m under the camera reads "¿Suelo o mesa?" in a neutral colour, instead of "¿Mesa?".
+  - A semantic label from the platform decides when there is one.
+  - When the floor is found, moves or is dropped, every height is measured again and the line says so.
+- **Reflections:** a surface whose sample points were seen through a wall or another surface is a reflection. A detected floor held by a reflection is chosen again at once (TR-05).
+- **Corrections:**
+  - The choices fit the orientation and include "Automático".
+  - An answer against the heights asks once more: a floor with a real surface 30 cm or more below it, or a table at floor level (TR-04).
+- **Surfaces kept:**
+  - Stable surfaces wait 60 s for their plane, and an empty report does not count as unseen (TR-01).
+  - A desktop test places, presses "Place again" and finds every key and the correction still there.
+  - A bug found on the way: a correction dropped the camera positions the reflection rules use.
+- **Surfaces section** (`ctx.ui.surfaces.item()`, TR-18): the review over the placed content, with three actions: correct, find the floor again, forget all. hello-ar has it in Settings.
+- **Places:**
+  - The default points are two fixed corners on any surface.
+  - The line names the surface under the ring.
+  - The saved space records what each point lay on, and says it when returning.
+  - A ring at the saved distance shows where point 2 must be.
+- **Sensors:**
+  - [`skeleton/docs/sensors.md`](../../skeleton/docs/sensors.md) lists every source with the need it serves and its evidence.
+  - ADR-019 keeps WebXR first.
+  - Code changes: semantic labels are passed through; the orientation capability reports `absolute` when a compass source exists; development builds count motion events during AR.
+
+**Decisions.** ADR-019. The second question on contradicting answers is a stated exception to UI-06.
+
+**Findings.**
+
+- The floor's height was always measured; only its label was a guess, made below the 1.0 m rule.
+- Compute Pressure gave no reading on the team's phone.
+
+**Numbers.**
+
+- Phone telemetry: 32 of 117 samples in the two T09 sessions had a table and no floor.
+- Battery read in all 506 samples that carry it; wake lock held in 490.
+- Tests: 191 unit and property tests in 21 files; 21 e2e tests passing.
+- Each new line is at most 44 characters, so it fits a 360 px screen. `layout.spec.ts` caught one that did not.
+
+**Evidence:** verified on desktop (properties S11 to S14; `surfaces.spec.ts`, `marks.spec.ts`, `layout.spec.ts`); measured (FN-022 counts). Every change is **not verified** on the phone yet.
+
+**Next.** A phone session for FN-022's open points and the combined place test, then T09's close and T10.

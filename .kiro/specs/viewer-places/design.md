@@ -43,6 +43,7 @@ interface Space {
   id: string;
   separationM: number; // A–B, horizontal
   heightsM: [number, number]; // A and B above the floor, when known
+  pointSurfaces?: [Kind, Kind]; // what A and B lay on (floor, table, wall, side), when known (3.7)
   marks: Mark[];
   savedAt: string; // ISO
 }

@@ -5,6 +5,13 @@
  * large surface has stayed above it for 10 s; and never against the person's answer.
  */
 
+/*
+ * Since FN-022, a floor held by a surface that turned out to be a reflection is
+ * dropped at once and chosen again from the remaining evidence: on a glossy floor
+ * the mirror image of the room can be found first, and the real floor then read
+ * as "Table · 80 cm" until the 10 s rise.
+ */
+
 export const FLOOR_MEMORY = {
   /** The first floor needs at least this much area. */
   initialMinAreaM2: 0.25,
@@ -41,12 +48,21 @@ function settled(y: number, source: 'user' | 'detected'): FloorMemory {
  * geometry rules (`isFloorCandidate`) and are not ignored.
  */
 export function updateFloor(
-  mem: FloorMemory,
+  memory: FloorMemory,
   candidates: readonly FloorEvidence[],
   nowMs: number,
+  /** Heights of surfaces ignored as reflections or impossible floors this frame. */
+  rejectedY: readonly number[] = [],
 ): FloorMemory {
-  if (mem.source === 'user') return mem;
+  if (memory.source === 'user') return memory;
   const t = FLOOR_MEMORY.toleranceM;
+  let mem = memory;
+  if (mem.y !== undefined) {
+    const current = mem.y;
+    const near = (y: number): boolean => Math.abs(y - current) <= FLOOR_MEMORY.supportM;
+    // The floor stood on a surface that is now known to be a reflection: choose again.
+    if (!candidates.some((c) => near(c.y)) && rejectedY.some(near)) mem = EMPTY_FLOOR;
+  }
   if (mem.y === undefined) {
     const first = [...candidates]
       .filter((c) => c.areaM2 >= FLOOR_MEMORY.initialMinAreaM2)

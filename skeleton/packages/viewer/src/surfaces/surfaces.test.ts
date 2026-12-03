@@ -328,8 +328,10 @@ describe('classification with doubt (S5)', () => {
             if (cameraMaxY - y > FLOOR_RULES.maxDropM) expect(c.kind).toBe('ignored');
             if (floor?.source === 'user' && y < floor.y - FLOOR_RULES.sameLevelM)
               expect(c.kind).toBe('ignored');
+            // Without a floor nothing but a floor candidate is sure: tables and
+            // "floor or table" carry doubt (FN-022).
             if (!floor && c.kind !== 'floor' && c.kind !== 'ignored') {
-              expect(c.kind).toBe('table');
+              expect(['table', 'unknown']).toContain(c.kind);
               expect(c.doubt).toBe(true);
             }
             if (c.kind === 'ignored') expect(c.chip).toBe(false);
@@ -391,10 +393,14 @@ describe('classification with doubt (S5)', () => {
         (drop, side) => {
           const big = stableSurface('big', horizontalPlane('big', [0, 1.2 - drop, 0], side, side));
           const [c] = classifySurfaces([big], { cameraMaxY: 1.2, floor: undefined });
-          const doubtFloor =
-            side * side >= FLOOR_RULES.doubtAreaM2 && drop >= FLOOR_RULES.doubtMinDropM;
-          // Large and well below: "Floor?"; otherwise "Table?". Never a sure floor.
-          expect(c).toMatchObject({ kind: doubtFloor ? 'floor' : 'table', doubt: true });
+          const below = drop >= FLOOR_RULES.doubtMinDropM;
+          const doubtFloor = below && side * side >= FLOOR_RULES.doubtAreaM2;
+          // Large and well below: "Floor?"; well below: "Floor or table?" (FN-022);
+          // close under the camera: "Table?". Never a sure floor.
+          expect(c).toMatchObject({
+            kind: doubtFloor ? 'floor' : below ? 'unknown' : 'table',
+            doubt: true,
+          });
           expect(isFloorCandidate(1.2 - drop, side * side, 1.2)).toBe(false);
           // And the floor memory never takes it.
           const sys = stepSurfaces(
@@ -418,13 +424,14 @@ describe('classification with doubt (S5)', () => {
         (x, behind, eyeZ) => {
           const ghost = stableSurface(
             'ghost',
-            horizontalPlane('g', [x, 0.8, -1 - behind], 0.5, 0.5),
+            // Wholly behind the wall, as a mirror image is (its near edge `behind` beyond it).
+            horizontalPlane('g', [x, 0.8, -1 - behind - 0.25], 0.5, 0.5),
           );
           const eye: readonly [number, number, number] = [0, 1.2, eyeZ];
           const seen = classifySurfaces([wall, ghost], {
             cameraMaxY: 1.2,
             floor: undefined,
-            eyes: new Map([['ghost', eye]]),
+            eyes: new Map([['ghost', { eye, plane: ghost.published }]]),
           });
           expect(seen.find((c) => c.key === 'ghost')).toMatchObject({
             kind: 'ignored',
@@ -438,7 +445,7 @@ describe('classification with doubt (S5)', () => {
           const direct = classifySurfaces([wall, real, ghost], {
             cameraMaxY: 1.2,
             floor: undefined,
-            eyes: new Map([['real', eye]]),
+            eyes: new Map([['real', { eye, plane: real.published }]]),
           });
           expect(direct.find((c) => c.key === 'real')?.kind).toBe('table');
           expect(direct.find((c) => c.key === 'ghost')?.kind).toBe('table');

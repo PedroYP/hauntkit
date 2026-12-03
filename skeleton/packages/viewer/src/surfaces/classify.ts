@@ -1,15 +1,24 @@
 /**
- * Classification with doubt (requirements 2.1 to 2.7; property S5).
- * WebXR on phones gives no labels, so the type comes from geometry, from the
- * highest point the camera has been at, and from the person's corrections.
+ * Classification with doubt (requirements 2.1 to 2.8 and 8.1 to 8.4; property S5).
+ * Phones give no labels, so the type comes from the platform's semantic label
+ * when there is one, from geometry, from where the camera has been, from the
+ * other surfaces, and from the person's corrections.
  */
 import type { Vec3 } from '../geometry.ts';
-import { toLocal, type PlaneObservation } from './observation.ts';
-import { coverage, pointInPolygon, type P2 } from './polygon.ts';
+import { toLocal, toWorld, type PlaneObservation } from './observation.ts';
+import { coverage, pointInPolygon, polygonCentroid, type P2 } from './polygon.ts';
 import type { Surface } from './tracker.ts';
 
-export type SurfaceKind = 'floor' | 'table' | 'wall' | 'side' | 'ignored';
-export type IgnoreReason = 'reflection' | 'too-low' | 'below-floor' | 'ceiling' | 'user';
+/** `unknown`: horizontal, and the viewer cannot tell floor from table yet ("Floor or table?"). */
+export type SurfaceKind = 'floor' | 'table' | 'unknown' | 'wall' | 'side' | 'ignored';
+export type IgnoreReason =
+  | 'reflection'
+  | 'too-low'
+  | 'below-floor'
+  | 'ceiling'
+  | 'user'
+  /** The platform's semantic label decided (headsets with a room model). */
+  | 'label';
 
 export const FLOOR_RULES = {
   /**
@@ -20,6 +29,11 @@ export const FLOOR_RULES = {
   minDropM: 1.0,
   /** Without a floor, a surface this large and this far below is "Floor?" (shown only). */
   doubtAreaM2: 1.2,
+  /**
+   * Without a floor, a surface at least this far below the highest camera point may be
+   * the floor seen by someone sitting, or a low table seen standing: "Floor or table?"
+   * (FN-021, FN-022). Closer to the camera than this, it is "Table?".
+   */
   doubtMinDropM: 0.6,
   /** Deeper than this below the highest camera point: not a real floor. */
   maxDropM: 2.2,
@@ -31,6 +45,13 @@ export const FLOOR_RULES = {
    * floor reported at the wrong height (FN-014), and tables are rarely this low.
    */
   lowSurfaceMaxM: 0.25,
+  /**
+   * Two horizontal surfaces this far apart in height are on different levels: the
+   * upper one cannot be the floor, the lower one may be (FN-022).
+   */
+  levelGapM: 0.3,
+  /** Surfaces smaller than this are not used as evidence for another one's level. */
+  levelMinAreaM2: 0.3,
 } as const;
 
 export const WALL_MIN_AREA_M2 = 0.3;
@@ -45,22 +66,49 @@ export const REFLECTION = {
   /**
    * A horizontal surface first seen through a wall at least this large, and at least
    * `behindMinM` behind it, was seen in a mirror or a window: nobody sees through walls.
+   * Since FN-022 the same holds for a surface seen through another horizontal surface
+   * (a glossy floor shows the table's mirror image under the floor).
    */
   wallMinAreaM2: 0.3,
   behindMinM: 0.1,
+  /** Share of a surface's sample points that must lie behind a surface (FN-022). */
+  seenThroughShare: 0.75,
 } as const;
+
+/**
+ * Semantic labels of the WebXR plane detection module that map to a kind
+ * (https://immersive-web.github.io/plane-detection/, read 2026-12-03). Phones with
+ * ARCore give none today; headsets with a room model do.
+ */
+export const SEMANTIC_KINDS: Readonly<
+  Record<string, { kind: SurfaceKind; orientation: 'horizontal' | 'vertical' }>
+> = {
+  floor: { kind: 'floor', orientation: 'horizontal' },
+  table: { kind: 'table', orientation: 'horizontal' },
+  desk: { kind: 'table', orientation: 'horizontal' },
+  ceiling: { kind: 'ignored', orientation: 'horizontal' },
+  wall: { kind: 'wall', orientation: 'vertical' },
+  door: { kind: 'wall', orientation: 'vertical' },
+  window: { kind: 'wall', orientation: 'vertical' },
+};
 
 export interface FloorRef {
   readonly y: number;
   readonly source: 'user' | 'detected';
 }
 
+/** Where the camera was when a surface became stable, and the surface as it was then. */
+export interface SeenFrom {
+  readonly eye: Vec3;
+  readonly plane: PlaneObservation;
+}
+
 export interface ClassifyContext {
   /** Highest camera height seen in this session (world y). */
   readonly cameraMaxY: number | undefined;
   readonly floor: FloorRef | undefined;
-  /** Where the camera was when a surface became stable (world), by surface key. */
-  readonly eyes?: ReadonlyMap<string, Vec3>;
+  /** Where each surface was first seen from (world), by surface key. */
+  readonly eyes?: ReadonlyMap<string, SeenFrom>;
 }
 
 export interface ClassifiedSurface {
@@ -89,8 +137,9 @@ export function isFloorCandidate(
 }
 
 /**
- * Whether the line from `eye` to `point` passes through the wall's polygon, with the
- * point at least `REFLECTION.behindMinM` behind the wall's plane.
+ * Whether the line from `eye` to `point` passes through the plane's polygon, with the
+ * point at least `REFLECTION.behindMinM` behind the plane. Works for walls and for
+ * horizontal surfaces alike (plane space: +Y is the normal).
  */
 export function seenThroughWall(eye: Vec3, point: Vec3, wall: PlaneObservation): boolean {
   const e = toLocal(wall.pose, eye);
@@ -101,12 +150,44 @@ export function seenThroughWall(eye: Vec3, point: Vec3, wall: PlaneObservation):
   return pointInPolygon(q, wall.polygon);
 }
 
+/** The centroid and up to 8 points between it and the vertices (world). */
+export function samplePoints(plane: PlaneObservation): Vec3[] {
+  const poly = plane.polygon;
+  const [cx, cz] = polygonCentroid(poly);
+  const points: Vec3[] = [toWorld(plane.pose, [cx, 0, cz])];
+  const stride = Math.max(1, Math.ceil(poly.length / 8));
+  for (let i = 0; i < poly.length; i += stride) {
+    const p = poly[i];
+    if (p) points.push(toWorld(plane.pose, [cx + 0.7 * (p[0] - cx), 0, cz + 0.7 * (p[1] - cz)]));
+  }
+  return points;
+}
+
+/** Share of `points` that, seen from `eye`, lie behind at least one of `occluders`. */
+export function seenThroughShare(
+  eye: Vec3,
+  points: readonly Vec3[],
+  occluders: readonly PlaneObservation[],
+): number {
+  if (points.length === 0 || occluders.length === 0) return 0;
+  const hidden = points.filter((p) => occluders.some((o) => seenThroughWall(eye, p, o))).length;
+  return hidden / points.length;
+}
+
 function withFloorHeight(
   base: Omit<ClassifiedSurface, 'heightAboveFloorM'>,
   floor: FloorRef | undefined,
 ): ClassifiedSurface {
   if (base.kind !== 'table' || !floor) return base;
   return { ...base, heightAboveFloorM: base.heightM - floor.y };
+}
+
+/** The semantic label's kind, when it is known and fits the surface's orientation. */
+function labelKind(s: Surface): SurfaceKind | undefined {
+  const label = s.published.label?.trim().toLowerCase();
+  if (!label) return undefined;
+  const m = SEMANTIC_KINDS[label];
+  return m && m.orientation === s.published.orientation ? m.kind : undefined;
 }
 
 /** Classifies stable surfaces only; candidates are not shown or used. */
@@ -121,31 +202,62 @@ export function classifySurfaces(
   const coverers = horizontals.filter(
     (s) => s.published.areaM2 >= REFLECTION.coverMinAreaM2 && s.correction !== 'ignored',
   );
-  const walls = stable.filter(
-    (s) =>
-      s.published.orientation === 'vertical' &&
-      s.published.areaM2 >= REFLECTION.wallMinAreaM2 &&
-      s.correction !== 'ignored',
+  // Surfaces that hide what lies behind them: walls, and horizontal surfaces (FN-022).
+  const opaque = stable.filter(
+    (s) => s.published.areaM2 >= REFLECTION.wallMinAreaM2 && s.correction !== 'ignored',
   );
+
+  // Pass 1: why a horizontal surface is not real (reflections and impossible heights).
+  const ignoredWhy = new Map<string, IgnoreReason>();
+  for (const s of horizontals) {
+    if (s.correction) continue;
+    const lk = labelKind(s);
+    if (lk) continue;
+    const p = s.published;
+    const heightM = p.centre[1];
+    let why: IgnoreReason | undefined;
+    if (ctx.floor?.source === 'user' && heightM < ctx.floor.y - FLOOR_RULES.sameLevelM)
+      why = 'reflection';
+    else if (ctx.cameraMaxY !== undefined && ctx.cameraMaxY - heightM > FLOOR_RULES.maxDropM)
+      why = 'too-low';
+    else {
+      const above = coverers
+        .filter((c) => c.key !== s.key && c.published.centre[1] >= heightM + REFLECTION.minGapM)
+        .map((c) => c.published.outlineXZ);
+      if (above.length > 0 && coverage(p.outlineXZ, above, REFLECTION.cellM) >= REFLECTION.coverage)
+        why = 'reflection';
+    }
+    // Judged from where the camera was when the surface appeared, at the points it had
+    // then: a mirror image is seen through the mirror, the wall behind it, or the glossy
+    // floor it lies under; a real surface is seen directly.
+    const seen = ctx.eyes?.get(s.key);
+    if (!why && seen) {
+      const others = opaque.filter((o) => o.key !== s.key).map((o) => o.published);
+      if (
+        seenThroughShare(seen.eye, samplePoints(seen.plane), others) >= REFLECTION.seenThroughShare
+      )
+        why = 'reflection';
+    }
+    if (why) ignoredWhy.set(s.key, why);
+  }
+
+  // Real horizontal levels, as evidence for each other's type (FN-022).
+  const levels = horizontals
+    .filter(
+      (s) =>
+        !ignoredWhy.has(s.key) &&
+        s.correction !== 'ignored' &&
+        labelKind(s) !== 'ignored' &&
+        s.published.areaM2 >= FLOOR_RULES.levelMinAreaM2,
+    )
+    .map((s) => ({ key: s.key, y: s.published.centre[1] }));
 
   return stable.map((s): ClassifiedSurface => {
     const p = s.published;
     const heightM = p.centre[1];
     const base = { key: s.key, orientation: p.orientation, heightM, areaM2: p.areaM2 };
 
-    if (p.orientation === 'vertical') {
-      if (s.correction) {
-        const kind: SurfaceKind = s.correction;
-        return withFloorHeight(
-          { ...base, kind, doubt: false, chip: kind !== 'ignored', reason: 'user' },
-          ctx.floor,
-        );
-      }
-      const kind: SurfaceKind = p.areaM2 >= WALL_MIN_AREA_M2 ? 'wall' : 'side';
-      return { ...base, kind, doubt: false, chip: p.areaM2 >= CHIP_MIN_AREA_M2 };
-    }
-
-    // Horizontal. The person's answer comes first (2.7).
+    // The person's answer comes first (2.7), then the platform's label (8.4).
     if (s.correction) {
       const kind: SurfaceKind = s.correction;
       return withFloorHeight(
@@ -153,6 +265,19 @@ export function classifySurfaces(
         ctx.floor,
       );
     }
+    const lk = labelKind(s);
+    if (lk) {
+      return withFloorHeight(
+        { ...base, kind: lk, doubt: false, chip: lk !== 'ignored', reason: 'label' },
+        ctx.floor,
+      );
+    }
+
+    if (p.orientation === 'vertical') {
+      const kind: SurfaceKind = p.areaM2 >= WALL_MIN_AREA_M2 ? 'wall' : 'side';
+      return { ...base, kind, doubt: false, chip: p.areaM2 >= CHIP_MIN_AREA_M2 };
+    }
+
     const ignored = (reason: IgnoreReason): ClassifiedSurface => ({
       ...base,
       kind: 'ignored',
@@ -162,20 +287,8 @@ export function classifySurfaces(
     });
     // Downward-facing horizontal planes are ceilings or undersides.
     if (p.normal[1] <= 0) return ignored('ceiling');
-    if (ctx.floor?.source === 'user' && heightM < ctx.floor.y - FLOOR_RULES.sameLevelM)
-      return ignored('reflection');
-    if (ctx.cameraMaxY !== undefined && ctx.cameraMaxY - heightM > FLOOR_RULES.maxDropM)
-      return ignored('too-low');
-    const above = coverers
-      .filter((c) => c.key !== s.key && c.published.centre[1] >= heightM + REFLECTION.minGapM)
-      .map((c) => c.published.outlineXZ);
-    if (above.length > 0 && coverage(p.outlineXZ, above, REFLECTION.cellM) >= REFLECTION.coverage)
-      return ignored('reflection');
-    // Judged from where the camera was when the surface appeared: a mirror image is seen
-    // through the mirror (or the wall behind it); a real surface is seen directly.
-    const eye = ctx.eyes?.get(s.key);
-    if (eye && walls.some((w) => w.key !== s.key && seenThroughWall(eye, p.centre, w.published)))
-      return ignored('reflection');
+    const why = ignoredWhy.get(s.key);
+    if (why) return ignored(why);
 
     const floor = ctx.floor;
     if (floor) {
@@ -192,17 +305,26 @@ export function classifySurfaces(
     }
     if (isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY))
       return { ...base, kind: 'floor', doubt: false, chip: true };
-    // A large surface well below the camera is probably the floor seen by someone sitting
-    // (FN-021: "¿Mesa?" on the floor from about 1 m). It is shown as "Floor?", but it is
-    // not floor evidence (only the 1.0 m rule is), so a large low table or its reflection
-    // never becomes the floor (FN-017).
-    if (
-      ctx.cameraMaxY !== undefined &&
-      p.areaM2 >= FLOOR_RULES.doubtAreaM2 &&
-      ctx.cameraMaxY - heightM >= FLOOR_RULES.doubtMinDropM
-    )
+    // No floor yet. Another real level tells which one is higher: something lies well
+    // below this surface, so it is not the floor; or something lies well above it, so
+    // it is the lower one, probably the floor (FN-022).
+    const others = levels.filter((l) => l.key !== s.key);
+    if (others.some((l) => l.y <= heightM - FLOOR_RULES.levelGapM))
+      return { ...base, kind: 'table', doubt: true, chip: true };
+    if (others.some((l) => l.y >= heightM + FLOOR_RULES.levelGapM))
       return { ...base, kind: 'floor', doubt: true, chip: true };
-    // No floor known yet: any other horizontal surface is a table, with doubt (2.3).
+    const drop = ctx.cameraMaxY === undefined ? undefined : ctx.cameraMaxY - heightM;
+    if (drop !== undefined && drop >= FLOOR_RULES.doubtMinDropM) {
+      // A large surface well below the camera is probably the floor seen by someone
+      // sitting (FN-021). Shown as "Floor?", never floor evidence (only the 1.0 m rule
+      // is), so a large low table or its reflection never becomes the floor (FN-017).
+      if (p.areaM2 >= FLOOR_RULES.doubtAreaM2)
+        return { ...base, kind: 'floor', doubt: true, chip: true };
+      // The floor from a chair, or a low table from standing: the viewer cannot tell,
+      // and says so instead of guessing "Table?" on the floor (FN-022).
+      return { ...base, kind: 'unknown', doubt: true, chip: true };
+    }
+    // Close under the camera: a table, with doubt (2.3).
     return { ...base, kind: 'table', doubt: true, chip: true };
   });
 }

@@ -27,6 +27,8 @@ export type VisibleKind = Exclude<SurfaceKind, 'ignored'>;
 export const SURFACE_COLOURS: Readonly<Record<VisibleKind, string>> = {
   floor: '#ff7a1a',
   table: '#ffd166',
+  /** Floor or table, not known yet: neutral, so no colour claims either. */
+  unknown: '#e0e0e0',
   wall: '#82b1ff',
   side: '#b39ddb',
 };
@@ -97,6 +99,7 @@ export function createSurfaceOverlay(): SurfaceOverlay {
   const colours: Record<VisibleKind, Color> = {
     floor: new Color(SURFACE_COLOURS.floor),
     table: new Color(SURFACE_COLOURS.table),
+    unknown: new Color(SURFACE_COLOURS.unknown),
     wall: new Color(SURFACE_COLOURS.wall),
     side: new Color(SURFACE_COLOURS.side),
   };

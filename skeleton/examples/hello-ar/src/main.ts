@@ -78,7 +78,7 @@ const settings = { spin: false, size: 1, colour: 'orange' };
 // Real things in front hide the cube when the phone gives depth (T08); without depth it does nothing.
 // hello-ar demonstrates occlusion, so it keeps depth even at the low quality tier.
 const depth = createDepthModule({ occlusion: true, lowTier: 'keep' });
-// Marks with three kinds, kept in a space defined by two corners of the table (T09).
+// Marks with three kinds, kept in a space defined by two fixed points the person picks (T09).
 const marks = createMarksModule({
   kinds: [
     { id: 'hazard', label: 'app.mark.hazard.label', icon: '⚠', colour: '#ff5252' },
@@ -86,11 +86,8 @@ const marks = createMarksModule({
     { id: 'note', label: 'app.mark.note.label', icon: '●', colour: '#82b1ff' },
   ],
 });
-const space = createSpacesModule({
-  id: 'desk',
-  marks,
-  points: ['app.pointA.legend', 'app.pointB.legend'],
-});
+// The kit's default points ask for any fixed detail: hello-ar runs in any room.
+const space = createSpacesModule({ id: 'room', marks });
 const applySize = (): void => {
   cube.mesh.scale.setScalar(settings.size);
   cube.mesh.position.y = (CUBE_SIZE_M * settings.size) / 2; // pivot at the base: it rests on the surface
@@ -177,6 +174,8 @@ await createARApp({
               onToggle: (next) => depth.setOcclusion(next),
               hidden: () => depth.status() === 'unavailable',
             },
+            // The kit's Surfaces section: review, correct, find the floor again (FN-022).
+            ctx.ui.surfaces.item(),
           ],
         }),
     });

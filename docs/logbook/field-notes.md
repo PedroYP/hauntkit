@@ -287,3 +287,30 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The saved points were plain floor without features, so they could not be found again.
   - Fix: returning, the second point's line shows the live distance from the first and the saved one ("Punto 2: a 1.42 m del 1; guardado a 1.71 m"), and the next test saves on the table's corners.
 - **Bar:** in scanning, four root buttons overflow this phone's row and "Lugar" was cut by the right edge's fade (UI-03 lets the row scroll). Whether people find it is **not verified**; the person did press it.
+
+## FN-022 · The person's report after the T09 sessions: the floor read as a table, table corners on a floor, surfaces lost after "Reubicar"
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone. **Method:** the person's written report after the T09 sessions and their own use of hello-ar. The agent re-read the telemetry of every phone session so far: 16 sessions, 1012 samples. **Label:** the observations are **reported by the person**; the counts are **measured**; the causes are from the code and, where marked, **not verified**.
+- **The person's report:**
+  - In several tries, pointing at the floor gave "Mesa"; later the same surface changed to "Suelo". A floor cannot be 80 cm high, so the person asked whether the viewer should scan again when it re-identifies the floor, or when the person says it is the floor.
+  - "Guardar lugar" asked for the two corners of the table, but the person had scanned the floor, not a table. It was unclear whether to look for a table or to use corners on the floor.
+  - Earlier, pressing "Reubicar" seemed to erase the surfaces already identified.
+  - The person asked for a settings section to go back to the surface analysis and update or modify it.
+- **What the data shows:**
+  - In the 117 samples of the two T09 sessions, 32 had a table and no known floor, and 11 had the reticle on "¿Mesa?". Across all 1012 samples the counts are 133 and 38.
+  - As FN-021 measured, the floor plane lay 0.95 to 1.05 m below a camera held at about 1 m, just under the 1.0 m floor rule. Without a floor, the rule then in force called every other horizontal surface "Table?".
+  - The plane's height came from the platform the whole time; only its label was a guess. When the camera rose, or the plane grew past 1.2 m², the label became "Floor?" or "Floor", and only the label changed.
+  - A second path to "Table · 80 cm" on a real floor is a glossy floor's mirror image found before the floor, followed by the 10 s rise of TR-05. It was not seen in these logs (**not verified** on this phone).
+  - Placing again never cleared surfaces in the code. After a loss, though, the platform reports no planes for a while. Until FN-017 that time counted as "unseen" and the surfaces went after 2 s, coming back 2.2 s later. Since FN-017 the clock stopped while there was no pose, but an empty report after the pose came back still counted. A plane reported again more than 5 s after it went came back as a new surface without the person's correction (from the code; not seen in a log).
+  - Found while building the Surfaces section: a correction dropped the camera positions recorded for the through-a-wall rule. After the first correction in a session, that rule had nothing to judge with. **Verified** by a new test (S13), and fixed.
+  - **Device APIs:** in the 506 samples of the 10 sessions that carry them, the battery was read every time. Compute Pressure never gave a reading. The wake lock was held in 490.
+- **Changes:**
+  - **Labels:** without a floor, another real level 30 cm away tells floor from table. A small surface 0.6 to 1.0 m under the camera reads "¿Suelo o mesa?" in a neutral colour.
+  - **Floor changes:** when the floor is found, moves or is dropped, the line says so and every height is measured again.
+  - **Reflections:** a surface seen through the floor or a wall is a reflection. A floor held by a reflection is chosen again at once.
+  - **Answers against the heights** get a second question, such as "¿Es el suelo? Hay otra superficie 80 cm más abajo".
+  - **Correction choices** fit the surface's orientation and include "Automático".
+  - **Keeping surfaces:** stable surfaces wait 60 s for their plane to come back, and an empty plane report does not count as unseen.
+  - **Settings › Superficies** opens the review over the placed content, with three actions: correct, find the floor again, forget all.
+  - **Reference points** are any two fixed corners. The line names the surface under the ring; returning, it says what each point lay on, and a ring shows where point 2 must be.
+- **Open:** every change is **verified** on desktop only. The next phone session covers the floor seen from a chair and standing, an answer against the heights, the Surfaces section after placing, placing again after a loss, and the motion-event rate during AR (`skeleton/docs/sensors.md`).

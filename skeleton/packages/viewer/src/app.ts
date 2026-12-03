@@ -79,7 +79,7 @@ import {
 import { WebXRAdapter } from './platform/webxr.ts';
 import { farHit, farWords, type FarHit } from './places/far.ts';
 export { farWords } from './places/far.ts';
-import { createDeviceSignals } from './platform/device.ts';
+import { createDeviceSignals, createMotionProbe, sensorSupport } from './platform/device.ts';
 import {
   initialQuality,
   PREVIEW_PIXEL_RATIO_BY_TIER,
@@ -100,19 +100,23 @@ import {
 import { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
 import { toWorld, type PlaneObservation } from './surfaces/observation.ts';
 import { pointsNotUnder, polygonCentroid } from './surfaces/polygon.ts';
+import { correctionDoubt, correctionsFor } from './surfaces/plausible.ts';
 import {
   classifiedByKey,
   correctSurfaceKind,
   EMPTY_SURFACES,
+  forgetSurfaces,
+  redetectFloor,
   shiftSurfaceFloor,
   snapTargets,
   stepSurfaces,
+  surfaceByKey,
   surfaceCounts,
   type SurfaceSystem,
 } from './surfaces/system.ts';
 import type { Correction } from './surfaces/tracker.ts';
 import { applyTheme } from './theme.ts';
-import { createBar, type Bar } from './ui/bar.ts';
+import { createBar, type Bar, type Item, type Level } from './ui/bar.ts';
 import { createEdgeIndicators, type EdgeTarget } from './ui/edge-indicators.ts';
 import { createReticle } from './ui/reticle.ts';
 import { createSurfaceChips, type ChipItem } from './ui/surface-chips.ts';
@@ -233,6 +237,16 @@ export interface ViewerUI {
   notice: Bar['notice'];
   hint: Bar['hint'];
   edge: { track(id: string, target: EdgeTarget): () => void };
+  /**
+   * The Surfaces section (requirement 9 of viewer-surfaces): what the viewer understood,
+   * with corrections, looking for the floor again and forgetting all. Put item() in
+   * the app's settings level; open() opens it directly. Content stays placed.
+   */
+  surfaces: {
+    item(): Item;
+    open(): void;
+    reviewing(): boolean;
+  };
 }
 
 function storedLanguage(): string | null {
@@ -499,10 +513,27 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   const visibleKind = (c: ClassifiedSurface | undefined): VisibleKind | undefined =>
     c && c.kind !== 'ignored' ? c.kind : undefined;
 
-  /** The person tells the viewer what a surface is (requirements 2.7 and 5.2). */
+  /** Applies a correction (or `undefined`: back to detection) and says what changed. */
+  const applyCorrection = (key: string, kind: Correction | undefined): void => {
+    surfaces = correctSurfaceKind(surfaces, key, kind);
+    events.push('surface-corrected', { key, kind: kind ?? 'auto' });
+    if (kind === 'floor') bar.notice('viewer.surface.floorSet.toast');
+    else if (kind === undefined) bar.notice('viewer.surface.auto.toast');
+    else
+      bar.notice('viewer.surface.marked.toast', { name: i18n.t(`viewer.surface.${kind}.label`) });
+  };
+
+  /**
+   * The person tells the viewer what a surface is (requirements 2.7, 5.2, 8.3, 9.3).
+   * Choices fit the surface's orientation; "Automatic" gives it back to detection.
+   * An answer that contradicts the measured heights is asked once more (FN-022).
+   */
   const openSurfaceLevel = (key: string): void => {
     const LEVEL_ID = 'hk-surface-fix';
-    const options: Correction[] = ['floor', 'table', 'wall', 'ignored'];
+    const AUTO = 'auto';
+    const surface = surfaceByKey(surfaces, key);
+    if (!surface) return;
+    const options = correctionsFor(surface.published.orientation);
     bar.menu.open({
       id: LEVEL_ID,
       title: 'viewer.surface.title',
@@ -511,21 +542,130 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         {
           type: 'options',
           label: 'viewer.surface.title',
-          value: () => classifiedByKey(surfaces, key)?.kind ?? '',
-          choices: options.map((k) => ({ value: k, label: `viewer.surface.${k}.label` })),
+          value: () => surfaceByKey(surfaces, key)?.correction ?? AUTO,
+          choices: [
+            ...options.map((k) => ({ value: k as string, label: `viewer.surface.${k}.label` })),
+            { value: AUTO, label: 'viewer.surface.auto.label' },
+          ],
           onChoose: (value) => {
+            bar.menu.close(LEVEL_ID);
+            if (value === AUTO) {
+              applyCorrection(key, undefined);
+              return;
+            }
             const kind = options.find((k) => k === value);
             if (!kind) return;
-            surfaces = correctSurfaceKind(surfaces, key, kind);
-            events.push('surface-corrected', { key, kind });
-            bar.menu.close(LEVEL_ID);
-            bar.notice('viewer.surface.marked.toast', {
-              name: i18n.t(`viewer.surface.${kind}.label`),
-            });
+            const doubt = correctionDoubt(surfaces, key, kind);
+            if (!doubt) {
+              applyCorrection(key, kind);
+              return;
+            }
+            events.push('surface-correction-doubt', { key, kind, ...doubt });
+            void bar
+              .confirm({
+                title:
+                  kind === 'floor'
+                    ? 'viewer.surface.isFloor.title'
+                    : 'viewer.surface.isTable.title',
+                text: () => i18n.t(`viewer.surface.doubt.${doubt.reason}.legend`, { cm: doubt.cm }),
+                action: 'viewer.surface.markAnyway.label',
+                icon: '◇',
+              })
+              .then((yes) => {
+                if (yes) applyCorrection(key, kind);
+              });
           },
         },
       ],
     });
+  };
+
+  // The Surfaces section (requirement 9): look at what was understood, at any stage,
+  // without losing the placed content; correct, look for the floor again, or forget all.
+  const REVIEW_ID = 'hk-surfaces';
+  let reviewing = false;
+  const surfacesSummary = (): string => {
+    const c = surfaceCounts(surfaces);
+    const parts: string[] = [];
+    if (c.floor > 0) parts.push(i18n.t('viewer.surface.floor.label'));
+    if (c.table > 0) parts.push(i18n.t('viewer.surfaces.tables.label', { n: c.table }));
+    if (c.unknown > 0) parts.push(i18n.t('viewer.surfaces.unsure.label', { n: c.unknown }));
+    if (c.wall > 0) parts.push(i18n.t('viewer.surfaces.walls.label', { n: c.wall }));
+    // The level's title says what the list is; the list alone fits a 360 px line.
+    return parts.length === 0 ? i18n.t('viewer.surfaces.none.legend') : parts.join(' · ');
+  };
+  /** The level; building it starts the review (the bar builds it as it opens). */
+  const surfacesLevel = (): Level => {
+    reviewing = true;
+    aimers.set(REVIEW_ID, 'any');
+    events.push('surfaces-review', { stage: placement.stage });
+    return {
+      id: REVIEW_ID,
+      title: 'viewer.surfaces.title',
+      legend: () => (reticleSurface ? i18n.t('viewer.surfaces.aim.legend') : surfacesSummary()),
+      items: () => [
+        {
+          type: 'button',
+          icon: '◇',
+          label: () => reticleSurface?.text ?? '',
+          help: 'viewer.surface.fix.hint',
+          hidden: () => reticleSurface === undefined,
+          onPress: () => {
+            if (reticleSurface) openSurfaceLevel(reticleSurface.key);
+          },
+        },
+        {
+          type: 'button',
+          icon: '⌖',
+          label: 'viewer.surfaces.floorAgain.label',
+          help: 'viewer.surfaces.floorAgain.hint',
+          disabled: () => surfaces.floor.y === undefined,
+          onPress: () => {
+            surfaces = redetectFloor(surfaces);
+            events.push('surfaces-floor-again');
+            bar.notice('viewer.surfaces.floorAgain.toast');
+          },
+        },
+        {
+          type: 'button',
+          icon: '♻',
+          label: 'viewer.surfaces.forget.label',
+          danger: true,
+          onPress: () => {
+            void bar
+              .confirm({
+                title: 'viewer.confirm.forgetSurfaces.title',
+                text: 'viewer.confirm.forgetSurfaces.legend',
+                action: 'viewer.surfaces.forget.label',
+                icon: '♻',
+              })
+              .then((yes) => {
+                if (!yes) return;
+                surfaces = forgetSurfaces(surfaces);
+                alternateCache.clear();
+                placedSurfaceKey = undefined;
+                events.push('surfaces-forgotten');
+                bar.notice('viewer.surfaces.forgotten.toast');
+              });
+          },
+        },
+      ],
+      onClose: () => {
+        reviewing = false;
+        aimers.delete(REVIEW_ID);
+      },
+    };
+  };
+  const surfacesUI: ViewerUI['surfaces'] = {
+    item: () => ({
+      type: 'submenu',
+      icon: '◇',
+      label: 'viewer.surfaces.label',
+      help: 'viewer.surfaces.hint',
+      level: surfacesLevel,
+    }),
+    open: () => bar.menu.open(surfacesLevel()),
+    reviewing: () => reviewing,
   };
 
   // Exit is always available; it asks first only when something would be lost (UI-06).
@@ -796,9 +936,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       }
 
       // Surfaces: track, classify, remember the floor (requirements 1 to 3).
-      // The surface clock runs only while planes are reported: during a tracking loss
-      // surfaces are not "unseen", so they are not forgotten (FN-017).
-      if (frame.planes) surfaceClockMs += frame.deltaMs;
+      // The surface clock runs only while the platform tracks and reports planes: during
+      // a loss surfaces are not "unseen" (FN-017). An empty report while surfaces are
+      // known is the platform pausing its planes after a loss, not every plane going
+      // away at once, so it does not count either (FN-022).
+      const reporting =
+        frame.planes !== undefined &&
+        frame.tracking === 'tracking' &&
+        (frame.planes.length > 0 || !surfaces.tracker.surfaces.some((s) => s.stable));
+      if (reporting) surfaceClockMs += frame.deltaMs;
       const step = stepSurfaces(surfaces, {
         ...(frame.planes ? { observations: frame.planes } : {}),
         ...(frame.viewer
@@ -811,6 +957,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       for (const e of step.events) {
         const { type, ...data } = e;
         events.push(type, data);
+        // When the floor is found, moves or is dropped, every height is measured again
+        // (the labels change at once): say so while surfaces are on screen (FN-022).
+        if (!(placement.stage === 'scanning' || reviewing)) continue;
+        if (e.type === 'floor' && e.fromY === null) bar.notice('viewer.surface.floorFound.toast');
+        else if (e.type === 'floor' && e.fromY !== null && Math.abs(e.y - e.fromY) >= 0.1)
+          bar.notice('viewer.surface.floorMoved.toast', {
+            cm: Math.round(Math.abs(e.y - e.fromY) * 100),
+          });
+        else if (e.type === 'floor-cleared') bar.notice('viewer.surface.floorCleared.toast');
       }
 
       // The effective candidate: grace period, then snapped onto its surface (4.1, 4.3).
@@ -822,6 +977,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       if (
         !effective &&
         manifest.placement.far &&
+        !reviewing &&
         frame.viewer &&
         surfaces.floor.y !== undefined &&
         frame.tracking === 'tracking' &&
@@ -900,7 +1056,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       );
 
       const nextReticleSurface =
-        scanning && posed && under && under.kind !== 'ignored'
+        (scanning || reviewing) && posed && under && under.kind !== 'ignored'
           ? { key: under.key, text: surfaceName(under) }
           : undefined;
       if (
@@ -914,13 +1070,13 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       // What was understood, drawn faintly with one-line chips (5.1). Fills only for
       // surfaces the placement can use, nearest first: walls do not help to place a cube
       // on a table, and every translucent fill costs fill rate and hides the room.
-      const showSurfaces = scanning && posed;
+      const showSurfaces = (scanning || reviewing) && posed;
       if (showSurfaces) {
         const byKey = new Map(surfaces.tracker.surfaces.map((s) => [s.key, s]));
         const items: (OverlayItem & { d: number })[] = [];
         const chipItems: ChipItem[] = [];
         const eye = frame.viewer?.position;
-        const want = manifest.placement.surface;
+        const want = reviewing ? 'any' : manifest.placement.surface;
         // Tables hide what lies under them: labels never sit under a table top (FN-017).
         const covers = surfaces.classified
           .filter((c) => c.kind === 'table' && c.orientation === 'horizontal')
@@ -1290,7 +1446,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       const under = effective.surfaceKey
         ? classifiedByKey(surfaces, effective.surfaceKey)
         : undefined;
-      const kind = farHitNow ? 'floor' : visibleKind(under);
+      const seen = farHitNow ? 'floor' : visibleKind(under);
+      // Tools get only kinds they can rely on; "floor or table" is not one.
+      const kind = seen === 'unknown' ? undefined : seen;
       return {
         position: c.pose.position,
         orientation: c.orientation === 'vertical' ? 'vertical' : 'horizontal',
@@ -1314,6 +1472,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       notice: (text, params, durationMs) => bar.notice(text, params, durationMs),
       hint: (h) => bar.hint(h),
       edge: { track: (id, target) => edges.track(id, target) },
+      surfaces: surfacesUI,
     },
   };
 
@@ -1340,6 +1499,10 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   }
 
   if (import.meta.env?.DEV) {
+    // Sensor measurement for phone sessions: which APIs exist, and whether motion events
+    // keep arriving during AR (skeleton/docs/sensors.md). Development builds only.
+    const motion = createMotionProbe();
+    const sensorApis = sensorSupport();
     (window as Window & { __hk?: unknown }).__hk = {
       state: () => ({
         stage: placement.stage,
@@ -1372,6 +1535,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         lastError: dispatcher.lastError()?.message ?? null,
         surfaces: surfaceCounts(surfaces),
         floorY: surfaces.floor.y === undefined ? null : Math.round(surfaces.floor.y * 1000) / 1000,
+        floorSource: surfaces.floor.source ?? null,
+        reviewing,
         reticleOn: reticleSurface?.text ?? null,
         recovery: care.snapshot().phase,
         cause: care.snapshot().cause,
@@ -1384,7 +1549,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         modules: Object.fromEntries(
           modules.filter((m) => m.telemetry).map((m) => [m.id, m.telemetry?.() ?? {}]),
         ),
+        sensors: {
+          motionHz: motion.hz(),
+          orientation: capabilities.orientation,
+          generic: sensorApis.genericSensors.length,
+        },
       }),
+      /** The sensor and device APIs this browser exposes (feature detection only). */
+      sensorApis: () => sensorApis,
       /** Forced conditions for desktop tests of the recovery, move and idle flows (7.2). */
       simulate: {
         loss: (ms: number, tracking: 'lost' | 'limited' = 'lost') => {
@@ -1438,6 +1610,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           normal: s.published.normal,
           areaM2: s.published.areaM2,
           extentM: s.published.extentM,
+          correction: s.correction ?? null,
+          label: s.published.label ?? null,
         })),
       }),
       /** Same as a tap in the scene (useful over CDP, where taps cannot be sent). */

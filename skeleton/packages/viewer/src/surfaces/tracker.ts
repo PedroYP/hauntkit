@@ -24,7 +24,12 @@ export const INHERIT = {
   heightM: 0.03,
   normalRad: (10 * Math.PI) / 180,
   overlap: 0.5,
-  keepForgottenMs: 5000,
+  /**
+   * A forgotten stable surface waits this long for a plane with its geometry, which then
+   * takes over its key and the person's correction. 5 s until FN-022: after a tracking
+   * loss the platform may report its planes again as new ones many seconds later.
+   */
+  keepForgottenMs: 60_000,
 } as const;
 
 export type Correction = 'floor' | 'table' | 'wall' | 'ignored';
@@ -69,7 +74,8 @@ export function differsBeyondHysteresis(a: PlaneObservation, b: PlaneObservation
     normalAngle(a.normal, b.normal) > HYSTERESIS.normalRad ||
     Math.abs(a.extentM[0] - b.extentM[0]) > HYSTERESIS.extentM ||
     Math.abs(a.extentM[1] - b.extentM[1]) > HYSTERESIS.extentM ||
-    a.orientation !== b.orientation
+    a.orientation !== b.orientation ||
+    a.label !== b.label
   );
 }
 
@@ -181,7 +187,8 @@ export function trackSurfaces(
     if (keep) {
       next.push(s);
     } else {
-      forgotten.push({ surface: s, forgottenMs: nowMs });
+      // Only surfaces that were shown wait for an heir; candidates simply go.
+      if (s.stable) forgotten.push({ surface: s, forgottenMs: nowMs });
       events.push({ type: 'surface-forgotten', key: s.key });
     }
   }

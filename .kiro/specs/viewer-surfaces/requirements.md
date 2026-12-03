@@ -66,6 +66,34 @@ Phone WebXR reports planes (`frame.detectedPlanes`) and hit-test results, but no
 
 7.1 Surfaces becoming stable, changing type, being corrected and being forgotten SHALL go to the event log; telemetry SHALL include surface counts and the floor height.
 
+### 8. Floor and table consistency (after the T09 phone sessions, FN-022)
+
+8.1 WITHOUT a known floor, the viewer SHALL NOT show a horizontal surface as a floor when another real horizontal surface of at least 0.3 m² lies at least 30 cm below it. It SHALL show a surface with such a surface at least 30 cm above it as "Floor?". It SHALL show a surface at least 0.6 m below the highest camera point, smaller than 1.2 m² and without such evidence, as "Floor or table?", never as "Table?".
+8.2 WHEN the floor is found, moves by 10 cm or more, or is dropped THE viewer SHALL classify every surface again at once. While surfaces are shown, the line SHALL say so.
+8.3 WHEN the person gives an answer that contradicts the measured heights THE viewer SHALL ask once before applying it. Contradicting answers are:
+
+- floor, for a surface with a real surface at least 30 cm below it;
+- floor, for a surface at least 30 cm above the known floor;
+- table, for a surface within 8 cm of the floor.
+
+The correction choices SHALL fit the surface's orientation and SHALL include "Automatic", which gives the surface back to detection.
+8.4 A semantic label from the platform SHALL decide the type of a surface when it fits the surface's orientation; the person's correction SHALL outrank it.
+8.5 The viewer SHALL ignore a horizontal surface as a reflection when at least 75 % of its sample points lie at least 10 cm behind a wall or another horizontal surface of at least 0.3 m². The points are seen from where the camera was when the surface became stable. WHEN the surface that holds a detected floor becomes a reflection THE floor SHALL be chosen again at once.
+
+### 9. Surfaces section
+
+9.1 THE viewer SHALL offer a Surfaces section for app settings. WHILE it is open THE viewer SHALL, in every stage, show the surfaces, their chips and the reticle, keep the placed content, and place nothing on a tap.
+9.2 Its line SHALL list what was found, or say how to correct the surface under the reticle.
+9.3 It SHALL let the person correct the surface under the reticle (8.3), including back to "Automatic".
+9.4 It SHALL let the person find the floor again: the floor and every floor mark are dropped; other corrections stay.
+9.5 It SHALL let the person forget every surface, correction and the floor after a confirmation; keys SHALL never be reused.
+
+### 10. Surfaces kept
+
+10.1 Placing again SHALL keep every surface and correction.
+10.2 WHEN the platform stops reporting a stable surface THE viewer SHALL keep it for 60 s, so that a plane with matching geometry takes over its key and correction.
+10.3 The surface clock SHALL run only while the platform tracks and reports planes; an empty report while stable surfaces are known SHALL NOT count.
+
 ## Correctness properties
 
 - S1 Stability: no surface is stable with fewer than 5 updates or less than 1 s of age.
@@ -78,3 +106,7 @@ Phone WebXR reports planes (`frame.detectedPlanes`) and hit-test results, but no
 - S8 Grace: a candidate is reported only if a hit was seen in the last 300 ms.
 - S9 1€ filter: every output lies between the previous output and the new input (no overshoot), and a constant input is reproduced exactly.
 - S10 Snap: snapping changes only the height, by at most 5 cm, and only onto a stable horizontal surface that contains the point.
+- S11 Levels (8.1): without a floor, the higher of two real levels at least 30 cm apart is never a floor, and the lower is "Floor?". A lone small surface 0.6 to 1.0 m under the camera is "Floor or table?". S11b (8.3): a correction asks again exactly when it contradicts the heights.
+- S12 Seen through (8.5): a surface first seen through the floor is a reflection, and the same surface seen from beside it is not. A detected floor held by a reflection is dropped at once; a user floor, or a floor another surface still holds, never is.
+- S13 Section (9.3 to 9.5): "Automatic" removes the correction, and a floor mark with it. Finding the floor again drops every floor mark and keeps other corrections. Forgetting all keeps the camera height and never reuses a key. A correction keeps the camera positions the reflection rules need.
+- S14 Kept (10.2): a stable surface reported again under a new id within 60 s keeps its key, stability and correction; a surface that was never stable does not come back.

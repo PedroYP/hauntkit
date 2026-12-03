@@ -82,8 +82,15 @@ test('emulated room: surfaces are classified, shown, corrected and used for plac
   await expect(surfaceButton).toBeVisible({ timeout: 10_000 });
   await surfaceButton.click();
   await expect(page.locator('.hk-level__path')).toHaveText('This surface');
+  // Choices fit the orientation, with "Automatic" to give the surface back (FN-022).
+  await expect(page.locator('.hk-level .hk-button--choice')).toHaveText([
+    /Floor/,
+    /Table/,
+    /Not a surface/,
+    /Automatic/,
+  ]);
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Floor' }).click();
-  await expect(page.locator('.hk-line')).toHaveText('Surface set to: Floor');
+  await expect(page.locator('.hk-line')).toHaveText('Floor set: heights measured from it');
   await expect.poll(async () => (await surfaces(page)).floor.source).toBe('user');
   const corrected = await page.evaluate(() =>
     (window as unknown as Hk).__hk.events().filter((e) => e.type === 'surface-corrected'),
@@ -105,4 +112,110 @@ test('emulated room: surfaces are classified, shown, corrected and used for plac
 
   // In the experience stage the surfaces step aside.
   await expect(page.locator('.hk-chip:not([hidden])')).toHaveCount(0);
+});
+
+type Plane = { key: string; correction: string | null; stable: boolean };
+const planes = (page: Page): Promise<Plane[]> =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __hk: { surfaces(): { planes: Plane[] } } }).__hk.surfaces().planes,
+  );
+const lookDown = (page: Page, deg: number): Promise<void> =>
+  page.evaluate((d) => {
+    const dev = (
+      window as unknown as {
+        __hkDevice: {
+          device: { quaternion: { set(x: number, y: number, z: number, w: number): void } };
+        };
+      }
+    ).__hkDevice.device;
+    const pitch = (d * Math.PI) / 180;
+    dev.quaternion.set(-Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2));
+  }, deg);
+
+test('Relocate keeps surfaces and corrections; the Surfaces section reviews them with the content placed (FN-022)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto('/?emulate&lang=en');
+  await page.getByRole('button', { name: 'Start AR' }).click();
+  await expect.poll(async () => (await state(page)).stage, { timeout: 20_000 }).toBe('scanning');
+  await expect
+    .poll(async () => (await surfaces(page)).list.some((s) => s.kind === 'floor'), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+
+  // Mark the floor under the reticle, then place the cube.
+  await lookDown(page, 80);
+  const surfaceButton = page.locator('[data-hk-button="hk-surface"]');
+  await expect(surfaceButton).toBeVisible({ timeout: 10_000 });
+  await surfaceButton.click();
+  await page.locator('.hk-level .hk-button--choice', { hasText: 'Floor' }).click();
+  await expect.poll(async () => (await surfaces(page)).floor.source).toBe('user');
+  const marked = (await planes(page)).find((p) => p.correction === 'floor');
+  expect(marked).toBeDefined();
+  const keysBefore = (await planes(page)).filter((p) => p.stable).map((p) => p.key);
+  await page.waitForTimeout(900);
+  await page.mouse.click(196, 300);
+  await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
+
+  // Place again ("Reubicar"): back to scanning with every surface and the correction still there.
+  await page.locator('[data-hk-button="hk-reset"]').click();
+  await page.locator('.hk-level .hk-button--danger', { hasText: 'Place again' }).click();
+  await expect.poll(async () => (await state(page)).stage).toBe('scanning');
+  await page.waitForTimeout(2500); // longer than the 2 s after which an unseen surface goes
+  const after = await planes(page);
+  for (const key of keysBefore) expect(after.map((p) => p.key)).toContain(key);
+  expect(after.find((p) => p.key === marked?.key)?.correction).toBe('floor');
+  expect((await surfaces(page)).floor.source).toBe('user');
+  await expect(page.locator('.hk-chip:not([hidden])').first()).toBeVisible();
+
+  // Place again, then open Settings › Surfaces: the surfaces show over the placed cube.
+  await page.waitForTimeout(900);
+  await page.mouse.click(196, 300);
+  await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
+  await expect(page.locator('.hk-chip:not([hidden])')).toHaveCount(0);
+  await page.locator('[data-hk-button="hello-settings"]').click();
+  await page.locator('.hk-level .hk-button--submenu', { hasText: 'Surfaces' }).click();
+  await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
+  await expect(page.locator('.hk-chip:not([hidden])').first()).toBeVisible();
+  expect((await state(page)).placed).toBe(true);
+
+  // The surface under the reticle can be given back to detection.
+  const fix = page.locator('.hk-level .hk-button').filter({ hasText: /^◇\s*Floor$/ });
+  await expect(fix).toBeVisible({ timeout: 10_000 });
+  await fix.click();
+  await page.locator('.hk-level .hk-button--choice', { hasText: 'Automatic' }).click();
+  // Detection takes over at once: it finds the floor again and says so.
+  await expect(page.locator('.hk-line')).toHaveText(
+    /Back to automatic detection|Floor found: heights measured from it/,
+  );
+  await expect.poll(async () => (await surfaces(page)).floor.source).toBe('detected');
+  await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
+
+  // Find the floor again: the floor is chosen again from what the camera sees.
+  await page.locator('.hk-level .hk-button', { hasText: 'Find the floor again' }).click();
+  await expect.poll(async () => (await surfaces(page)).floor.source).toBe('detected');
+
+  // Forget all, after a confirmation: the surfaces come back with new keys.
+  const maxKey = Math.max(...(await planes(page)).map((p) => Number(p.key.slice(1))));
+  await page.locator('.hk-level .hk-button--danger', { hasText: 'Forget all' }).click();
+  await expect(page.locator('.hk-level__path')).toContainText('Forget them all?');
+  await page.locator('.hk-level .hk-button--danger', { hasText: 'Forget all' }).click();
+  await expect(page.locator('.hk-line')).toHaveText('Forgotten: they return as I see them');
+  await expect
+    .poll(async () => (await planes(page)).filter((p) => p.stable).length, { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  for (const p of await planes(page)) expect(Number(p.key.slice(1))).toBeGreaterThan(maxKey);
+  expect((await state(page)).placed).toBe(true);
+
+  // Leaving the section ends the review: no chips over the experience.
+  await page.locator('.hk-level__back').click();
+  await page.locator('.hk-level__back').click();
+  await expect(page.locator('.hk-chip:not([hidden])')).toHaveCount(0);
+  const reviewEvents = await page.evaluate(() =>
+    (window as unknown as Hk).__hk.events().filter((e) => e.type === 'surfaces-review'),
+  );
+  expect(reviewEvents.length).toBeGreaterThanOrEqual(1);
 });

@@ -26,6 +26,8 @@ export interface PlaneObservation {
   readonly extentM: readonly [number, number];
   /** World footprint as (x, z) pairs: meaningful for horizontal planes. */
   readonly outlineXZ: Polygon;
+  /** The platform's semantic label ("floor", "table", "wall"…), when it gives one. */
+  readonly label?: string;
 }
 
 export function toWorld(pose: Pose, local: Vec3): Vec3 {
@@ -47,6 +49,7 @@ export function observePlane(input: {
   orientation?: PlaneOrientation;
   pose: Pose;
   polygon: Polygon;
+  label?: string;
 }): PlaneObservation {
   const { pose, polygon } = input;
   const normal = rotate(pose.orientation as Quat, [0, 1, 0]);
@@ -68,6 +71,7 @@ export function observePlane(input: {
     areaM2: polygonArea(polygon),
     extentM: polygon.length > 0 ? [box.maxX - box.minX, box.maxY - box.minY] : [0, 0],
     outlineXZ,
+    ...(input.label ? { label: input.label } : {}),
   };
 }
 

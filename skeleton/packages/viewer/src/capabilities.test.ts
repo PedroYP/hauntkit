@@ -10,6 +10,7 @@ import {
   xrFeaturesFor,
   type Capabilities,
 } from './capabilities.ts';
+import { orientationKind } from './platform/device.ts';
 import { CAPABILITIES, type Capability } from './config.ts';
 
 const capability = fc.constantFrom(...CAPABILITIES);
@@ -127,5 +128,32 @@ describe('deviceTier (P8)', () => {
     expect(
       deviceTier({ caps: arCaps(['depth-sensing']), memoryGB: 8, cores: 8, loopP90Ms: 50 }),
     ).toBe('low');
+  });
+});
+
+describe('orientation capability from the sensor APIs (sensors.md)', () => {
+  const none = {
+    deviceOrientation: false,
+    absoluteOrientationEvent: false,
+    deviceMotion: false,
+    genericSensors: [] as string[],
+    vibration: false,
+    geolocation: false,
+    battery: false,
+    pressure: false,
+    wakeLock: false,
+  };
+  it('is absolute with a compass-referenced source, relative with plain events, else none', () => {
+    expect(orientationKind(none)).toBe('none');
+    expect(orientationKind({ ...none, deviceOrientation: true })).toBe('relative');
+    expect(orientationKind({ ...none, genericSensors: ['RelativeOrientationSensor'] })).toBe(
+      'relative',
+    );
+    expect(
+      orientationKind({ ...none, deviceOrientation: true, absoluteOrientationEvent: true }),
+    ).toBe('absolute');
+    expect(orientationKind({ ...none, genericSensors: ['AbsoluteOrientationSensor'] })).toBe(
+      'absolute',
+    );
   });
 });

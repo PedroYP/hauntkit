@@ -51,6 +51,8 @@ build(ctx) {
         items: [
           { type: 'toggle', label: 'app.spin.label', checked: () => spin, onToggle: (v) => (spin = v) },
           { type: 'slider', label: 'app.size.label', min: 0.5, max: 3, step: 0.25, value: () => size, onInput: (v) => (size = v) },
+          // The kit's Surfaces section: review and correct what the camera understood (TR-18).
+          ctx.ui.surfaces.item(),
         ],
       }),
   });

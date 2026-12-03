@@ -18,6 +18,7 @@ import type { DepthFrame } from '../depth/frame.ts';
 import type { LightSample } from '../light/estimate.ts';
 import { observePlane, type PlaneObservation } from '../surfaces/observation.ts';
 import type { AdapterHost, Candidate, PlatformAdapter, Pose, TrackingState } from './adapter.ts';
+import { orientationKind } from './device.ts';
 
 type DepthUsage = 'cpu-optimized' | 'gpu-optimized';
 type SessionExtras = XRSession & { enabledFeatures?: readonly string[]; depthUsage?: DepthUsage };
@@ -25,12 +26,14 @@ type SessionExtras = XRSession & { enabledFeatures?: readonly string[]; depthUsa
 /**
  * The parts of WebXR plane detection we use (https://immersive-web.github.io/plane-detection/,
  * read 2026-12-02): the plane space's origin tracks the plane's centre, its Y axis is the
- * normal, and the polygon lies on y = 0 of that space.
+ * normal, and the polygon lies on y = 0 of that space. semanticLabel (read 2026-12-03) is
+ * null or empty when the system has no label; phones with ARCore give none today.
  */
 interface PlaneLike {
   readonly planeSpace: XRSpace;
   readonly polygon: readonly DOMPointReadOnly[];
   readonly orientation?: string;
+  readonly semanticLabel?: string | null;
 }
 /**
  * The parts of WebXR Lighting Estimation we use (https://immersive-web.github.io/lighting-estimation/,
@@ -227,7 +230,7 @@ export class WebXRAdapter implements PlatformAdapter {
       enabledFeatures: granted,
       ...(depthUsage ? { depthUsage } : {}),
       geolocation: 'geolocation' in navigator,
-      orientation: 'DeviceOrientationEvent' in window ? 'relative' : 'none',
+      orientation: orientationKind(),
     });
 
     session.addEventListener('select', () => host.onSelect(performance.now()));
@@ -327,6 +330,7 @@ export class WebXRAdapter implements PlatformAdapter {
             : {}),
           pose: toPose(p.transform),
           polygon: plane.polygon.map((pt) => [pt.x, pt.z] as const),
+          ...(plane.semanticLabel ? { label: plane.semanticLabel } : {}),
         }),
       );
     }

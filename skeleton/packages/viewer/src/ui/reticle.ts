@@ -64,6 +64,7 @@ export function createReticle(): Reticle {
   const kinds: Record<VisibleKind, Color> = {
     floor: new Color(SURFACE_COLOURS.floor),
     table: new Color(SURFACE_COLOURS.table),
+    unknown: new Color(SURFACE_COLOURS.unknown),
     wall: new Color(SURFACE_COLOURS.wall),
     side: new Color(SURFACE_COLOURS.side),
   };

@@ -97,7 +97,9 @@ for (const viewport of VIEWPORTS) {
       expect(level.smallTargets, 'targets under 44 px (level)').toEqual([]);
 
       // Submenu shows its current value and opens a child level with breadcrumbs.
-      const submenu = page.locator('.hk-button--submenu');
+      const submenu = page
+        .locator('.hk-button--submenu')
+        .filter({ hasText: lang === 'en' ? 'Colour' : 'Color' });
       await expect(submenu).toContainText(lang === 'en' ? 'Colour: Orange' : 'Color: Naranja');
       await submenu.click();
       await expect(page.locator('.hk-level__path')).toHaveText(
@@ -107,6 +109,20 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('.hk-level__path')).toHaveText(
         lang === 'en' ? 'Settings' : 'Ajustes',
       );
+
+      // The kit's Surfaces section fits the same budgets (FN-022).
+      await page
+        .locator('.hk-button--submenu')
+        .filter({ hasText: lang === 'en' ? 'Surfaces' : 'Superficies' })
+        .click();
+      await expect(page.locator('.hk-level__path')).toHaveText(
+        lang === 'en' ? 'Settings › Surfaces' : 'Ajustes › Superficies',
+      );
+      const review = await measure(page);
+      expect(review.rowsWrap, 'surfaces row wraps').toBe(false);
+      expect(review.overflowing, 'text overflow (surfaces)').toEqual([]);
+      expect(review.smallTargets, 'targets under 44 px (surfaces)').toEqual([]);
+      await page.locator('.hk-level__back').click();
       await page.locator('.hk-level__back').click();
       await expect(page.locator('.hk-level')).toBeHidden();
     });

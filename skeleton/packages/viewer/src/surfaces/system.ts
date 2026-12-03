@@ -7,6 +7,7 @@ import {
   isFloorCandidate,
   type ClassifiedSurface,
   type FloorRef,
+  type SeenFrom,
   type SurfaceKind,
 } from './classify.ts';
 import { EMPTY_FLOOR, setUserFloor, shiftFloor, updateFloor, type FloorMemory } from './floor.ts';
@@ -35,8 +36,8 @@ export interface SurfaceSystem {
   /** The part of the signature that is not geometry: which surfaces, corrections, floor. */
   readonly setSignature: string;
   readonly classifiedAtMs: number;
-  /** Where the camera was when each surface became stable (for the through-a-wall rule). */
-  readonly eyes?: ReadonlyMap<string, Vec3>;
+  /** Where the camera was when each surface became stable (for the seen-through rule). */
+  readonly eyes?: ReadonlyMap<string, SeenFrom>;
 }
 
 /**
@@ -68,7 +69,9 @@ export type SurfaceEvent =
       areaM2: number;
       heightM: number;
     }
-  | { type: 'floor'; y: number; source: 'user' | 'detected' };
+  | { type: 'floor'; y: number; source: 'user' | 'detected'; fromY: number | null }
+  /** The floor's surface turned out to be a reflection, and nothing else holds a floor. */
+  | { type: 'floor-cleared'; fromY: number };
 
 function floorRef(mem: FloorMemory): FloorRef | undefined {
   return mem.y === undefined || mem.source === undefined
@@ -112,9 +115,11 @@ export function stepSurfaces(
     tracker = r.state;
     events.push(...r.events);
     for (const e of r.events) {
-      if (e.type === 'surface-stable' && input.camera) {
+      const surface =
+        e.type === 'surface-stable' ? tracker.surfaces.find((s) => s.key === e.key) : undefined;
+      if (surface && input.camera) {
         const next = new Map(eyes);
-        next.set(e.key, input.camera);
+        next.set(e.key, { eye: input.camera, plane: surface.published });
         eyes = next;
       } else if (e.type === 'surface-forgotten' && eyes?.has(e.key)) {
         const next = new Map(eyes);
@@ -170,12 +175,23 @@ export function stepSurfaces(
         c.orientation === 'horizontal' &&
         c.kind !== 'ignored' &&
         c.reason !== 'user' &&
-        isFloorCandidate(c.heightM, c.areaM2, cameraMaxY),
+        ((c.reason === 'label' && c.kind === 'floor') ||
+          isFloorCandidate(c.heightM, c.areaM2, cameraMaxY)),
     )
     .map((c) => ({ y: c.heightM, areaM2: c.areaM2 }));
-  const floor = updateFloor(state.floor, evidence, input.nowMs);
+  const rejected = classified
+    .filter((c) => c.reason === 'reflection' || c.reason === 'too-low')
+    .map((c) => c.heightM);
+  const floor = updateFloor(state.floor, evidence, input.nowMs, rejected);
+  if (floor.y === undefined && state.floor.y !== undefined)
+    events.push({ type: 'floor-cleared', fromY: Math.round(state.floor.y * 1000) / 1000 });
   if (floor.y !== undefined && floor.y !== state.floor.y && floor.source)
-    events.push({ type: 'floor', y: Math.round(floor.y * 1000) / 1000, source: floor.source });
+    events.push({
+      type: 'floor',
+      y: Math.round(floor.y * 1000) / 1000,
+      source: floor.source,
+      fromY: state.floor.y === undefined ? null : Math.round(state.floor.y * 1000) / 1000,
+    });
 
   return {
     state: {
@@ -191,36 +207,80 @@ export function stepSurfaces(
   };
 }
 
-/** The person's answer for one surface (requirement 2.7). */
+/** The same system, classified again on the next step (an empty signature forces it). */
+function reclassifyNext(
+  state: SurfaceSystem,
+  parts: { tracker: TrackerState; floor: FloorMemory; userFloorKey: string | undefined },
+): SurfaceSystem {
+  return {
+    tracker: parts.tracker,
+    floor: parts.floor,
+    classified: state.classified,
+    signature: '',
+    setSignature: '',
+    classifiedAtMs: state.classifiedAtMs,
+    ...(state.cameraMaxY !== undefined ? { cameraMaxY: state.cameraMaxY } : {}),
+    ...(state.eyes ? { eyes: state.eyes } : {}),
+    ...(parts.userFloorKey !== undefined ? { userFloorKey: parts.userFloorKey } : {}),
+  };
+}
+
+/**
+ * The person's answer for one surface (requirement 2.7); `undefined` gives the surface
+ * back to detection (requirement 9.3). Marking a floor makes every height relative to
+ * it at once; heights are measured by the platform, so only the labels change.
+ */
 export function correctSurfaceKind(
   state: SurfaceSystem,
   key: string,
-  correction: Correction,
+  correction: Correction | undefined,
 ): SurfaceSystem {
   const surface = state.tracker.surfaces.find((s) => s.key === key);
   if (!surface) return state;
-  const tracker = correctSurface(state.tracker, key, correction);
+  let tracker = correctSurface(state.tracker, key, correction);
   let floor = state.floor;
   let userFloorKey = state.userFloorKey;
   if (correction === 'floor') {
+    // One floor marked by the person: an older floor mark goes back to detection.
+    if (userFloorKey !== undefined && userFloorKey !== key)
+      tracker = correctSurface(tracker, userFloorKey, undefined);
     floor = setUserFloor(surface.published.centre[1]);
     userFloorKey = key;
   } else if (userFloorKey === key) {
     floor = EMPTY_FLOOR;
     userFloorKey = undefined;
   }
-  const next: SurfaceSystem = {
-    tracker,
-    floor,
-    classified: state.classified,
-    // An empty signature forces the next step to classify at once.
-    signature: '',
-    setSignature: '',
-    classifiedAtMs: state.classifiedAtMs,
-    ...(state.cameraMaxY !== undefined ? { cameraMaxY: state.cameraMaxY } : {}),
-    ...(userFloorKey !== undefined ? { userFloorKey } : {}),
+  return reclassifyNext(state, { tracker, floor, userFloorKey });
+}
+
+/**
+ * Looks for the floor again (requirement 9.4): the remembered floor and any floor the
+ * person marked are dropped; other corrections stay.
+ */
+export function redetectFloor(state: SurfaceSystem): SurfaceSystem {
+  const tracker: TrackerState = {
+    ...state.tracker,
+    surfaces: state.tracker.surfaces.map((s) => {
+      if (s.correction !== 'floor') return s;
+      const copy: { -readonly [K in keyof Surface]?: Surface[K] } = { ...s };
+      delete copy.correction;
+      return copy as Surface;
+    }),
   };
-  return next;
+  return reclassifyNext(state, { tracker, floor: EMPTY_FLOOR, userFloorKey: undefined });
+}
+
+/**
+ * Forgets every surface, correction and the floor (requirement 9.5). The platform still
+ * reports its planes, so they come back as new surfaces once stable again. Keys keep
+ * counting, so an old key never names a new surface.
+ */
+export function forgetSurfaces(state: SurfaceSystem): SurfaceSystem {
+  return {
+    ...EMPTY_SURFACES,
+    tracker: { ...EMPTY_TRACKER, nextKey: state.tracker.nextKey },
+    ...(state.cameraMaxY !== undefined ? { cameraMaxY: state.cameraMaxY } : {}),
+  };
 }
 
 export function shiftSurfaceFloor(state: SurfaceSystem, dy: number): SurfaceSystem {
@@ -245,7 +305,14 @@ export function snapTargets(state: SurfaceSystem): SnapTarget[] {
 }
 
 export function surfaceCounts(state: SurfaceSystem): Record<SurfaceKind, number> {
-  const counts: Record<SurfaceKind, number> = { floor: 0, table: 0, wall: 0, side: 0, ignored: 0 };
+  const counts: Record<SurfaceKind, number> = {
+    floor: 0,
+    table: 0,
+    unknown: 0,
+    wall: 0,
+    side: 0,
+    ignored: 0,
+  };
   for (const c of state.classified) counts[c.kind] += 1;
   return counts;
 }
