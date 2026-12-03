@@ -160,11 +160,21 @@ try {
   // The person starts AR (a user gesture on the phone); the agent only waits.
   const waitStart = Date.now();
   for (;;) {
-    const now = JSON.parse(
-      await js(
-        `JSON.stringify(window.__hk ? { stage: window.__hk.state().stage, platform: window.__hk.state().platform, failed: (window.__hk.events().filter((e) => e.type === 'session-failed').at(-1) || { data: {} }).data.message || null } : { stage: 'none' })`,
-      ),
-    ) as { stage: string; platform?: string; failed?: string | null };
+    let now: { stage: string; platform?: string; failed?: string | null };
+    try {
+      now = JSON.parse(
+        await js(
+          `JSON.stringify(window.__hk ? { stage: window.__hk.state().stage, platform: window.__hk.state().platform, failed: (window.__hk.events().filter((e) => e.type === 'session-failed').at(-1) || { data: {} }).data.message || null } : { stage: 'none' })`,
+        ),
+      ) as typeof now;
+    } catch (err) {
+      // The USB link can drop for a moment while the person handles the phone (FN-021):
+      // keep waiting instead of abandoning a test the person is doing.
+      log(`phone not reachable, retrying: ${err instanceof Error ? err.message : String(err)}`);
+      if (Date.now() - waitStart > plan.startWithinS * 1000) throw err;
+      await sleep(2000);
+      continue;
+    }
     // A failed AR start falls back to the 3D view, which also reaches "experience" (FN-019).
     if (now.platform === 'preview' && now.stage !== 'intro') {
       summary.outcome = 'ar-failed';

@@ -129,6 +129,8 @@ test('marks are added and undone; a saved space brings them back in a new sessio
   await page.locator('.hk-level .hk-button', { hasText: 'Return to place' }).click();
   await aim(page, -30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
+  // Returning, the line shows the distance to point 1 against the saved one.
+  await expect(line).toContainText('m from point 1; saved');
   await aim(page, 30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
   await expect(line).toContainText('Back in place: ±');

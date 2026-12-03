@@ -97,5 +97,6 @@
   "viewer.confirm.forgetSpace.title": "Forget this place?",
   "viewer.confirm.forgetSpace.legend": "Its saved marks will be lost.",
   "viewer.space.forgotten.toast": "Place forgotten",
-  "viewer.aim.useBar.toast": "Use the buttons below, not the screen"
+  "viewer.aim.useBar.toast": "Use the buttons below, not the screen",
+  "viewer.space.point2.legend": "Point 2: {now} m from point 1; saved {saved} m"
 }

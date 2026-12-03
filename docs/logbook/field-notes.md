@@ -261,3 +261,29 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **Cost:** 25 to 28 fps with depth on, at the low tier, loop p90 under 15 ms; depth frames 0 to 41 ms old.
 - **Consequences:** TR-14 now states the limit, and hello-ar's toggle says "Objetos quietos delante tapan el cubo" instead of promising that anything real hides it.
 - **Tool note:** with the capture's clock (FN-019), the first two steps of the base test were shown 0.1 s apart, because the capture had started 8 s before `record_start` returned. `record_start` now connects to the page before it starts the capture.
+
+## FN-021 · First marks and spaces on the phone: what people pressed, and points nobody could find again
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. Three guided tests (stills every 2 s, page samples every 2 s). Heat recorded: 36.6 → 51.4 °C, 51.3 °C at the start of the second, 46.3 → 53.7 °C in the third. **Label:** measured, unless marked.
+- **First test, "guardar", 8 s per step: no mark was made.**
+  - The floor showed as "¿Mesa?": the camera was about 1 m above it (the plane at −0.95 to −1.05 m), just under the 1.0 m floor rule since FN-017.
+  - Told "Pulsa Marcas y luego Peligro", the person pressed the surface button "◇ ¿Mesa?" instead and corrected the floor to "Suelo", then a surface to "No es superficie". The correction notice said "Superficie marcada", the same verb as the Marks tool.
+  - With the Marks level finally open, the person tapped the scene twice; nothing happened and nothing said why.
+  - Fixes:
+    - without a floor, a surface of at least 1.2 m² at least 0.6 m below the camera shows as "¿Suelo?". It is never floor evidence, so FN-017's false floor stays out.
+    - the correction now says "Superficie corregida".
+    - a tap on the scene while a tool aims answers "Usa los botones de abajo, no la pantalla".
+    - the next plans gave 8 to 14 s per step and named each button with its icon.
+- **Second test, "guardar (2)", the USB link dropped:**
+  - The runner was waiting for "Iniciar AR" when the phone stopped answering over USB, and it gave up. The person did the test anyway.
+  - Result: 4 marks (3 "Nota", 1 "Peligro"), each announced; one tap on the scene answered with "Usa los botones de abajo"; the place saved with 4 marks.
+  - The two reference points were 1.71 m apart, both on the floor (heights −1.1 and −0.6 cm), not on the table corners the app named.
+  - The cube's anchor then moved 46 cm and 44 cm, announced 150 ms apart. After a 31 s loss with the phone face down, "Recuperado; se movió 62 cm" came twice. Marks do not follow anchors (spec: not in this task), so after such a jump marks and content no longer agree.
+  - The agent ended the AR session that was left running.
+  - Fix: the runner now keeps waiting while the phone is unreachable for a moment.
+- **Third test, "volver", after a new page load:**
+  - The floor showed as "¿Suelo?", the fix of the first test seen on the phone.
+  - The person tapped pairs 0.85 m and then 1.42 m apart. Both were refused against the saved 1.71 m with "Los puntos no coinciden", and nothing was moved. That is the A3 check working on the phone.
+  - The saved points were plain floor without features, so they could not be found again.
+  - Fix: returning, the second point's line shows the live distance from the first and the saved one ("Punto 2: a 1.42 m del 1; guardado a 1.71 m"), and the next test saves on the table's corners.
+- **Bar:** in scanning, four root buttons overflow this phone's row and "Lugar" was cut by the right edge's fade (UI-03 lets the row scroll). Whether people find it is **not verified**; the person did press it.

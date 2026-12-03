@@ -97,5 +97,6 @@
   "viewer.confirm.forgetSpace.title": "¿Olvidar este lugar?",
   "viewer.confirm.forgetSpace.legend": "Se pierden sus marcas guardadas.",
   "viewer.space.forgotten.toast": "Lugar olvidado",
-  "viewer.aim.useBar.toast": "Usa los botones de abajo, no la pantalla"
+  "viewer.aim.useBar.toast": "Usa los botones de abajo, no la pantalla",
+  "viewer.space.point2.legend": "Punto 2: a {now} m del 1; guardado a {saved} m"
 }

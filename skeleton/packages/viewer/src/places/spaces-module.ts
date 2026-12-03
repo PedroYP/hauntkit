@@ -16,6 +16,7 @@ import {
   frameFromPoints,
   fromWorldFrame,
   pairMatches,
+  separationM,
   WORLD_FRAME,
   type Frame,
 } from './align.ts';
@@ -64,6 +65,7 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
   let lastMismatchCm: number | undefined;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let taps: Vec3[] = [];
+  let lastLegendMs = 0;
   let floorAtTaps: (number | undefined)[] = [];
 
   const key = (): string => spaceStorageKey(ctx?.manifest.id ?? 'app', options.id);
@@ -150,11 +152,21 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
     c.ui.menu.open({
       id: POINTS_ID,
       title: mode === 'defining' ? 'viewer.space.save.label' : 'viewer.space.return.label',
-      legend: () =>
-        c.i18n.t('viewer.space.point.legend', {
+      legend: () => {
+        // Returning, the second point is the one at the saved distance from the first:
+        // the line shows both distances live (FN-021: people did not remember the points).
+        const first = taps[0];
+        const t = c.candidate();
+        if (mode === 'returning' && saved && first && taps.length === 1 && t && !t.far)
+          return c.i18n.t('viewer.space.point2.legend', {
+            now: separationM(first, t.position).toFixed(2),
+            saved: saved.separationM.toFixed(2),
+          });
+        return c.i18n.t('viewer.space.point.legend', {
           n: taps.length + 1,
           hint: c.i18n.t(options.points[Math.min(1, taps.length)] ?? options.points[0]),
-        }),
+        });
+      },
       items: () => [
         {
           type: 'button',
@@ -318,6 +330,12 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
         const separationM = saved.separationM;
         saveTimer = setTimeout(() => write(separationM), 500);
       });
+    },
+    onFrame(c, f) {
+      if (taps.length === 1 && c.ui.menu.isOpen(POINTS_ID) && f.timeMs - lastLegendMs > 300) {
+        lastLegendMs = f.timeMs;
+        c.ui.menu.refreshLine();
+      }
     },
     onSessionStart() {
       load();
