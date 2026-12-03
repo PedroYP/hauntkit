@@ -421,3 +421,33 @@ The dev server had closed with the IDE; the next guided test asks for it. The in
 **Evidence:** measured (FN-020: base, view from below, the hand, frame rate); verified (desktop tests of T08). Milestone M-012.
 
 **Next.** T09: marks, spaces with two-point realignment, far placement. Its first phone session also re-checks the view from below the table.
+
+## 2026-12-03 · T09 · Marks, spaces with two-point realignment, far placement (desktop part)
+
+**What was done.**
+
+- Spec `viewer-places/` with properties F1 to F3, M1 and A1 to A5.
+- Pure modules in `skeleton/packages/viewer/src/places/`:
+  - `far.ts`: the screen-centre ray against the known floor, refused less than 3° below the horizon or beyond 60 m, with the distance error a 0.5° pitch error makes;
+  - `align.ts`: a frame from two reference points (origin at the first, x towards the second), realignment from the same two points in another session, the mismatch check (max(5 cm, 5 %)) and the expected error at a distance;
+  - `marks.ts`: add, undo, remove and clear with unique ids and a limit;
+  - `space-schema.ts`: the zod contract of a saved space.
+- `createMarksModule()`: app-defined kinds (hello-ar: Peligro, Salida, Nota). The bar's Marks level tags what the reticle points at, near or far. Marks are pins with one-line labels, and Undo and Delete all (which asks first) are in the same level.
+- `createSpacesModule()`: "Guardar lugar" asks for two named points with "Aquí"; "Volver al lugar" asks for them again, says when they do not match, and states the expected error at the farthest mark. Spaces are kept in local storage.
+- The viewer gained:
+  - a far candidate (`placement.far` in the manifest), never behind a wall;
+  - `ctx.candidate()` and `ctx.setAiming()`, so tools can aim with the reticle after placement;
+  - a `session` phase for tools;
+  - session hooks for modules.
+- Design rules PL-01 to PL-03.
+
+**Findings.**
+
+- In the emulator, a second AR session in the same page had its world tilted by the phone's last pitch (plane normals at 55°), so no horizontal hit was found. The desktop test now reloads the page between sessions, which is also the realistic case for a saved space. Phones level the local space by gravity; this is an emulator quirk, recorded here so the next test does not trip on it.
+- Indoors, the floor ray meets a wall before the floor, so far placement would have put targets behind walls. Far targets seen through a stable wall are now refused, with an e2e test in four directions.
+
+**Numbers.** 174 unit and property tests (11 new) and 20 e2e tests (2 new) on the desktop.
+
+**Evidence:** verified (properties; `marks.spec.ts`: two marks added and one undone from the bar; a space saved from two aimed points, the page reloaded, the same points aimed again, and the mark back within 3 cm; no far target behind the room's walls). On the phone: **not verified** yet. The first guided test got no answer at the computer within 5 minutes, and nothing happened on the phone, as designed (ADR-016).
+
+**Next.** The two T09 phone tests: save, then return after a reload.
