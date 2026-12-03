@@ -50,6 +50,8 @@ export interface DepthModule extends ViewerModule {
 export const DEPTH_MODULE_ID = 'depth';
 
 const BAND_GRID = 8;
+/** The support band applies while the camera is at least this far above the surface. */
+const SUPPORT_ABOVE_M = 0.05;
 
 export function createDepthModule(options: DepthModuleOptions = {}): DepthModule {
   let ctx: ARAppContext | undefined;
@@ -124,7 +126,11 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       const floorY = c.floorY();
       // The surface the content rests on gets the same band as the floor: on the phone,
       // depth noise of the table top cut the cube's base (FN-019).
-      const supportY = c.placed() ? c.content.getWorldPosition(supportWorld).y : undefined;
+      // Only while the camera looks down on that surface: from below, the band would also
+      // remove the real table edge, which then no longer hid the cube (FN-020).
+      const restY = c.placed() ? c.content.getWorldPosition(supportWorld).y : undefined;
+      const supportY =
+        restY !== undefined && c.camera.position.y > restY + SUPPORT_ABOVE_M ? restY : undefined;
       const planes = [floorY, supportY].filter((y): y is number => y !== undefined);
       if (latest && planes.length > 0 && nowMs - lastBandMs >= DEPTH.bandEveryMs) {
         lastBandMs = nowMs;

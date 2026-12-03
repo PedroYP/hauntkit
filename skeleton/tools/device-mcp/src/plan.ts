@@ -54,7 +54,7 @@ export const planSchema = z
     stepShowS: z.number().min(2).max(60).optional(),
     /** Optional page expression sampled during the recording (development builds). */
     sample: z
-      .object({ everyS: z.number().min(2).max(60), expression: z.string().min(1).max(4000) })
+      .object({ everyS: z.number().min(1).max(60), expression: z.string().min(1).max(4000) })
       .optional(),
     /** Language of the brief: "es" or "en". */
     lang: z.enum(['es', 'en']).default('es'),

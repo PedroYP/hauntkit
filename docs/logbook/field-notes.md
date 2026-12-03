@@ -247,3 +247,17 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - From below the table, the cube showed through the table top (still at 52 s): the depth-only table tops of FN-018 existed only while scanning. They now stay after placement; a new desktop test fails without that and passes with it.
   - The floor band reached its 20 cm ceiling at 57 s: points of chair legs and boxes within 30 cm of the floor were counted as floor noise. Now points count only within 10 cm, and the band is at most 12 cm.
 - **Step times:** the same moment carried a time about 7 s later on the stills than in the runner's step log, because steps were timed from the end of `record_start`, which first connects to the page. Steps now run on the capture's own clock.
+
+## FN-020 · Depth re-checks: the base stays whole, a still hand is not in the depth map
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. Two guided tests with stills (every 2 s, then every 1 s) and page samples of the depth module, run after the IDE restart (journal). Heat recorded: 37.5 → 49.9 °C and 39.3 → 49.1 °C. **Label:** measured, unless marked.
+- **The base on the table (test "Profundidad: base del cubo, bajo la mesa, mano quieta", 60 s):** in every still from the side and from above (6 to 26 s) the cube's base was whole, against the stepped cuts of FN-019. The support band was 2.6 to 3.9 cm while the camera looked down on the table. The table read "Mesa · 79 cm" (FN-018: 82 to 84 cm).
+- **From below the table:** with the camera about 0.69 m above the floor, below the table top, the cube was fully hidden at 34 s. At 36 to 40 s its lower part showed under the table's front edge, cut along the edge. At that moment the support band had grown to 11.1 cm, so depth points of the real edge, at the table's height, were ignored, and the table's detected plane, which is the only other thing that hides the cube, ends short of the real edge (likely; **not verified**). Fix: the support band applies only while the camera is at least 5 cm above the surface the content rests on. **Not verified** on the phone yet.
+- **A hand held still between the phone and the cube (test "Profundidad: mano entre el celular y el cubo", 36 s, a sample every second):**
+  - The person held the hand in the air between the phone and the cube for about 8 s (stills at 10 to 22 s).
+  - The cube was drawn over the hand in every still.
+  - At the cube's screen point, the depth map read 0.69 to 0.82 m in every one of 33 samples, always 6 to 12 cm beyond the cube's own depth of 0.55 to 0.74 m: that is the table behind the cube. The hand, about 20 to 30 cm from the phone, never appeared in the depth map.
+  - On this phone, depth from motion does not include a hand, even one held still for seconds. ARCore's documentation ties depth of moving people and objects to a time-of-flight sensor, which this phone lacks. Occlusion here works for still things: table edges, furniture, walls (FN-019).
+- **Cost:** 25 to 28 fps with depth on, at the low tier, loop p90 under 15 ms; depth frames 0 to 41 ms old.
+- **Consequences:** TR-14 now states the limit, and hello-ar's toggle says "Objetos quietos delante tapan el cubo" instead of promising that anything real hides it.
+- **Tool note:** with the capture's clock (FN-019), the first two steps of the base test were shown 0.1 s apart, because the capture had started 8 s before `record_start` returned. `record_start` now connects to the page before it starts the capture.

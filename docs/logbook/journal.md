@@ -402,3 +402,22 @@ The dev server had closed with the IDE; the next guided test asks for it. The in
 **Evidence:** measured (FN-019); verified (D1 to D6; `depth.spec.ts`: the injected wall, and the table top seen from below, which fails without the fix). On the phone, the fixes are **not verified** yet.
 
 **Next.** A phone re-check: the cube's base on the table, the view from below the table, and the depth under the screen centre while a hand is held still in front.
+
+## 2026-12-03 · T08 · Re-checks on the phone, the limit of depth, and task 8 done
+
+**What was done.** Two guided re-checks (FN-020), a fix for the view from below, and a more honest hint in hello-ar.
+
+**Findings.**
+
+- The cube's base stayed whole on the table in every still, so the support band works.
+- From below the table, the cube was hidden at first, then its lower part showed under the table's edge: the support band, 11 cm at that moment, had removed the real edge. The band now applies only while the camera looks down on the surface; on the phone this is **not verified** yet.
+- A hand held still between the phone and the cube never entered the depth map: in 33 samples, the depth at the cube's screen point was the table behind it. On this phone, occlusion is for still things. TR-14 says so, and hello-ar's toggle now reads "Objetos quietos delante tapan el cubo".
+- Steps on the capture's clock exposed one more delay: the capture started 8 s before `record_start` returned. The page connection now comes first.
+
+**Decisions.** None new. The heat was recorded each time (up to 49.9 °C) and no test stopped (ADR-018).
+
+**Numbers.** One 60 s and one 36 s session; 45 stills; 58 page samples; 25 to 28 fps with depth on.
+
+**Evidence:** measured (FN-020: base, view from below, the hand, frame rate); verified (desktop tests of T08). Milestone M-012.
+
+**Next.** T09: marks, spaces with two-point realignment, far placement. Its first phone session also re-checks the view from below the table.

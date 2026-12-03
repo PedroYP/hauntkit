@@ -13,5 +13,5 @@
   "app.size.label": "Size",
   "app.cube.label": "Cube",
   "app.occlusion.label": "Behind real things",
-  "app.occlusion.hint": "Real objects in front hide the cube (needs depth)"
+  "app.occlusion.hint": "Still objects in front hide the cube (uses depth)"
 }

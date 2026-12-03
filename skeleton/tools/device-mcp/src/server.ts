@@ -505,6 +505,15 @@ export function createServer(options: ServerOptions): McpServer {
       const devicePath = `/sdcard/Movies/hk-${Date.now()}.mp4`;
       const seconds = maxSeconds ?? 150;
       const captureMode = mode ?? 'video';
+      // Connect to the page before the capture starts: connecting takes seconds, and the
+      // capture's clock (the stills' times) must start when the call returns (FN-019).
+      let cdp: CdpSession | undefined;
+      try {
+        await forwardDevtools(s);
+        cdp = (await connectToPage(DEVTOOLS_PORT, urlFilter ?? DEFAULT_FILTER)).session;
+      } catch {
+        cdp = undefined;
+      }
       const child =
         captureMode === 'video'
           ? spawnTool(
@@ -558,16 +567,10 @@ export function createServer(options: ServerOptions): McpServer {
         startedAtMs,
         telemetrySamples: 0,
         focusChanges: [],
-        cdp: undefined,
+        cdp,
         telemetryTimer: setInterval(() => undefined, 1 << 30),
       };
       clearInterval(rec.telemetryTimer);
-      try {
-        await forwardDevtools(s);
-        rec.cdp = (await connectToPage(DEVTOOLS_PORT, urlFilter ?? DEFAULT_FILTER)).session;
-      } catch {
-        rec.cdp = undefined;
-      }
       let lastFocus = focus?.window ?? 'unknown';
       let tick = 0;
       rec.telemetryTimer = setInterval(() => {
