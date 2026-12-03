@@ -236,11 +236,11 @@ export function createServer(options: ServerOptions): McpServer {
     {
       description:
         'Ask the person at the computer, with a dialog on top of every window, before a phone test. Call it before open_url or record_start. The plan says what is tested, how long the recording is and what the person does at each step; nothing should happen on the phone if the answer is not "yes".',
-      inputSchema: { plan: planSchema },
+      inputSchema: { plan: planSchema, serverDown: z.boolean().optional() },
     },
-    async ({ plan }) => {
+    async ({ plan, serverDown }) => {
       const checked = parsePlan(plan);
-      const brief = briefText(checked);
+      const brief = briefText(checked, serverDown ? { serverDown } : {});
       const answer = await askAtComputer(`HauntKit · ${checked.title}`, brief, 300);
       return ok(text(JSON.stringify({ answer, brief }, null, 1)));
     },

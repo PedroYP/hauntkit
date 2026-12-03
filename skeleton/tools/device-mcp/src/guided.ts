@@ -77,8 +77,25 @@ let arStarted = false;
 let bannerShown = false;
 const heat: { tS: number; skinC: number | undefined }[] = [];
 
+/** Whether the page answers on this computer (the dev server runs). */
+async function pageAnswers(url: string): Promise<boolean> {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 try {
-  const before = await skinC();
+  // Wait for a hot phone to cool (nothing happens on it meanwhile), up to coolWaitS.
+  let before = await skinC();
+  const coolUntil = Date.now() + plan.coolWaitS * 1000;
+  while (before !== undefined && before > plan.maxSkinC && Date.now() < coolUntil) {
+    log(`skin ${before} °C, above ${plan.maxSkinC} °C: waiting for the phone to cool`);
+    await sleep(20_000);
+    before = await skinC();
+  }
   heat.push({ tS: 0, skinC: before });
   log(`skin ${before ?? '?'} °C (limit ${plan.maxSkinC} °C)`);
   if (before === undefined || before > plan.maxSkinC) {
@@ -86,12 +103,28 @@ try {
     throw new Error(`Not started: skin ${before ?? 'unknown'} °C, limit ${plan.maxSkinC} °C.`);
   }
 
-  const consent = JSON.parse(await call('confirm_test', { plan })) as { answer: string };
+  // Agents never start dev servers: if the page does not answer, the dialog asks the person.
+  const serverDown = !(await pageAnswers(plan.url));
+  if (serverDown) log(`the page does not answer: ${plan.url}`);
+  const consent = JSON.parse(await call('confirm_test', { plan, serverDown })) as {
+    answer: string;
+  };
   summary.consent = consent.answer;
   log(`answer at the computer: ${consent.answer}`);
   if (consent.answer !== 'yes') {
     summary.outcome = 'declined';
     throw new Error(`Not started: the answer was "${consent.answer}".`);
+  }
+  if (serverDown) {
+    const serverUntil = Date.now() + plan.startWithinS * 1000;
+    while (!(await pageAnswers(plan.url))) {
+      if (Date.now() > serverUntil) {
+        summary.outcome = 'no-server';
+        throw new Error(`The page did not answer within ${plan.startWithinS} s: ${plan.url}`);
+      }
+      await sleep(2000);
+    }
+    log('the page answers');
   }
 
   log(await call('open_url', { url: plan.url }));

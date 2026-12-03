@@ -32,6 +32,15 @@ describe('test plans', () => {
     expect(() => parsePlan({ ...base, recordSeconds: 600 })).toThrow(/recordSeconds/);
   });
 
+  it('the brief asks for the dev server only when it does not answer', () => {
+    const cmd = 'npm run dev -w @hauntkit/example-hello-ar';
+    const plan = parsePlan({ ...base, serverCommand: cmd });
+    expect(briefText(plan)).not.toContain(cmd);
+    expect(briefText(plan, { serverDown: true })).toContain(cmd);
+    expect(briefText(parsePlan(base), { serverDown: true })).not.toContain('servidor');
+    expect(parsePlan(base).coolWaitS).toBe(0);
+  });
+
   it('the brief names the length, the capture and every step', () => {
     const text = briefText(parsePlan(base));
     expect(text).toContain('90 s, video de la pantalla');

@@ -40,7 +40,7 @@ If the doctor says "connected but not authorized", the person must unlock the ph
 
 The person may not be looking at the phone or at the chat when a test begins (FN-015). Nothing happens on the phone without their answer, and AR never starts behind their back.
 
-1. Ask the person to start the dev server (never start servers from the agent shell): for example `npm run dev -w @hauntkit/example-hello-ar`.
+1. The person starts the dev server (never start servers from the agent shell), for example `npm run dev -w @hauntkit/example-hello-ar`. Put that command in the plan's `serverCommand`: when the page does not answer, the dialog asks for it and the test waits until it answers.
 2. Write a test plan in `.kiro/local/plans/<name>.json` (git-ignored). The schema is `planSchema` in `skeleton/tools/device-mcp/src/plan.ts`:
    - `title` and `purpose`, in the person's language;
    - `url`;
@@ -48,7 +48,7 @@ The person may not be looking at the phone or at the chat when a test begins (FN
    - `capture`: `{ "mode": "video" }` (default) or `{ "mode": "stills", "everyS": 3 }`, a raw screenshot every few seconds, which spares the phone the video encoder (whether it heats the phone less is **not verified** yet);
    - `steps`, each with `atS` and `say`, the instruction shown on the phone at that second, in the bar's line; set `stepShowS` (for example 4) when the test watches that line itself, such as the recovery strip, so the instruction does not cover it;
    - optional `sample` (a page expression read every few seconds);
-   - the heat limits `maxSkinC` (default 43) and `stopSkinC` (default 49).
+   - the heat limits `maxSkinC` (default 43) and `stopSkinC` (default 49), and `coolWaitS`: how long to wait, before asking, for a hot phone to cool (nothing happens on the phone meanwhile).
 3. Run the guided session as a background job:
    `node scripts/job.ts run <name> -- skeleton/tools/device-mcp/src/guided.ts .kiro/local/plans/<name>.json`
    It checks the heat, then opens a **dialog on top of every window** at the computer with the plan: what is tested, how long, and each step. Only a "Yes" opens the page on the phone, which shows the steps as a banner. The person presses "Iniciar AR" when ready; the script records for the planned time and shows each step as a notice. It stops early if the phone gets too hot. Then it ends AR, removes the banner and writes `summary.json` next to the recording.

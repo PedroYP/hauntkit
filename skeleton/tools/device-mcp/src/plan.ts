@@ -30,6 +30,17 @@ export const planSchema = z
     /** Seconds the person has to press "Start AR" after accepting. */
     startWithinS: z.number().int().min(10).max(600).default(180),
     /**
+     * Seconds to wait, before asking, for a phone above `maxSkinC` to cool down.
+     * 0: do not wait, refuse at once.
+     */
+    coolWaitS: z.number().int().min(0).max(1800).default(0),
+    /**
+     * The command that starts the page's dev server. When the page does not answer,
+     * the dialog asks the person to run it (agents never start servers), and the test
+     * waits for it.
+     */
+    serverCommand: z.string().min(3).max(200).optional(),
+    /**
      * How long each step stays on the phone, at most (seconds). Without it a step stays
      * until the next one; set it when the test watches the bar's line itself (for example
      * the recovery strip), so the instruction does not cover it.
@@ -100,6 +111,8 @@ const WORDS = {
     question: '¿Empezamos?',
     banner: 'Prueba de Kiro: pulsa «Iniciar AR» cuando estés listo',
     done: 'Prueba terminada. Gracias.',
+    server: (cmd: string) =>
+      `Antes de responder «Sí»: el servidor de la app no responde. Inícialo en una terminal del proyecto con\n    ${cmd}\nLa prueba espera a que responda.`,
   },
   en: {
     heading: 'Kiro wants to run a test on your phone',
@@ -115,6 +128,8 @@ const WORDS = {
     question: 'Start?',
     banner: 'Kiro test: press "Start AR" when you are ready',
     done: 'Test finished. Thank you.',
+    server: (cmd: string) =>
+      `Before you answer "Yes": the app's dev server is not answering. Start it in a terminal in the project with\n    ${cmd}\nThe test waits until it answers.`,
   },
 } as const;
 
@@ -122,13 +137,18 @@ export function words(plan: Pick<TestPlan, 'lang'>): (typeof WORDS)['es' | 'en']
   return WORDS[plan.lang];
 }
 
-/** The text of the desktop confirmation: every step, the length and the consent rule. */
-export function briefText(plan: TestPlan): string {
+/**
+ * The text of the desktop confirmation: every step, the length and the consent rule;
+ * with `serverDown`, first the command that starts the dev server.
+ */
+export function briefText(plan: TestPlan, extra: { serverDown?: boolean } = {}): string {
   const w = words(plan);
   const steps = plan.steps.map((s, i) => `${i + 1}. (${Math.round(s.atS)} ${w.seconds}) ${s.say}`);
+  const server = extra.serverDown && plan.serverCommand ? [w.server(plan.serverCommand), ''] : [];
   return [
     w.heading,
     '',
+    ...server,
     `${w.what}: ${plan.purpose}`,
     `${w.length}: ${plan.recordSeconds} ${w.seconds}, ${
       plan.capture.mode === 'video' ? w.video : w.stills(plan.capture.everyS)
