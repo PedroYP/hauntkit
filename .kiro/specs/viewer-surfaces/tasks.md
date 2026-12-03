@@ -10,4 +10,4 @@
 - [x] 8. Events, telemetry and `window.__hk.surfaces()`
 - [x] 9. e2e in the emulated room: surfaces classified, chips shown, a correction announced and kept (found the floor-memory flaw in FN-012)
 - [x] 10. Design rules TR-01 to TR-07
-- [ ] 11. Phone session: candidate flicker against FN-006, hit-to-plane offset, classification of floor and table (postponed: the phone was too hot, FN-013)
+- [x] 11. Phone session (FN-014, after FN-013 postponed it): floor detected and corrected-ready, hit-to-plane offset 0.0 to 0.1 cm, the table top never became a plane; fixes for labels, low surfaces and scanning cost. Re-check of these fixes on the phone and 30 to 60 s of table scanning carried into the first T07 phone session.

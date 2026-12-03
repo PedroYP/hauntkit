@@ -14,6 +14,7 @@ The goal is that the agent can see what the person sees on the phone: live viewe
 3. Ask the person to turn on **Do Not Disturb** and to **close floating windows** (picture-in-picture videos, chat bubbles). Notifications and floating windows appear in recordings even while Chrome is in front (FN-005, FN-009).
 4. Check battery and heat with `battery_thermal`. Below 20 % battery, or skin temperature above ~43 °C, results are not comparable: suggest charging or a short cool-down first. A script that drives a session must make this check itself and stop before recording, because Android's thermal status can still say "none" at 56 °C skin (FN-013).
 5. End every AR session the agent started once the check is done (`window.__hk.ctx.exit()`), so the camera does not stay on and heat the phone.
+6. Do not edit app or kit source while a phone session runs. The dev server reloads the page on save, which ends the AR session and loses the counters in the page (FN-014). Note the fix and apply it after `record_stop`.
 
 ## 1. Enable USB debugging (explain step by step)
 

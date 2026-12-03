@@ -363,6 +363,26 @@ describe('classification with doubt (S5)', () => {
     expect(c).toMatchObject({ kind: 'table', doubt: false });
     expect(c?.heightAboveFloorM).toBeCloseTo(0.74, 9);
   });
+
+  it('a large surface 8 to 25 cm above the floor is "Floor?", not a table (FN-014)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({
+          min: FLOOR_RULES.sameLevelM + 0.001,
+          max: FLOOR_RULES.lowSurfaceMaxM,
+          noNaN: true,
+        }),
+        (h) => {
+          const low = stableSurface('low', horizontalPlane('low', [1, h, 0], 1.5, 1.2));
+          const [c] = classifySurfaces([low], {
+            cameraMaxY: 1.0,
+            floor: { y: 0, source: 'detected' },
+          });
+          expect(c).toMatchObject({ kind: 'floor', doubt: true, chip: true });
+        },
+      ),
+    );
+  });
 });
 
 // ---------- S7: floor memory ----------
@@ -618,6 +638,38 @@ describe('surface system', () => {
       kind: 'ignored',
       reason: 'user',
     });
+  });
+
+  it('reclassifies growing planes at most every 200 ms, corrections at once (FN-014)', () => {
+    let sys = EMPTY_SURFACES;
+    const floor = horizontalPlane('f', [0, 0, 0], 4, 4);
+    let t = 0;
+    for (; t <= 1600; t += 16)
+      sys = stepSurfaces(sys, {
+        observations: [floor, horizontalPlane('t', [0.5, 0.74, -1], 1.2, 0.7)],
+        cameraY: 1.45,
+        nowMs: t,
+      }).state;
+    // The table grows 3 cm every frame for 1 s: past the hysteresis every time.
+    let runs = 0;
+    const start = t;
+    for (let i = 1; t <= start + 1000; i += 1, t += 16) {
+      const before = sys.classified;
+      sys = stepSurfaces(sys, {
+        observations: [floor, horizontalPlane('t', [0.5, 0.74, -1], 1.2 + 0.03 * i, 0.7)],
+        cameraY: 1.45,
+        nowMs: t,
+      }).state;
+      if (sys.classified !== before) runs += 1;
+    }
+    expect(runs).toBeGreaterThanOrEqual(4);
+    expect(runs).toBeLessThanOrEqual(6);
+    const tableKey = sys.classified.find((c) => c.kind === 'table')?.key ?? '';
+    const before = sys.classified;
+    sys = correctSurfaceKind(sys, tableKey, 'ignored');
+    sys = stepSurfaces(sys, { observations: [floor], cameraY: 1.45, nowMs: t }).state;
+    expect(sys.classified).not.toBe(before);
+    expect(sys.classified.find((c) => c.key === tableKey)?.reason).toBe('user');
   });
 
   it('says what is missing while scanning', () => {

@@ -32,7 +32,7 @@ Phone WebXR reports planes (`frame.detectedPlanes`) and hit-test results, but no
 
 2.1 A horizontal surface SHALL be a floor candidate when it is at least 1.0 m below the highest camera point, or when it has at least 1.2 m² and is at least 0.3 m below it.
 2.2 A floor candidate more than 2.2 m below the highest camera point SHALL be ignored.
-2.3 WITHOUT a known floor, every horizontal surface that is not a floor SHALL be shown as "Table?" (a table, with doubt). WITH a known floor, a horizontal surface more than 8 cm above it SHALL be a table, with its height above the floor.
+2.3 WITHOUT a known floor, every horizontal surface that is not a floor SHALL be shown as "Table?" (a table, with doubt). WITH a known floor, a horizontal surface more than 25 cm above it SHALL be a table, with its height above the floor; one between 8 and 25 cm above it SHALL be "Floor?" (floor, with doubt), because on the phone such planes were floor reported at the wrong height (FN-014).
 2.4 A vertical surface of at least 0.3 m² SHALL be a wall; a smaller one SHALL be a side; one under 0.15 m² SHALL have no chip.
 2.5 A horizontal surface covered at least 60 % by the union of large planes at least 12 cm above it SHALL be ignored as a reflection. Coverage SHALL be measured on a grid.
 2.6 WHEN the person marked the floor THEN any horizontal surface more than 8 cm below it SHALL be ignored as a reflection.

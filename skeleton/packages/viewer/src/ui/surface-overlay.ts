@@ -48,9 +48,15 @@ interface Entry {
   fill: Mesh<ShapeGeometry, MeshBasicMaterial>;
   line: LineLoop<BufferGeometry, LineBasicMaterial>;
   version: number;
+  builtMs: number;
 }
 
 const LIFT_M = 0.003;
+/**
+ * A growing plane is re-triangulated at most this often (the platform grows
+ * planes almost every frame while scanning; FN-014).
+ */
+const REBUILD_MIN_INTERVAL_MS = 250;
 
 function shapeOf(plane: PlaneObservation): ShapeGeometry {
   const shape = new Shape();
@@ -122,14 +128,18 @@ export function createSurfaceOverlay(): SurfaceOverlay {
           const group = new Group();
           group.add(fill, line);
           root.add(group);
-          e = { group, fill, line, version: item.version };
+          e = { group, fill, line, version: item.version, builtMs: performance.now() };
           entries.set(item.key, e);
-        } else if (e.version !== item.version) {
+        } else if (
+          e.version !== item.version &&
+          performance.now() - e.builtMs >= REBUILD_MIN_INTERVAL_MS
+        ) {
           e.fill.geometry.dispose();
           e.fill.geometry = shapeOf(item.plane);
           e.line.geometry.dispose();
           e.line.geometry = outlineOf(item.plane);
           e.version = item.version;
+          e.builtMs = performance.now();
         }
         place(e, item.plane);
         const colour = colours[item.kind];

@@ -13,7 +13,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R9_
 - [x] 5. AR UI system: level bar, confirmations, hints, edge indicators, design-rules.md
   - _Requirements: R4, R11_
-- [ ] 6. Surfaces and scanning: stabilisation, classification with doubt, reflections, corrections
+- [x] 6. Surfaces and scanning: stabilisation, classification with doubt, reflections, corrections
   - _Requirements: R4_
 - [ ] 7. Tracking, recovery, light and adaptive quality
   - _Requirements: R4_

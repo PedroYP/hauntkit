@@ -20,8 +20,18 @@ export interface ChipItem {
   readonly kind: VisibleKind;
   readonly doubt: boolean;
   readonly text: string;
+  /** Centre of the surface: the preferred place for the label. */
   readonly world: Vec3;
+  /**
+   * Other points inside the surface, used when the centre is off screen: on the
+   * phone, the centre of a large floor is usually out of view (FN-014).
+   */
+  readonly alternates?: readonly Vec3[];
 }
+
+/** Labels keep this far from the screen centre, where the reticle is. */
+const RETICLE_CLEARANCE_PX = 56;
+const EDGE_MARGIN_PX = 6;
 
 export interface SurfaceChips {
   update(camera: Camera, items: readonly ChipItem[], enabled: boolean): void;
@@ -58,18 +68,34 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
         return;
       }
       camera.getWorldPosition(camPos);
-      const visible: { item: ChipItem; x: number; y: number; d: number }[] = [];
-      for (const item of items) {
-        v.set(item.world[0], item.world[1], item.world[2]);
+      /** Screen position of a world point, or undefined when it cannot carry a label. */
+      const place = (p: Vec3): { x: number; y: number; d: number } | undefined => {
+        v.set(p[0], p[1], p[2]);
         const d = v.distanceTo(camPos);
         v.applyMatrix4(camera.matrixWorldInverse);
-        if (v.z > 0) continue; // behind the viewer
+        if (v.z > 0) return undefined; // behind the viewer
         v.applyMatrix4(camera.projectionMatrix);
-        if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;
+        if (Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.95) return undefined;
         const x = ((v.x + 1) / 2) * width;
         const y = ((1 - v.y) / 2) * height;
-        if (y > height - bottomInset) continue;
-        visible.push({ item, x, y, d });
+        if (y > height - bottomInset) return undefined;
+        if (Math.hypot(x - width / 2, y - height / 2) < RETICLE_CLEARANCE_PX) return undefined;
+        return { x, y, d };
+      };
+      const visible: { item: ChipItem; x: number; y: number; d: number }[] = [];
+      for (const item of items) {
+        let at = place(item.world);
+        if (!at && item.alternates) {
+          // The visible point of the surface nearest the screen centre (outside the reticle).
+          for (const p of item.alternates) {
+            const q = place(p);
+            if (!q) continue;
+            const score = Math.hypot(q.x - width / 2, q.y - height / 2);
+            const best = at ? Math.hypot(at.x - width / 2, at.y - height / 2) : Infinity;
+            if (score < best) at = q;
+          }
+        }
+        if (at) visible.push({ item, ...at });
       }
       visible.sort((a, b) => a.d - b.d);
       // Nearest first; a chip that would overlap a nearer one is skipped (two planes
@@ -94,9 +120,12 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
           nodes.set(item.key, node);
         }
         if (node.textContent !== item.text) node.textContent = item.text;
+        // Keep the whole label on screen (FN-014: "Suelo" was cut at the right edge).
+        const half = estimateWidth(item.text) / 2 + EDGE_MARGIN_PX;
+        const cx = Math.min(Math.max(x, half), width - half);
         node.dataset.kind = item.kind;
         node.classList.toggle('hk-chip--doubt', item.doubt);
-        node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        node.style.transform = `translate(${cx.toFixed(1)}px, ${y.toFixed(1)}px)`;
         node.hidden = false;
         shown.add(item.key);
       }

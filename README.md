@@ -2,7 +2,7 @@
 
 **A reusable mobile AR skeleton with a Kiro development layer.** Clone it, talk to the guide agent, and build an AR app that already handles the hard parts of handheld AR: scanning, placement, correctable surfaces, tracking recovery, occlusion, adaptive quality and an AR interface that never covers the scene. Built for the Kiroween 2026 _Skeleton Crew_ track.
 
-> Status: under construction. Done: repository base, Kiro foundation, environment doctor and logbook (T01); viewer core with the 3D preview (T02); real AR on Android with placement and anchors, plus desktop emulation (T03); device tools that let the agent see the phone (T04); the AR interface system and the first design rules (T05). In progress: surfaces people can see and correct (T06; the phone session is pending). Progress: [.kiro/specs/roadmap/tasks.md](.kiro/specs/roadmap/tasks.md).
+> Status: under construction. Done: repository base, Kiro foundation, environment doctor and logbook (T01); viewer core with the 3D preview (T02); real AR on Android with placement and anchors, plus desktop emulation (T03); device tools that let the agent see the phone (T04); the AR interface system and the first design rules (T05); surfaces people can see and correct (T06). Next: tracking, recovery, light and adaptive quality (T07). Progress: [.kiro/specs/roadmap/tasks.md](.kiro/specs/roadmap/tasks.md).
 
 ## Repository
 

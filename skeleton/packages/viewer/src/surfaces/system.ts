@@ -31,13 +31,27 @@ export interface SurfaceSystem {
   readonly classified: readonly ClassifiedSurface[];
   /** Inputs of the last classification (classification is skipped when unchanged). */
   readonly signature: string;
+  /** The part of the signature that is not geometry: which surfaces, corrections, floor. */
+  readonly setSignature: string;
+  readonly classifiedAtMs: number;
 }
+
+/**
+ * When only geometry changed (the platform grows its planes almost every frame),
+ * classification runs at most this often. New surfaces, corrections and floor
+ * changes are classified at once. On the phone the viewer's loop p90 rose to
+ * 9–15 ms while scanning, against at most 7.8 ms before surfaces (FN-014);
+ * reclassifying on every geometry change is one of the costs.
+ */
+export const CLASSIFY_MIN_INTERVAL_MS = 200;
 
 export const EMPTY_SURFACES: SurfaceSystem = {
   tracker: EMPTY_TRACKER,
   floor: EMPTY_FLOOR,
   classified: [],
   signature: '',
+  setSignature: '',
+  classifiedAtMs: -Infinity,
 };
 
 export type SurfaceEvent =
@@ -59,17 +73,16 @@ function floorRef(mem: FloorMemory): FloorRef | undefined {
     : { y: mem.y, source: mem.source };
 }
 
-function signatureOf(sys: {
-  tracker: TrackerState;
-  floor: FloorMemory;
-  cameraMaxY?: number;
-}): string {
-  const parts = sys.tracker.surfaces
-    .filter((s) => s.stable)
-    .map((s) => `${s.key}:${s.version}:${s.correction ?? ''}`);
-  const cam = sys.cameraMaxY === undefined ? '' : Math.round(sys.cameraMaxY * 50); // 2 cm steps
+function signaturesOf(sys: { tracker: TrackerState; floor: FloorMemory; cameraMaxY?: number }): {
+  full: string;
+  set: string;
+} {
+  const stable = sys.tracker.surfaces.filter((s) => s.stable);
   const floor = sys.floor.y === undefined ? '' : `${sys.floor.y.toFixed(3)}${sys.floor.source}`;
-  return `${parts.join(',')}|${cam}|${floor}`;
+  const set = `${stable.map((s) => `${s.key}:${s.correction ?? ''}`).join(',')}|${floor}`;
+  const cam = sys.cameraMaxY === undefined ? '' : Math.round(sys.cameraMaxY * 50); // 2 cm steps
+  const geometry = stable.map((s) => s.version).join(',');
+  return { full: `${set}|${geometry}|${cam}`, set };
 }
 
 export function stepSurfaces(
@@ -99,11 +112,18 @@ export function stepSurfaces(
     floor: state.floor,
     ...(cameraMaxY !== undefined ? { cameraMaxY } : {}),
   };
-  const signature = signatureOf(partial);
-  const classified =
-    signature === state.signature
-      ? state.classified
-      : classifySurfaces(tracker.surfaces, { cameraMaxY, floor: floorRef(state.floor) });
+  const sig = signaturesOf(partial);
+  const changed = sig.full !== state.signature;
+  const urgent = state.signature === '' || sig.set !== state.setSignature;
+  const due = input.nowMs - state.classifiedAtMs >= CLASSIFY_MIN_INTERVAL_MS;
+  const reclassify = changed && (urgent || due);
+  const classified = reclassify
+    ? classifySurfaces(tracker.surfaces, { cameraMaxY, floor: floorRef(state.floor) })
+    : state.classified;
+  // A deferred change keeps the old signature, so it is picked up when due.
+  const signature = reclassify ? sig.full : state.signature;
+  const setSignature = reclassify ? sig.set : state.setSignature;
+  const classifiedAtMs = reclassify ? input.nowMs : state.classifiedAtMs;
 
   if (classified !== state.classified) {
     const before = new Map(state.classified.map((c) => [c.key, c]));
@@ -141,6 +161,8 @@ export function stepSurfaces(
       floor,
       classified,
       signature,
+      setSignature,
+      classifiedAtMs,
       ...(state.userFloorKey !== undefined ? { userFloorKey: state.userFloorKey } : {}),
     },
     events,
@@ -169,7 +191,10 @@ export function correctSurfaceKind(
     tracker,
     floor,
     classified: state.classified,
+    // An empty signature forces the next step to classify at once.
     signature: '',
+    setSignature: '',
+    classifiedAtMs: state.classifiedAtMs,
     ...(state.cameraMaxY !== undefined ? { cameraMaxY: state.cameraMaxY } : {}),
     ...(userFloorKey !== undefined ? { userFloorKey } : {}),
   };

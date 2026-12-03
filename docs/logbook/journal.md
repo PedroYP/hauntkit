@@ -203,7 +203,7 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 
 **Next.** T06: surfaces and scanning (stabilisation, classification with doubt, reflections, corrections), starting with the hit-test candidate grace period from FN-006.
 
-## 2026-12-02 · T06 · Surfaces people can see and correct (in progress)
+## 2026-12-02 · T06 · Surfaces people can see and correct
 
 **What was done.**
 
@@ -226,8 +226,19 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 - The phone session was postponed: the phone read 54.8 °C on the skin, with Android still reporting thermal status "none". The agent stopped its script before recording and ended the AR session (FN-013).
 - The first CI run of this work failed. On the 2-core runner, which renders WebGL in software, the emulated AR test ran next to other browser tests, and a click on the exit confirmation waited 60 s without the page answering. Locally, with two workers, all 14 passed. The exact cause on the runner is **not verified**. Two changes followed. CI now runs e2e with one worker. While scanning, only the surfaces the content can be placed on are filled, at most 8 and nearest first: the emulated room has 15 planes, mostly walls, and each fill is a translucent layer the GPU must draw.
 
-**Numbers.** 117 unit and property tests (19 new for surfaces) and 14 e2e tests (1 new in the emulated room), all passing.
+**Phone session** (FN-014, once the phone had cooled to 41.3 °C):
 
-**Evidence:** verified (property tests; e2e in the emulated room: floor found, chips shown, correction through the bar, placement reported on the floor with a snap of at most 5 cm); measured (FN-013 temperatures). The phone measurements of T06 are **not verified** yet.
+- The floor was found within 9 s and stayed within 1 cm while it grew to 6 m². It was drawn and labelled, and the bar named it under the reticle. The cube was placed on it.
+- Snapping moved the candidate only 0.0 to 0.1 cm: on this phone hit-test results lie on the plane.
+- The wooden table was hit by hit-test but never reported as a plane in about 25 s of pointing. Two floor-like planes 12 cm up were labelled "Mesa · 12 cm".
+- Fixes after the session:
+  - labels follow a visible point of their surface and stay on screen;
+  - surfaces 8 to 25 cm above the floor are "¿Suelo?";
+  - classification and re-triangulation are throttled while planes grow (the loop p90 was 7 to 14.5 ms while scanning).
+- The agent's own mistake: saving viewer code during the session reloaded the page and ended the AR session. The skill now forbids it.
 
-**Next.** When the phone is cool: the T06 phone session (candidate changes per minute against FN-006, hit-to-plane offset, floor and table classification), then the T06 closing entry and commit.
+**Numbers.** 119 unit and property tests (21 new for surfaces) and 14 e2e tests (1 new in the emulated room), all passing. One 92.5 s phone recording with 84 telemetry samples; fps median 22 while recording.
+
+**Evidence:** verified (property tests; e2e in the emulated room: floor found, chips shown, correction through the bar, placement reported on the floor with a snap of at most 5 cm); measured (FN-013 and FN-014 on the phone). The post-session fixes are verified on the desktop only; on the phone they are **not verified** yet.
+
+**Next.** T07: tracking, recovery, light and adaptive quality. Its first phone session re-checks the T06 fixes and gives a table 30 to 60 s of slow scanning.

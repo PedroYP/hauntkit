@@ -81,6 +81,8 @@ import { createFrameStats } from './stats.ts';
 import { EMPTY_GRACE, graceCandidate, snapCandidate, type Snapped } from './surfaces/candidate.ts';
 import type { ClassifiedSurface } from './surfaces/classify.ts';
 import { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
+import { toWorld, type PlaneObservation } from './surfaces/observation.ts';
+import { polygonCentroid } from './surfaces/polygon.ts';
 import {
   classifiedByKey,
   correctSurfaceKind,
@@ -348,6 +350,11 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   /** Surface under the reticle, named on the bar's surface button. */
   let reticleSurface: { key: string; text: string } | undefined;
   let floorShiftM = 0;
+  // Field diagnostics (read through window.__hk in development builds):
+  // raw hit-test changes against candidate changes after the grace period (FN-006),
+  // and the hit-to-surface offsets that snapping corrected (TR-07).
+  const diag = { hitChanges: 0, candidateChanges: 0, lastRaw: false, offsets: [] as number[] };
+  let lastOffsetSampleMs = 0;
   const frameStats = createFrameStats();
   document.body.dataset.stage = placement.stage;
   document.body.dataset.platform = choice.platform;
@@ -472,8 +479,31 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     },
   });
 
+  /**
+   * Points inside a surface where its chip may go when the centre is out of view
+   * (FN-014): between the centroid and each vertex. Cached per published version.
+   */
+  const alternateCache = new Map<string, { version: number; points: Vec3[] }>();
+  function chipAlternates(key: string, version: number, plane: PlaneObservation): Vec3[] {
+    const cached = alternateCache.get(key);
+    if (cached?.version === version) return cached.points;
+    const poly = plane.polygon;
+    const [cx, cz] = polygonCentroid(poly);
+    const stride = Math.max(1, Math.ceil(poly.length / 16));
+    const points: Vec3[] = [];
+    for (let i = 0; i < poly.length; i += stride) {
+      const p = poly[i];
+      if (!p) continue;
+      for (const f of [0.45, 0.8])
+        points.push(toWorld(plane.pose, [cx + f * (p[0] - cx), 0, cz + f * (p[1] - cz)]));
+    }
+    alternateCache.set(key, { version, points });
+    return points;
+  }
+
   /** A new session starts with no surfaces and no candidate. */
   function resetSurfaces(): void {
+    alternateCache.clear();
     surfaces = EMPTY_SURFACES;
     grace = EMPTY_GRACE;
     effective = undefined;
@@ -483,6 +513,11 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     placedSurfaceKey = undefined;
     lastPresent = false;
     floorShiftM = 0;
+    diag.hitChanges = 0;
+    diag.candidateChanges = 0;
+    diag.lastRaw = false;
+    diag.offsets = [];
+    lastOffsetSampleMs = 0;
   }
 
   function dispatchPlacement(input: PlacementInput): void {
@@ -546,6 +581,21 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       grace = g.state;
       effective = g.candidate ? snapCandidate(g.candidate, snapTargets(surfaces)) : undefined;
       const present = effective !== undefined;
+      const raw = frame.candidate !== undefined;
+      if (placement.stage === 'scanning') {
+        if (raw !== diag.lastRaw) diag.hitChanges += 1;
+        if (present !== lastPresent) diag.candidateChanges += 1;
+        if (
+          frame.candidate &&
+          effective?.surfaceKey &&
+          frame.timeMs - lastOffsetSampleMs >= 200 &&
+          diag.offsets.length < 2000
+        ) {
+          diag.offsets.push(effective.offsetM);
+          lastOffsetSampleMs = frame.timeMs;
+        }
+      }
+      diag.lastRaw = raw;
       if (present !== lastPresent) {
         events.push('candidate', {
           present,
@@ -607,6 +657,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
               doubt: c.doubt,
               text: surfaceName(c),
               world: s.published.centre,
+              alternates: chipAlternates(s.key, s.version, s.published),
             });
         }
         items.sort((a, b) => a.d - b.d);
@@ -894,6 +945,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         surfaces: surfaceCounts(surfaces),
         floorY: surfaces.floor.y === undefined ? null : Math.round(surfaces.floor.y * 1000) / 1000,
         reticleOn: reticleSurface?.text ?? null,
+      }),
+      /** Field counters while scanning: hit and candidate changes, snap offsets in metres. */
+      diagnostics: () => ({
+        hitChanges: diag.hitChanges,
+        candidateChanges: diag.candidateChanges,
+        offsets: [...diag.offsets],
       }),
       /** Classified surfaces with their names, for tests and phone sessions. */
       surfaces: () => ({

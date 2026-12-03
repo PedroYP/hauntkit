@@ -19,6 +19,12 @@ export const FLOOR_RULES = {
   maxDropM: 2.2,
   /** Within this of the floor, a horizontal surface is floor; above it, a table. */
   sameLevelM: 0.08,
+  /**
+   * Up to this height above the floor, a surface is shown as "Floor?" rather than
+   * as a table: on the phone, a 1.87 m² plane 12 cm above the floor was most likely
+   * floor reported at the wrong height (FN-014), and tables are rarely this low.
+   */
+  lowSurfaceMaxM: 0.25,
 } as const;
 
 export const WALL_MIN_AREA_M2 = 0.3;
@@ -140,8 +146,10 @@ export function classifySurfaces(
     if (floor) {
       if (Math.abs(heightM - floor.y) <= FLOOR_RULES.sameLevelM)
         return { ...base, kind: 'floor', doubt: false, chip: true };
-      if (heightM > floor.y + FLOOR_RULES.sameLevelM)
+      if (heightM > floor.y + FLOOR_RULES.lowSurfaceMaxM)
         return withFloorHeight({ ...base, kind: 'table', doubt: false, chip: true }, floor);
+      if (heightM > floor.y + FLOOR_RULES.sameLevelM)
+        return { ...base, kind: 'floor', doubt: true, chip: true };
       // Below a detected floor: a lower floor (the memory may follow) or noise.
       if (isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY))
         return { ...base, kind: 'floor', doubt: true, chip: true };
