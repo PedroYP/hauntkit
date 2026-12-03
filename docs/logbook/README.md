@@ -43,3 +43,4 @@ The normative UI rules (IDs, sources, enforcement, verification) live in [skelet
 | [014](decisions/ADR-014-device-mcp-server.md)                | Own MCP server for the phone, with privacy guards                          |
 | [015](decisions/ADR-015-one-bar-with-levels.md)              | One bottom bar whose levels replace each other; confirmations as levels    |
 | [016](decisions/ADR-016-phone-tests-ask-first.md)            | Phone tests ask first (plan, dialog, banner) and the person starts AR      |
+| [017](decisions/ADR-017-recovery-hides-and-explains.md)      | Recovery hides the content, explains a probable cause, then offers options |

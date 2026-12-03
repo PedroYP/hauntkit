@@ -125,6 +125,8 @@ try {
       .slice(0, 40),
     maxSeconds: Math.min(180, plan.recordSeconds + 15),
     telemetryIntervalMs: 1000,
+    mode: plan.capture.mode,
+    stillEveryS: plan.capture.everyS,
   });
   sessionDir = /into (\S+)\./.exec(rec)?.[1];
   log(rec);

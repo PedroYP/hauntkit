@@ -275,3 +275,36 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** verified (dialog, banner and steps on the phone in FN-016; job status files; 125 unit and property tests and 14 e2e tests passing, job `verify-guided2`); measured (FN-016 heat, table and label positions).
 
 **Next.** T07. Phone tests start below about 38 °C and last at most 60 s.
+
+## 2026-12-03 · T07 · Tracking losses explained, light that follows the room, quality that adapts
+
+**What was done.**
+
+- **The person's answers to FN-016:** the table is about 84 cm high, and nothing stands where the 34 cm surface appeared, so it was a false plane (FN-016). The terminal now runs PowerShell 7 with shell integration, and the agent verified real exit codes, waits and UTF-8 output (FN-015).
+- **Spec `viewer-tracking/`:** requirements for recovery, causes, announced moves, light, adaptive quality, the screen and idle sessions; properties R1 to R9.
+- **Pure modules**, each property-tested in `tracking/tracking.test.ts`:
+  - `tracking/recovery.ts`: nothing for a loss under 0.9 s; then the strip; "Place again" at 5 s; after 9 s the question "Is it where it was?". Content returns only after 5 trusted frames over 0.5 s. An estimated pose (`emulatedPosition`) is not trusted.
+  - `tracking/cause.ts`: the probable cause, in a fixed order: the session is not visible, the light dropped below a quarter of the session's reference, the phone turned faster than 150°/s or moved faster than 1.2 m/s, otherwise "aim at a lit area with some detail". The causes and advice follow ARCore's `TrackingFailureReason`, which WebXR does not pass on.
+  - `tracking/moves.ts`: an anchor that ends up more than 5 cm from where the person last saw it is announced with its size.
+  - `light/estimate.ts`: the light estimate smoothed over 0.6 s and used relatively, between 40 % and 150 % of the default light, because its scale differs between phones.
+  - `quality/controller.ts`: one tier down after 3 s of slow frames, one up after 15 s of fast frames; a battery at 15 % or less, not charging, means low; compute pressure caps the tier.
+  - `session/idle.ts`: an AR session nobody touches and the phone does not move warns at 60 s and ends at 90 s (FN-013).
+  - `tracking/care.ts` combines them in one step per frame and returns what the app must show.
+- **Adapters:** the WebXR adapter reads the light estimate through a light probe, the session's visibility and whether the anchor is still tracked. `platform/device.ts` holds a screen wake lock during sessions and reads the battery and compute pressure when the browser has them.
+- **Interface:** the recovery strip is the bar's line with a ⚠ mark and an amber edge. App controls step aside only while the strip shows, so a one-frame dropout no longer makes them flicker. The start screen says why the viewer ended an idle session.
+- **Design rules TR-08 to TR-13**, and **ADR-017** (recovery hides the content, explains a probable cause, then offers options).
+- **Desktop tests:** `window.__hk.simulate` forces a loss, an anchor move or idle time; `recovery.spec.ts` runs the whole flow in the emulated room.
+- **Device tools:** guided tests can capture a raw screenshot every few seconds instead of a video (`capture.mode: "stills"`). The computer converts and tiles them; the raw dumps are deleted. Checked with synthetic frames through the real ffmpeg arguments.
+
+**Decisions.** ADR-017. The thresholds (0.9 s, 5 s, 9 s, 5 cm, 150°/s, 1.2 m/s, 25 %, 40 % to 150 %, 3 s and 15 s, 60 s and 90 s) are ours and recorded in the spec's design with their reasons.
+
+**Findings.**
+
+- fast-check found the same −0 trap as in T06: smoothing a constant −0 gave +0. The smoothing step now returns the input when it equals the previous value.
+- Two Kiro setup details: the `.kiroignore` copy sits in `.kiro/`, where it covers only that folder (it belongs at the workspace root, and the IDE setting "Agent Ignore Files" must list it), and the Context7 tool is now called `query-docs`, so the old `get-library-docs` approval entry no longer matches. Both files are the person's to edit; the examples in the repository are fixed.
+
+**Numbers.** 148 unit and property tests (23 new) and 15 e2e tests (1 new), all passing locally.
+
+**Evidence:** verified (properties R1 to R9; `recovery.spec.ts`: a 0.4 s loss shows nothing, a 9.5 s loss shows the strip, removes the app's button, offers "Place again" and asks "Is it where it was?", a forced 12 cm move is announced as 12 cm, forced idle time warns and then ends the session with a note). On the phone, the causes, the light, the wake lock and the still capture are **not verified** yet.
+
+**Next.** The T07 phone session (task 12 of the spec): covered camera, a fast turn, the cube on the table, the mirror and the labels at the top edge, with stills instead of video, 60 s at most.

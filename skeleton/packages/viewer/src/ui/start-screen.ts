@@ -31,7 +31,13 @@ const REASON_KEY: Record<PreviewReason, string> = {
   failed: 'viewer.ar.failed.legend',
 };
 
-export function renderStartScreen(ctx: ARAppContext, actions: { onStart: () => void }): void {
+export interface StartScreenActions {
+  onStart: () => void;
+  /** Why the previous session ended, when the viewer ended it (for example idle). */
+  note?: { key: string; params?: Record<string, string | number> };
+}
+
+export function renderStartScreen(ctx: ARAppContext, actions: StartScreenActions): void {
   ctx.overlay.querySelector('.hk-start')?.remove();
   const screen = el('section', 'hk-start');
   screen.setAttribute('aria-labelledby', 'hk-start-title');
@@ -59,6 +65,11 @@ export function renderStartScreen(ctx: ARAppContext, actions: { onStart: () => v
       );
     } else {
       const ar = choice.platform !== 'preview';
+      if (actions.note) {
+        const note = el('p', 'hk-start__legend', t(actions.note.key, actions.note.params));
+        note.setAttribute('role', 'status');
+        screen.appendChild(note);
+      }
       if (ar) {
         screen.appendChild(el('p', 'hk-start__body', t('viewer.camera.permission.body')));
       } else {

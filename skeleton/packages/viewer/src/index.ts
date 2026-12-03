@@ -140,3 +140,28 @@ export {
 export type { Correction, Surface, TrackerState } from './surfaces/tracker.ts';
 export { SURFACE_COLOURS } from './ui/surface-overlay.ts';
 export { PREVIEW_PLANES } from './platform/preview.ts';
+export {
+  contentTrusted,
+  INITIAL_RECOVERY,
+  isTrusted,
+  RECOVERY,
+  stepRecovery,
+} from './tracking/recovery.ts';
+export type { RecoveryEvent, RecoveryPhase, RecoveryState } from './tracking/recovery.ts';
+export { CAUSE_RULES, inferCause, motionSpeed } from './tracking/cause.ts';
+export type { LossCause } from './tracking/cause.ts';
+export { MOVE_ANNOUNCE_M, watchMove } from './tracking/moves.ts';
+export { createCare } from './tracking/care.ts';
+export type { Care, CareFrame, CareOutput } from './tracking/care.ts';
+export { LIGHT, lightLevel, lightScale, stepLight } from './light/estimate.ts';
+export type { LightSample, LightState } from './light/estimate.ts';
+export {
+  initialQuality,
+  QUALITY,
+  qualityCap,
+  stepQuality,
+  SURFACE_FILLS_BY_TIER,
+} from './quality/controller.ts';
+export type { Pressure, QualityChange, QualityState } from './quality/controller.ts';
+export { IDLE, stepIdle } from './session/idle.ts';
+export type { IdleState } from './session/idle.ts';

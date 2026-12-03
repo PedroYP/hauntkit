@@ -1,4 +1,8 @@
-# Copy this file to .kiroignore at the repository root (agents cannot create it).
+# Copy this file to .kiroignore at the repository root, next to package.json
+# (not inside .kiro/: a .kiroignore in a folder only covers that folder).
+# Agents cannot create it. In Kiro IDE, also add ".kiroignore" to the setting
+# "Agent Ignore Files" (kiroAgent.agentIgnoreFiles).
+# https://kiro.dev/docs/kiroignore (read 2026-12-03)
 #
 # What it does: Kiro will not read matching files. Keep it short.
 # - Secrets must never reach the agent.

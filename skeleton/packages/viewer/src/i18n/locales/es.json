@@ -51,5 +51,17 @@
   "viewer.surface.title": "Esta superficie",
   "viewer.surface.legend": "¿Qué es? Tu respuesta manda.",
   "viewer.surface.fix.hint": "Dile a la app qué es esta superficie",
-  "viewer.surface.marked.toast": "Superficie marcada: {name}"
+  "viewer.surface.marked.toast": "Superficie marcada: {name}",
+  "viewer.recovery.hidden.hint": "En pausa: vuelve a esta pantalla para seguir",
+  "viewer.recovery.dark.hint": "Muy oscuro: enciende una luz o apunta a algo claro",
+  "viewer.recovery.fast.hint": "Muy rápido: quédate quieto y apunta donde estabas",
+  "viewer.recovery.unknown.hint": "Sin seguimiento: apunta a algo con luz y detalle",
+  "viewer.recovery.back.toast": "Seguimiento recuperado",
+  "viewer.recovery.moved.toast": "Recuperado; se movió {cm} cm para ajustarse al lugar",
+  "viewer.content.moved.toast": "Se movió {cm} cm para ajustarse al lugar",
+  "viewer.recovery.check.title": "¿Está donde estaba?",
+  "viewer.recovery.check.legend": "Se perdió el seguimiento {s} s; pudo moverse.",
+  "viewer.recovery.keep.label": "Dejarlo aquí",
+  "viewer.idle.warn.hint": "La AR termina en {s} s si no te mueves ni tocas",
+  "viewer.idle.ended.legend": "AR cerrada tras {s} s sin uso, para ahorrar batería"
 }

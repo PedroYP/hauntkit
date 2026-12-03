@@ -13,7 +13,8 @@ import {
   type Capabilities,
   type CapabilityRequest,
 } from '../capabilities.ts';
-import { distance, surfaceOrientation, type Quat, type Vec3 } from '../geometry.ts';
+import { distance, rotate, surfaceOrientation, type Quat, type Vec3 } from '../geometry.ts';
+import type { LightSample } from '../light/estimate.ts';
 import { observePlane, type PlaneObservation } from '../surfaces/observation.ts';
 import type { AdapterHost, Candidate, PlatformAdapter, Pose, TrackingState } from './adapter.ts';
 
@@ -30,9 +31,26 @@ interface PlaneLike {
   readonly polygon: readonly DOMPointReadOnly[];
   readonly orientation?: string;
 }
+/**
+ * The parts of WebXR Lighting Estimation we use (https://immersive-web.github.io/lighting-estimation/,
+ * read 2026-12-03): a zero intensity means "no estimate"; the direction points towards the
+ * light, in the probe's space; the first three spherical harmonics values are the ambient term.
+ */
+interface LightProbeLike {
+  readonly probeSpace: XRSpace;
+}
+interface LightEstimateLike {
+  readonly primaryLightIntensity: DOMPointReadOnly;
+  readonly primaryLightDirection: DOMPointReadOnly;
+  readonly sphericalHarmonicsCoefficients: Float32Array;
+}
 type FrameExtras = XRFrame & {
   detectedPlanes?: Iterable<PlaneLike>;
   createAnchor?: (pose: XRRigidTransform, space: XRSpace) => Promise<XRAnchor>;
+  getLightEstimate?: (probe: LightProbeLike) => LightEstimateLike | null;
+};
+type LightSession = XRSession & {
+  requestLightProbe?: (init?: { reflectionFormat?: string }) => Promise<LightProbeLike>;
 };
 
 /** A live hit this close to the target anchors to the hit (it can follow the plane). */
@@ -67,6 +85,7 @@ export class WebXRAdapter implements PlatformAdapter {
   private planeCounter = 0;
   private lastTimeMs = 0;
   private lastCostMs = 0;
+  private lightProbe: LightProbeLike | undefined;
   private ending = false;
   private failed = false;
   /** A viewer pose has been seen in this session (distinguishes starting from lost). */
@@ -153,6 +172,16 @@ export class WebXRAdapter implements PlatformAdapter {
       }
     }
 
+    // Light estimation needs a probe (Lighting Estimation, section 3.2).
+    if (granted.includes('light-estimation')) {
+      try {
+        this.lightProbe = await (session as LightSession).requestLightProbe?.();
+      } catch {
+        this.lightProbe = undefined;
+      }
+      if (!this.lightProbe) granted = granted.filter((f) => f !== 'light-estimation');
+    }
+
     this.caps = capabilitiesFromSession({
       platform: this.kind,
       enabledFeatures: granted,
@@ -212,6 +241,32 @@ export class WebXRAdapter implements PlatformAdapter {
     return out;
   }
 
+  /** This frame's light estimate in the reference space, or undefined without one. */
+  private readLight(frame: FrameExtras): LightSample | undefined {
+    const probe = this.lightProbe;
+    if (!probe || !this.refSpace || !frame.getLightEstimate) return undefined;
+    let estimate: LightEstimateLike | null;
+    try {
+      estimate = frame.getLightEstimate(probe);
+    } catch {
+      return undefined;
+    }
+    if (!estimate) return undefined;
+    const i = estimate.primaryLightIntensity;
+    const d = estimate.primaryLightDirection;
+    const sh = estimate.sphericalHarmonicsCoefficients;
+    const probePose = frame.getPose(probe.probeSpace, this.refSpace);
+    const local: Vec3 = [d.x, d.y, d.z];
+    const direction = probePose
+      ? rotate(toPose(probePose.transform).orientation as Quat, local)
+      : local;
+    return {
+      primary: [i.x, i.y, i.z],
+      direction,
+      ambient: [sh[0] ?? 0, sh[1] ?? 0, sh[2] ?? 0],
+    };
+  }
+
   private bestHit(
     frame: XRFrame,
     viewer: Vec3 | undefined,
@@ -262,11 +317,14 @@ export class WebXRAdapter implements PlatformAdapter {
       else host.onPlaceFailed('no-candidate');
     }
 
+    let anchorTracked: boolean | undefined;
     if (this.anchor && viewerPose) {
-      const tracked = frame.trackedAnchors?.has(this.anchor) ?? true;
-      const p = tracked ? frame.getPose(this.anchor.anchorSpace, this.refSpace) : undefined;
+      anchorTracked = frame.trackedAnchors?.has(this.anchor) ?? true;
+      const p = anchorTracked ? frame.getPose(this.anchor.anchorSpace, this.refSpace) : undefined;
       if (p) host.onAnchorPose(toPose(p.transform));
     }
+    const light = this.readLight(frame);
+    const visibility = this.session?.visibilityState;
 
     host.onFrame({
       timeMs,
@@ -276,6 +334,9 @@ export class WebXRAdapter implements PlatformAdapter {
       ...(viewer ? { viewer } : {}),
       ...(hit ? { candidate: hit.candidate } : {}),
       ...(planes ? { planes } : {}),
+      ...(visibility ? { visibility } : {}),
+      ...(light ? { light } : {}),
+      ...(anchorTracked !== undefined ? { anchorTracked } : {}),
     });
     // Never draw the scene without a pose: content would stick to the screen.
     if (viewerPose) host.renderer.render(host.scene, host.camera);
@@ -360,6 +421,7 @@ export class WebXRAdapter implements PlatformAdapter {
     if (this.host) this.host.renderer.xr.enabled = false;
     this.hitSource?.cancel();
     this.hitSource = undefined;
+    this.lightProbe = undefined;
     this.anchor = undefined;
     this.session = undefined;
     this.refSpace = undefined;

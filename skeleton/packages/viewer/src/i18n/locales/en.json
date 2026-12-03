@@ -51,5 +51,17 @@
   "viewer.surface.title": "This surface",
   "viewer.surface.legend": "What is it? Your answer wins.",
   "viewer.surface.fix.hint": "Tell the app what this surface is",
-  "viewer.surface.marked.toast": "Surface marked: {name}"
+  "viewer.surface.marked.toast": "Surface marked: {name}",
+  "viewer.recovery.hidden.hint": "Paused: come back to this screen to go on",
+  "viewer.recovery.dark.hint": "Too dark: turn on a light or aim at a lit spot",
+  "viewer.recovery.fast.hint": "Too fast: hold still and aim where you were",
+  "viewer.recovery.unknown.hint": "Lost track: aim at a lit area with some detail",
+  "viewer.recovery.back.toast": "Back on track",
+  "viewer.recovery.moved.toast": "Back on track; it moved {cm} cm to match the room",
+  "viewer.content.moved.toast": "It moved {cm} cm to match the room",
+  "viewer.recovery.check.title": "Is it where it was?",
+  "viewer.recovery.check.legend": "Tracking was lost for {s} s; it may have moved.",
+  "viewer.recovery.keep.label": "Keep it here",
+  "viewer.idle.warn.hint": "AR ends in {s} s unless you move or touch",
+  "viewer.idle.ended.legend": "AR closed after {s} s without use, to save battery"
 }

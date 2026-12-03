@@ -32,9 +32,9 @@ TypeScript is pinned to 6.0.x because typescript-eslint supports `<6.1`. Check v
 | `npm run logbook:check`              | Logbook completeness and references                                               |
 | `npm run verify`                     | lint + typecheck + test + logbook check                                           |
 
-**Windows note:** PowerShell may block `npm.ps1` (execution policy). Use `npm.cmd ...` or `cmd /c "npm ..."` instead of changing the policy.
+**Windows note:** the recommended terminal is PowerShell 7 with Kiro's shell integration enabled (FN-015: exit codes, waits and UTF-8 output then work). Windows PowerShell 5.1 may block `npm.ps1` (execution policy); there, use `npm.cmd ...` or `cmd /c "npm ..."` instead of changing the policy.
 
-**Long commands for agents (FN-015):** when the terminal cannot tell that a command ended, run it as a job in the background and read its status file instead of the terminal:
+**Long commands for agents (FN-015):** for runs longer than the terminal timeout (e2e, phone sessions), or when the terminal cannot tell that a command ended, run it as a job in the background and read its status file instead of the terminal:
 
 | Command                                                | What it does                                                                                    |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |

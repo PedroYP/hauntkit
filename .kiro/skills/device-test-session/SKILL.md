@@ -44,8 +44,9 @@ The person may not be looking at the phone or at the chat when a test begins (FN
 2. Write a test plan in `.kiro/local/plans/<name>.json` (git-ignored). The schema is `planSchema` in `skeleton/tools/device-mcp/src/plan.ts`:
    - `title` and `purpose`, in the person's language;
    - `url`;
-   - `recordSeconds` (at most 170);
-   - `steps`, each with `atS` and `say`, the instruction shown on the phone at that second;
+   - `recordSeconds` (at most 170; keep it at 60 or less on a phone that heats quickly, FN-016);
+   - `capture`: `{ "mode": "video" }` (default) or `{ "mode": "stills", "everyS": 3 }`, a raw screenshot every few seconds, which spares the phone the video encoder (whether it heats the phone less is **not verified** yet);
+   - `steps`, each with `atS` and `say`, the instruction shown on the phone at that second, in the bar's line; set `stepShowS` (for example 4) when the test watches that line itself, such as the recovery strip, so the instruction does not cover it;
    - optional `sample` (a page expression read every few seconds);
    - the heat limits `maxSkinC` (default 43) and `stopSkinC` (default 49).
 3. Run the guided session as a background job:

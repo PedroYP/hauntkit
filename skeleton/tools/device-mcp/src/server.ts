@@ -4,7 +4,7 @@
  * tested modules (adb.ts, ffmpeg.ts, cdp.ts, session.ts).
  */
 import type { ChildProcess } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -37,6 +37,7 @@ import {
   tool,
 } from './run.ts';
 import { ensureSessionDir } from './session.ts';
+import { parseRawScreencap, pickStills, stillSheetArgs, stillTileArgs } from './stills.ts';
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 const text = (t: string): Content => ({ type: 'text', text: t });
@@ -58,7 +59,11 @@ export interface ServerOptions {
 
 interface Recording {
   serial: string;
-  child: ChildProcess;
+  /** `video`: screenrecord; `stills`: a raw screencap every few seconds (no video encoder, FN-016). */
+  mode: 'video' | 'stills';
+  child: ChildProcess | undefined;
+  stillTimer: ReturnType<typeof setInterval> | undefined;
+  stills: { file: string; tS: number }[];
   devicePath: string;
   dir: string;
   label: string;
@@ -152,6 +157,64 @@ export async function makeContactSheet(
   );
   if (r.code !== 0) throw new Error(`ffmpeg failed: ${r.stderr.trim().slice(0, 800)}`);
   return { output, times: layout.times, durationS };
+}
+
+/**
+ * Converts the raw stills of a recording into 540 px JPEGs, tiles an even
+ * selection of them with their times, and deletes the raw dumps.
+ */
+async function makeStillSheet(
+  rec: Recording,
+  cols: number,
+  rows: number,
+): Promise<{ output: string; times: number[] }> {
+  const ffmpeg = tool('ffmpeg');
+  const fontFile = defaultFontFile(process.platform, process.env);
+  const picked = new Set(pickStills(rec.stills.length, cols * rows));
+  const times: number[] = [];
+  const tiles: string[] = [];
+  for (const [i, still] of rec.stills.entries()) {
+    const frame = parseRawScreencap(readFileSync(still.file));
+    if (frame) {
+      await run(
+        ffmpeg,
+        stillTileArgs({ raw: still.file, frame, output: still.file.replace(/\.raw$/, '.jpg') }),
+        60_000,
+      );
+      if (picked.has(i)) {
+        const tile = join(rec.dir, `tile-${String(tiles.length).padStart(3, '0')}.jpg`);
+        const r = await run(
+          ffmpeg,
+          stillTileArgs({
+            raw: still.file,
+            frame,
+            output: tile,
+            cols,
+            label: `${still.tS.toFixed(1)} s`,
+            ...(fontFile ? { fontFile } : {}),
+          }),
+          60_000,
+        );
+        if (r.code === 0) {
+          tiles.push(tile);
+          times.push(still.tS);
+        }
+      }
+    }
+    rmSync(still.file, { force: true });
+  }
+  if (tiles.length === 0) throw new Error('No still could be read from the phone.');
+  const output = join(rec.dir, 'contact-sheet.jpg');
+  // No empty rows: a short test gives a short sheet.
+  const usedRows = Math.min(rows, Math.ceil(tiles.length / cols));
+  const r = await run(
+    ffmpeg,
+    stillSheetArgs({ pattern: join(rec.dir, 'tile-%03d.jpg'), cols, rows: usedRows, output }),
+    60_000,
+  );
+  for (const t of tiles) rmSync(t, { force: true });
+  if (r.code !== 0) throw new Error(`ffmpeg failed: ${r.stderr.trim().slice(0, 800)}`);
+  return { output, times };
 }
 
 export function createServer(options: ServerOptions): McpServer {
@@ -369,17 +432,28 @@ export function createServer(options: ServerOptions): McpServer {
     'record_start',
     {
       description:
-        'Start recording the phone screen (max 180 s) while sampling viewer telemetry over CDP. Start it after the AR session has begun. Stop with record_stop.',
+        'Start recording the phone screen (max 180 s) while sampling viewer telemetry over CDP. Start it after the AR session has begun. Stop with record_stop. mode "stills" takes a raw screenshot every stillEveryS seconds instead of a video, so the phone does not run its video encoder.',
       inputSchema: {
         label: z.string(),
         maxSeconds: z.number().int().min(5).max(MAX_RECORD_S).optional(),
         telemetryIntervalMs: z.number().int().min(250).max(10_000).optional(),
+        mode: z.enum(['video', 'stills']).optional(),
+        stillEveryS: z.number().min(1).max(30).optional(),
         urlFilter: z.string().optional(),
         force: z.boolean().optional(),
         serial: z.string().optional(),
       },
     },
-    async ({ label, maxSeconds, telemetryIntervalMs, urlFilter, force, serial }) => {
+    async ({
+      label,
+      maxSeconds,
+      telemetryIntervalMs,
+      mode,
+      stillEveryS,
+      urlFilter,
+      force,
+      serial,
+    }) => {
       if (recording)
         return fail(`A recording is already running (${recording.label}). Call record_stop first.`);
       const s = serial ?? (await defaultSerial());
@@ -392,23 +466,54 @@ export function createServer(options: ServerOptions): McpServer {
       const dir = ensureSessionDir(options.root, label);
       const devicePath = `/sdcard/Movies/hk-${Date.now()}.mp4`;
       const seconds = maxSeconds ?? 150;
-      const child = spawnTool(
-        tool('adb'),
-        withSerial(s, [
-          'shell',
-          'screenrecord',
-          '--time-limit',
-          String(seconds),
-          '--bit-rate',
-          '4000000',
-          devicePath,
-        ]),
-      );
+      const captureMode = mode ?? 'video';
+      const child =
+        captureMode === 'video'
+          ? spawnTool(
+              tool('adb'),
+              withSerial(s, [
+                'shell',
+                'screenrecord',
+                '--time-limit',
+                String(seconds),
+                '--bit-rate',
+                '4000000',
+                devicePath,
+              ]),
+            )
+          : undefined;
       const startedAtMs = Date.now();
       const telemetryFile = join(dir, 'telemetry.jsonl');
+      const stills: Recording['stills'] = [];
+      let stillTimer: ReturnType<typeof setInterval> | undefined;
+      if (captureMode === 'stills') {
+        let busy = false;
+        const everyMs = Math.round((stillEveryS ?? 3) * 1000);
+        const capture = (): void => {
+          const tS = (Date.now() - startedAtMs) / 1000;
+          if (busy || tS > seconds) return;
+          busy = true;
+          const file = join(dir, `still-${String(stills.length).padStart(3, '0')}.raw`);
+          // Without -p the phone does not compress a PNG: it only copies the frame buffer.
+          runBinary(tool('adb'), withSerial(s, ['exec-out', 'screencap']), 15_000)
+            .then((data) => {
+              writeFileSync(file, data);
+              stills.push({ file, tS: Math.round(tS * 10) / 10 });
+            })
+            .catch(() => undefined)
+            .finally(() => {
+              busy = false;
+            });
+        };
+        capture();
+        stillTimer = setInterval(capture, everyMs);
+      }
       const rec: Recording = {
         serial: s,
+        mode: captureMode,
         child,
+        stillTimer,
+        stills,
         devicePath,
         dir,
         label,
@@ -454,7 +559,7 @@ export function createServer(options: ServerOptions): McpServer {
       recording = rec;
       return ok(
         text(
-          `Recording "${label}" for up to ${seconds} s into ${rel(dir)}. Telemetry: ${rec.cdp ? 'on' : 'off (no matching tab)'}.`,
+          `Recording "${label}" (${captureMode === 'video' ? 'video' : `a still every ${stillEveryS ?? 3} s`}) for up to ${seconds} s into ${rel(dir)}. Telemetry: ${rec.cdp ? 'on' : 'off (no matching tab)'}.`,
         ),
       );
     },
@@ -475,11 +580,32 @@ export function createServer(options: ServerOptions): McpServer {
       if (!rec) return fail('No recording is running.');
       recording = undefined;
       clearInterval(rec.telemetryTimer);
+      if (rec.mode === 'stills') {
+        if (rec.stillTimer) clearInterval(rec.stillTimer);
+        rec.cdp?.close();
+        // A capture may still be on its way.
+        await new Promise((r) => setTimeout(r, 1500));
+        const sheet = await makeStillSheet(rec, cols ?? 6, rows ?? 4);
+        return ok(
+          text(
+            [
+              `Stills: ${rec.stills.length} in ${rel(rec.dir)} (JPEG, 540 px wide)`,
+              `Telemetry: ${rec.telemetrySamples} samples in ${rel(join(rec.dir, 'telemetry.jsonl'))}`,
+              `Contact sheet: ${rel(sheet.output)}, tiles at ${sheet.times.map((t) => `${t.toFixed(1)}s`).join(', ')}`,
+              rec.focusChanges.length > 0
+                ? `Focus changed: ${rec.focusChanges.join('; ')}`
+                : 'Chrome stayed in front.',
+            ].join('\n'),
+          ),
+          image(readFileSync(sheet.output), 'image/jpeg'),
+        );
+      }
       await adb(rec.serial, ['shell', 'pkill', '-INT', 'screenrecord']);
       await new Promise<void>((resolve) => {
-        if (rec.child.exitCode !== null) return resolve();
+        const child = rec.child;
+        if (!child || child.exitCode !== null) return resolve();
         const timer = setTimeout(resolve, 10_000);
-        rec.child.once('exit', () => {
+        child.once('exit', () => {
           clearTimeout(timer);
           resolve();
         });

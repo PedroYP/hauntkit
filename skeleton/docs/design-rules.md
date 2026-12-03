@@ -17,25 +17,31 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 
 ## Summary
 
-| ID    | Rule                                                        | Verified by                                    |
-| ----- | ----------------------------------------------------------- | ---------------------------------------------- |
-| UI-01 | The bottom bar is the only control surface                  | `layout.spec.ts`                               |
-| UI-02 | Levels replace each other; back is always in the same place | P1, P3 in `ui-logic.test.ts`; `layout.spec.ts` |
-| UI-03 | One row that scrolls; items never wrap or shrink            | `layout.spec.ts`                               |
-| UI-04 | Every text fits one line within its length budget           | `i18n:check`; `layout.spec.ts`                 |
-| UI-05 | Notices and status are one line in the flow                 | `layout.spec.ts`                               |
-| UI-06 | Confirm only what cannot be undone                          | P2 in `ui-logic.test.ts`; `layout.spec.ts`     |
-| UI-07 | Targets of 44 × 44 px with a name; state not by colour      | `config.test.ts`; `layout.spec.ts`             |
-| UI-08 | Without tracking, app controls step aside                   | P4 in `ui-logic.test.ts`                       |
-| UI-09 | Content out of view gets an arrow on the screen edge        | P5 in `ui-logic.test.ts`; `layout.spec.ts`     |
-| UI-10 | A touch on a control never places content                   | P2 and guard test in `placement.test.ts`       |
-| TR-01 | A surface is used only once stable, and forgotten when gone | S1, S2 in `surfaces.test.ts`                   |
-| TR-02 | Surface geometry changes only beyond a threshold            | S3, S4 in `surfaces.test.ts`                   |
-| TR-03 | Surfaces are shown with their type and their doubt          | S5; `surfaces.spec.ts`                         |
-| TR-04 | The person's correction outranks detection                  | S4, S5, S7; `surfaces.spec.ts`                 |
-| TR-05 | Reflections and impossible floors are ignored               | S5, S6, S7 in `surfaces.test.ts`               |
-| TR-06 | The candidate survives short dropouts; no reticle shake     | S8, S9 in `surfaces.test.ts`                   |
-| TR-07 | Content sits at the surface's height                        | S10; `surfaces.spec.ts`                        |
+| ID    | Rule                                                        | Verified by                                          |
+| ----- | ----------------------------------------------------------- | ---------------------------------------------------- |
+| UI-01 | The bottom bar is the only control surface                  | `layout.spec.ts`                                     |
+| UI-02 | Levels replace each other; back is always in the same place | P1, P3 in `ui-logic.test.ts`; `layout.spec.ts`       |
+| UI-03 | One row that scrolls; items never wrap or shrink            | `layout.spec.ts`                                     |
+| UI-04 | Every text fits one line within its length budget           | `i18n:check`; `layout.spec.ts`                       |
+| UI-05 | Notices and status are one line in the flow                 | `layout.spec.ts`                                     |
+| UI-06 | Confirm only what cannot be undone                          | P2 in `ui-logic.test.ts`; `layout.spec.ts`           |
+| UI-07 | Targets of 44 × 44 px with a name; state not by colour      | `config.test.ts`; `layout.spec.ts`                   |
+| UI-08 | Without tracking, app controls step aside                   | P4 in `ui-logic.test.ts`                             |
+| UI-09 | Content out of view gets an arrow on the screen edge        | P5 in `ui-logic.test.ts`; `layout.spec.ts`           |
+| UI-10 | A touch on a control never places content                   | P2 and guard test in `placement.test.ts`             |
+| TR-01 | A surface is used only once stable, and forgotten when gone | S1, S2 in `surfaces.test.ts`                         |
+| TR-02 | Surface geometry changes only beyond a threshold            | S3, S4 in `surfaces.test.ts`                         |
+| TR-03 | Surfaces are shown with their type and their doubt          | S5; `surfaces.spec.ts`                               |
+| TR-04 | The person's correction outranks detection                  | S4, S5, S7; `surfaces.spec.ts`                       |
+| TR-05 | Reflections and impossible floors are ignored               | S5, S6, S7 in `surfaces.test.ts`                     |
+| TR-06 | The candidate survives short dropouts; no reticle shake     | S8, S9 in `surfaces.test.ts`                         |
+| TR-07 | Content sits at the surface's height                        | S10; `surfaces.spec.ts`                              |
+| TR-08 | A short loss passes quietly; a longer one gets the strip    | R1, R3, R5 in `tracking.test.ts`; `recovery.spec.ts` |
+| TR-09 | Content is never drawn without a trusted pose               | R2, R4; `recovery.spec.ts`                           |
+| TR-10 | Nothing moves in silence                                    | R6; `recovery.spec.ts`                               |
+| TR-11 | Virtual light follows the room, never too dark to see       | R7 in `tracking.test.ts`                             |
+| TR-12 | Quality steps down fast and up slowly                       | R8 in `tracking.test.ts`                             |
+| TR-13 | The screen stays on; an unused session ends                 | R9; `recovery.spec.ts`                               |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -99,10 +105,10 @@ Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/u
 
 ### UI-08 · Without tracking, app controls step aside
 
-- **Rule:** while tracking is lost, the bar hides app buttons, app levels and elements marked `.hk-app-hud`. Exit and the viewer's own recovery level stay. During scanning, only buttons with phase `scanning` or `always` are shown; app buttons default to phase `experience`.
+- **Rule:** while tracking is lost (from task 7: while the recovery strip of TR-08 shows, so a one-frame dropout does not make controls flicker), the bar hides app buttons, app levels and elements marked `.hk-app-hud`. Exit and the viewer's own recovery controls stay. During scanning, only buttons with phase `scanning` or `always` are shown; app buttons default to phase `experience`.
 - **Why:** Mulloni et al. (2012), p. 2: participants read tracking-induced misplacement of AR arrows as intentional instructions. While the position of content is unknown, controls that act on it mislead.
 - **Enforced by:** `isPhaseVisible` in [`ui/phase.ts`](../packages/viewer/src/ui/phase.ts); `paint` in `ui/bar.ts` hides levels not marked `viewer`; `body[data-tracking='lost'] .hk-app-hud` in `viewer.css`.
-- **Verified by:** property P4 in `ui-logic.test.ts`. **Verified** as logic; behaviour on the phone during a real loss is **not verified** yet (task 7 adds forced-loss sessions).
+- **Verified by:** property P4 in `ui-logic.test.ts`; `recovery.spec.ts` (the app's settings button leaves during a forced 9.5 s loss and returns after it). **Verified** on desktop; during a real loss on the phone, see the T07 field note.
 - **Derby Dozen:** Feedback; Integration of Physical & Virtual Worlds.
 
 ### UI-09 · Content out of view gets an arrow on the screen edge
@@ -143,7 +149,7 @@ Phone WebXR reports planes and hit-test results without labels. These rules turn
 
 ### TR-03 · Surfaces are shown with their type and their doubt
 
-- **Rule:** while scanning, the stable surfaces the content can be placed on are drawn faintly in their type's colour (at most 8, nearest first), and surfaces get a one-line chip: "Floor", "Table · 74 cm", "Wall", "Side". Without a known floor, a horizontal surface that is not a floor is shown as "Table?", and the chip is dashed. With a known floor, a surface 8 to 25 cm above it is "Floor?", not a table. At most 6 chips show, nearest first; a chip that would overlap a nearer one is skipped. When a surface's centre is out of view, its chip moves to a visible point of the surface, never under the reticle, and always fully on screen. Chips are labels, not controls.
+- **Rule:** while scanning, the stable surfaces the content can be placed on are drawn faintly in their type's colour (at most 8, nearest first; 6 at medium quality and 3 at low, TR-12), and surfaces get a one-line chip: "Floor", "Table · 74 cm", "Wall", "Side". Without a known floor, a horizontal surface that is not a floor is shown as "Table?", and the chip is dashed. With a known floor, a surface 8 to 25 cm above it is "Floor?", not a table. At most 6 chips show, nearest first; a chip that would overlap a nearer one is skipped. When a surface's centre is out of view, its chip moves to a visible point of the surface, never under the reticle, and always fully on screen. Chips are labels, not controls.
 - **Why:** Nuernberger et al. (2016), p. 3 and pp. 8–9: showing which structure content will snap to, and snapping to it, cut the time to position content from 11.36 s to 4.45 s. Showing doubt is our rule: a guess presented as a fact is the silent error Mulloni et al. (2012, p. 2) describe.
 - **Enforced by:** `classifySurfaces` in [`surfaces/classify.ts`](../packages/viewer/src/surfaces/classify.ts) (floor: at least 1.0 m below the highest camera point, or at least 1.2 m² and 0.3 m below it; wall ≥ 0.3 m²; no chip under 0.15 m²); [`ui/surface-overlay.ts`](../packages/viewer/src/ui/surface-overlay.ts) with `MAX_SURFACE_FILLS` in `app.ts`; [`ui/surface-chips.ts`](../packages/viewer/src/ui/surface-chips.ts) (`MAX_CHIPS`, overlap check, `pointer-events: none`).
 - **Verified by:** property S5; `surfaces.spec.ts` (chips shown in the emulated room, at most 6, none after placement). **Verified** on desktop; on the phone, see the T06 field note.
@@ -181,9 +187,61 @@ Phone WebXR reports planes and hit-test results without labels. These rules turn
 - **Verified by:** property S10; `surfaces.spec.ts` (placement on the floor reports `floor` and a snap of at most 5 cm). **Verified** on desktop; the hit-to-plane offset on the phone: see the T06 field note.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds.
 
+## Tracking, light and quality (TR, task 7)
+
+WebXR tells the page only that the viewer pose is missing or estimated. These rules decide what people see then, and how the viewer protects the phone. Code lives in `packages/viewer/src/tracking/`, `light/`, `quality/` and `session/` (pure) and `platform/device.ts` (wake lock, battery, compute pressure). Properties R1 to R9 are in [`tracking/tracking.test.ts`](../packages/viewer/src/tracking/tracking.test.ts); the forced-loss test is [`examples/hello-ar/e2e/recovery.spec.ts`](../examples/hello-ar/e2e/recovery.spec.ts). ADR-017 records the choice.
+
+### TR-08 · A short loss passes quietly; a longer one gets the strip
+
+- **Rule:** a loss under 0.9 s shows nothing. At 0.9 s the bar's line becomes the recovery strip (warning mark ⚠ and colour), with a probable cause and one action: paused by the system (`hidden`), too dark (`dark`), moved too fast (`fast`), or "aim at a lit area with some detail" (`unknown`). App controls step aside (UI-08). After 5 s, "Place again" appears next to Exit. Starting the camera is not a loss (FN-008).
+- **Why:** Mulloni et al. (2012), p. 3: tracking errors took 9 % of AR time with a median of 1.8 s; a message for every dropout would be noise. ARCore relocalised after a pause in 1.0 to 1.4 s (Scargill et al. 2022, p. 5), so most losses under 0.9 s end by themselves. The causes and their advice follow ARCore's `TrackingFailureReason` (https://developers.google.com/ar/reference/java/com/google/ar/core/TrackingFailureReason, read 2026-12-03); only 6 of 52 apps gave clear feedback on tracking events (Jibon et al. 2025, p. 5). The 0.9 s and 5 s values are ours. Causes are inferred (light against the session's reference, turning above 150°/s or moving above 1.2 m/s just before the loss); the thresholds are ours and **not verified** on the phone yet.
+- **Enforced by:** `stepRecovery` in [`tracking/recovery.ts`](../packages/viewer/src/tracking/recovery.ts) (`RECOVERY`); `inferCause` in [`tracking/cause.ts`](../packages/viewer/src/tracking/cause.ts) (`CAUSE_RULES`); `createCare` in [`tracking/care.ts`](../packages/viewer/src/tracking/care.ts); the `hk-recover-reset` button and `bar.status(…, 'warning')` in `app.ts`.
+- **Verified by:** properties R1 (no strip before 0.9 s; short losses end on the first trusted frame), R3 (options at 5 s) and R5 (cause order); `recovery.spec.ts` (a 0.4 s loss shows nothing; a 9.5 s loss shows the strip, removes the app's button and offers "Place again"). **Verified** on desktop.
+- **Derby Dozen:** Feedback; Help & Documentation.
+
+### TR-09 · Content is never drawn without a trusted pose
+
+- **Rule:** content is hidden while the pose is missing or only estimated (`emulatedPosition`). After the strip, it returns only after 5 trusted frames over at least 0.5 s; a new loss in that time continues the same loss. After a loss of 9 s or more, the bar asks "Is it where it was?" with "Keep it here" and "Place again".
+- **Why:** Mulloni et al. (2012), p. 2: people read tracking-induced misplacement as intentional. Scargill et al. (2022), p. 4: after a pause content drifted 16.2 cm, and 31.1 cm after the phone was put down, so after a long loss only the person can tell whether the content is still right. Five frames as in TR-01; the 0.5 s and 9 s values are ours.
+- **Enforced by:** `contentTrusted` and the `resuming` phase in `tracking/recovery.ts`; `anchorRoot.visible` and the `hk-recover-check` level in `app.ts`; the WebXR adapter never draws without a pose.
+- **Verified by:** properties R2 (resume needs 5 frames and 0.5 s) and R4 (content trusted exactly in `ok`); `recovery.spec.ts` (content hidden during the loss, the question after 9.5 s, "Keep it here" closes it). **Verified** on desktop.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### TR-10 · Nothing moves in silence
+
+- **Rule:** when the placed content's anchor ends up more than 5 cm from where the person last saw it, the line says so with the size ("It moved 12 cm to match the room"). A move during a loss is announced once, with the recovery message ("Back on track; it moved 12 cm…"). Slow drift is announced once it adds up to 5 cm.
+- **Why:** content that jumps without a word looks like a bug or, worse, like an instruction (Mulloni et al. 2012, p. 2). The 5 cm threshold matches the snap limit of TR-07 (ours).
+- **Enforced by:** `watchMove` in [`tracking/moves.ts`](../packages/viewer/src/tracking/moves.ts) (`MOVE_ANNOUNCE_M`); `createCare`.
+- **Verified by:** property R6; `recovery.spec.ts` (a forced 12 cm anchor move is announced as 12 cm). **Verified** on desktop.
+- **Derby Dozen:** Feedback; Integration of Physical & Virtual Worlds.
+
+### TR-11 · Virtual light follows the room, never too dark to see
+
+- **Rule:** when light estimation is granted, the viewer smooths the estimate over 0.6 s and drives its lights from it: the intensity follows the current level against a slow reference of the same session (20 s), between 40 % and 150 % of the default; the colour is the main light's tint mixed half with white; the direction is the main light's, kept above the horizon. Without an estimate the default lights stay.
+- **Why:** WebXR Lighting Estimation (https://immersive-web.github.io/lighting-estimation/, read 2026-12-03) defines the direction, the RGB intensity and the ambient term, but not their scale across phones, so the viewer uses the estimate relatively. The 40 % floor keeps content visible in a dim room. All values are ours; whether the light looks right on the phone is **not verified**.
+- **Enforced by:** `stepLight` and `lightScale` in [`light/estimate.ts`](../packages/viewer/src/light/estimate.ts) (`LIGHT`); `readLight` in `platform/webxr.ts`; `applyLight` in `app.ts`.
+- **Verified by:** property R7 (no overshoot, constant input kept, scale within [0.4, 1.5], tint within [0.5, 1], unit direction; the reference does not follow the light while tracking is lost). **Verified** as logic.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### TR-12 · Quality steps down fast and up slowly
+
+- **Rule:** once a second the viewer checks the last frames. Slow frames (loop p90 above 28 ms or frame interval p90 above 50 ms) for 3 s lower the tier one level; fast frames (below 14 ms and 40 ms) for 15 s raise it one level, never above the device's base tier. A battery at or below 15 % and not charging means `low`; compute pressure `serious` caps the tier at `medium`, `critical` at `low`. Each change calls `onQualityChange`, resets the statistics, and lowers the viewer's own load: surface fills 8, 6 or 3, and in the 3D view a pixel ratio of 2, 1.5 or 1.
+- **Why:** the asymmetry avoids oscillation; the thresholds are ours (28 ms is `LOOP_BUDGET_MS.lowerOne` from task 2). Compute pressure states: https://developer.mozilla.org/en-US/docs/Web/API/Compute_Pressure_API (read 2026-12-03). Battery: https://www.w3.org/TR/battery-status/ (read 2026-12-03). On the phone, loop cost stayed under 8 ms while frame rate fell during recording (FN-008), so the frame interval is the useful signal there.
+- **Enforced by:** `stepQuality` and `qualityCap` in [`quality/controller.ts`](../packages/viewer/src/quality/controller.ts) (`QUALITY`); `platform/device.ts`; the quality step in `app.ts`.
+- **Verified by:** property R8 (never above the cap; down only after 3 s slow, up only after 15 s fast, one level at a time). **Verified** as logic.
+- **Derby Dozen:** Device Maintainability.
+
+### TR-13 · The screen stays on; an unused session ends
+
+- **Rule:** while a session runs, the viewer holds a screen wake lock and asks for it again when the page becomes visible. In AR, 60 s without a touch while the phone stays within 2 cm and 2° (or has no pose, for example face down) shows a warning with a countdown; at 90 s the session ends and the start screen says why. In the 3D view, 90 s without a touch only releases the wake lock.
+- **Why:** FN-013: a session left on heated the phone to 54.8 °C on the skin while Android reported no thermal problem. Screen Wake Lock (https://www.w3.org/TR/screen-wake-lock/, read 2026-12-03): the lock is released when the page is hidden. The 60 s and 90 s values are ours.
+- **Enforced by:** `stepIdle` in [`session/idle.ts`](../packages/viewer/src/session/idle.ts) (`IDLE`); `holdScreen` in `platform/device.ts`; `createCare` and the idle end in `app.ts`.
+- **Verified by:** property R9; `recovery.spec.ts` (forced idle time: the warning, then the end with the note on the start screen). **Verified** on desktop. The wake lock on the phone is **not verified**.
+- **Derby Dozen:** Device Maintainability; Comfort.
+
 ## Planned
 
 Proposals that become rules when their task adds the enforcement and the test:
 
-- **Tracking and recovery (tasks 7 and 8, prefix `TR-`):** a recovery strip with cause and action after 0.9 s of loss; nothing moves in silence (a correction above 5 cm is announced with its size); never draw content without a pose. Sources: Mulloni et al. (2012), p. 3; Scargill et al. (2022), pp. 2 and 4.
+- **Depth (task 8, prefix `TR-`):** occlusion biased towards the camera; resting contact on analytic planes, never raw depth. Sources: Nuernberger et al. (2016), p. 5; Du et al. (2020), p. 8.
 - **Safety in physical spaces (tasks 20 to 26, prefix `SF-`):** no instructions to walk backwards; no AR while crossing a street; street mode by stops (ADR-006); drills described as practice aids. Source: Rovira et al. (2020), p. 10 (participants looked at the screen 86 ± 7.8 % of the time).

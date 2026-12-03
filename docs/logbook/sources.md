@@ -36,7 +36,7 @@ _Experiences with the Impact of Tracking Technology in Mobile Augmented Reality 
 
 - Participants read tracking-induced misplacement of AR arrows as intentional instructions (p. 2).
 - 16 participants, 267 tracking errors lasting 9 % of AR time, median 1.8 s; errors per level kept decreasing after a training phase (Kendall's τ = −0.82), and people changed how they held the phone to stabilise tracking (p. 3).
-- **Applied:** nothing moves in silence (any correction above a threshold is shown and announced); app controls step aside while tracking is lost (UI-08); first-session tests run without a tutor and note grip changes.
+- **Applied:** nothing moves in silence (TR-10: a move above 5 cm is announced with its size); app controls step aside while tracking is lost (UI-08); the recovery strip waits 0.9 s, half the median error, so short losses pass quietly (TR-08); content is hidden while its position is not trusted (TR-09, ADR-017); first-session tests run without a tutor and note grip changes.
 
 ### Rovira, Fatah gen Schieck, Blume, Julier (2020)
 
@@ -74,7 +74,7 @@ _Active Text Drawing Styles for Outdoor Augmented Reality: A User-Based Study an
 _Here To Stay: A Quantitative Comparison of Virtual Object Stability in Markerless Mobile AR._ CPHS 2022, pp. 24–29. https://doi.org/10.1109/CPHS56133.2022.9804545
 
 - Position errors above 10 cm even on the best-performing smartphones (p. 1). Mean drift after walking away and returning ranged from 3.4 cm (Nokia 7.1, ARCore 1.23) to 25.1 cm (iPhone 11, ARKit 4) (p. 2). The most demanding action gave more than 8 cm of mean drift on all phones but one (Nokia 7.1: 12.6 cm) (p. 4). After a pause and after placing the phone down, the Nokia drifted 16.2 cm and 31.1 cm (p. 4). Mean relocalisation after a pause was 1.0–1.4 s on ARCore and 2.0–3.2 s on ARKit (p. 5).
-- **Applied:** a drift budget (content is designed as zones, not points), recovery designed from the first prototype, and drift measured per action in field notes.
+- **Applied:** a drift budget (content is designed as zones, not points), drift measured per action in field notes, the 0.9 s strip delay under ARCore's relocalisation time (TR-08), and the "Is it where it was?" question after a loss of 9 s (TR-09).
 
 ### Slocum, Ran, Chen (2021)
 
@@ -120,6 +120,12 @@ _DepthLab: Real-time 3D Interaction with Depth Maps for Mobile Augmented Reality
 - WebXR Plane Detection Module (Immersive Web editor's draft): https://immersive-web.github.io/plane-detection/ (read 2026-12-02). The plane space's origin tracks the plane's centre, its Y axis is the normal, the polygon lies on y = 0, and `orientation` is `horizontal`, `vertical` or null. **Applied:** `PlaneObservation` in `skeleton/packages/viewer/src/surfaces/observation.ts` and the WebXR adapter (T06).
 - W3C, WebXR DOM Overlays Module Level 1: https://www.w3.org/TR/webxr-dom-overlays-1/ (read 2026-12-02). Section 2.1: cancelling `beforexrselect` suppresses `selectstart`, `selectend` and `select`; DOM events such as `pointerdown` can arrive before or after it. **Applied:** UI-10 cancels the event and adds a 700 ms guard for the other order.
 - Nielsen Norman Group, AR UX guidelines: https://www.nngroup.com/articles/ar-ux-guidelines/
+- Google ARCore, `TrackingFailureReason`: https://developers.google.com/ar/reference/java/com/google/ar/core/TrackingFailureReason (read 2026-12-03). Five reasons with advice: bad state (no user action helps), camera unavailable (another app), excessive motion ("move the device more slowly"), insufficient features ("avoid blank walls and surfaces without detail"), insufficient light ("move to a more brightly lit area"; on Android 12 also a disabled camera). **Applied:** the causes and actions of the recovery strip (TR-08), inferred because WebXR does not pass them on.
+- W3C, WebXR Device API: https://www.w3.org/TR/webxr/ (read 2026-12-03). `emulatedPosition` marks a position that is estimated; `visibilityState` `visible-blurred` means the imagery may be seen but is not the focus and input is not processed. **Applied:** an estimated pose is not trusted (TR-09); a session that is not visible gives the cause `hidden` (TR-08).
+- WebXR Lighting Estimation Module (Immersive Web editor's draft): https://immersive-web.github.io/lighting-estimation/ (read 2026-12-03). `requestLightProbe`, `getLightEstimate`; `primaryLightIntensity` is RGB and all zero when there is no estimate; `primaryLightDirection` points towards the light; the first spherical harmonics term must be valid. **Applied:** TR-11 and `readLight` in the WebXR adapter.
+- W3C, Screen Wake Lock API: https://www.w3.org/TR/screen-wake-lock/ (read 2026-12-03). A lock is released when the page is hidden, and the user agent may release it at any time (for example on low battery). **Applied:** TR-13 (the lock is requested again when the page becomes visible).
+- W3C, Battery Status API: https://www.w3.org/TR/battery-status/ (read 2026-12-03); MDN, Compute Pressure API: https://developer.mozilla.org/en-US/docs/Web/API/Compute_Pressure_API (read 2026-12-03), states `nominal`, `fair`, `serious` (may be throttling), `critical`. **Applied:** the quality caps of TR-12. Both are feature-detected; on the FN-001 phone their availability is **not verified**.
+- Kiro documentation, `.kiroignore`: https://kiro.dev/docs/kiroignore (read 2026-12-03, through Kiro's documentation agent). The file sits at the workspace root or in a subfolder, which it then covers; the IDE reads the names in the setting "Agent Ignore Files". **Applied:** `docs/kiroignore.example`.
 
 ## 5. Drawing to 3D
 

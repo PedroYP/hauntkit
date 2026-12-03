@@ -172,6 +172,12 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - `scripts/job.ts` runs the checks or any Node script without a shell. It writes a UTF-8 log and a status file with the exit code of each step under `.kiro/local/jobs/`. Its first run also found an intermittent test failure in `compareVersions` (0 against −0), now fixed.
   - The agent no longer waits with `Start-Sleep` in its terminal and gives every job a new name. Both rules are in `tech.md`.
 - **Suggested to the person (optional):** install PowerShell 7 (`winget install --id Microsoft.PowerShell`), make it Kiro's default terminal profile, run "Kiro: Enable Shell Integration" and restart Kiro. If agent commands then report real exit codes, record it here. Turning on "Agent: Notifications" also gives an OS notification whenever Kiro waits for an approval.
+- **Follow-up (2026-12-03):** the person installed PowerShell 7.7.0, made it Kiro's default terminal, enabled shell integration, turned on notifications and restarted the computer. **Verified** in the agent's terminal afterwards:
+  - `node -e "process.exit(3)"` then printing `$LASTEXITCODE` gave 3. The tool itself reports exit code 1 for a failing native command (PowerShell's convention), so scripts that need the real code print `$LASTEXITCODE`.
+  - A 4 s `Start-Sleep` finished before the tool returned, and the next command ran after it.
+  - "✓ ünïcödé" printed intact.
+  - `npm` runs directly (execution policy RemoteSigned); `npm.cmd` is no longer needed.
+  - The completion cause above is therefore consistent with the shell integration explanation, though one setup is a single case. `scripts/job.ts` stays for runs longer than the terminal timeout.
 
 ## FN-016 · First guided test: the table is found, labels stay on screen, the phone overheats in a minute
 
@@ -182,4 +188,8 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **Labels on screen:** in every sample the labels lay inside the 392 px screen: [248..344], [95..192], [201..298], [137..234] and [332..383] px. A label near the top touched the edge, so labels are now also kept below the top edge and above the bar.
 - **Low and odd surfaces:** a 0.34 to 0.44 m² plane 13 cm above the floor was shown as "¿Suelo?", as intended. A 0.35 m² plane 34 cm above the floor, near the curtain and the guitar case, was shown as "Mesa · 34 cm". Whether something 34 cm high stands there, or it is another reflection (the room has a glass door), is **not verified**.
 - **Not reached** because of the early stop: placing the cube on the table, and pointing at the mirror.
+- **The person's answers (2026-12-03):**
+  - The table top is "about that height", so 84 cm is right within the person's estimate (not measured with a tape). Label: verified, approximate.
+  - Nothing stands near the curtain and the guitar case. The 0.35 m² "Mesa · 34 cm" was a false plane. Its cause (a reflection in the glass door, or the mirror) is **not verified**.
+  - With the "Mesa · 12 cm" planes of FN-014 next to the mirror, this is the second false horizontal plane in this room. TR-05 only catches mirror images below a floor, not reflections in vertical glass. Until a rule catches them, the person's correction ("Not a surface", TR-04) is the fallback; depth (task 8) may show whether such planes have real geometry behind them.
 - **Consequences:** the next phone tests start below about 38 °C and record for at most 60 s. A lighter capture mode (screenshots every few seconds instead of continuous video) is worth adding, because video encoding adds load.

@@ -6,6 +6,7 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Capabilities, Platform } from '../capabilities.ts';
 import type { SurfaceOrientation } from '../geometry.ts';
+import type { LightSample } from '../light/estimate.ts';
 import type { PlaneObservation } from '../surfaces/observation.ts';
 
 export interface Pose {
@@ -16,9 +17,11 @@ export interface Pose {
 }
 
 /**
- * Coarse tracking state; Task 7 refines it into the full recovery model.
+ * Tracking state of the viewer pose as the platform reports it; the recovery
+ * model (`tracking/recovery.ts`) decides what people see.
  * `initializing`: no pose yet in this session (the camera is starting), which
  * must not be reported to people as a loss (FN-008).
+ * `limited`: the pose is estimated (`emulatedPosition`), so it is not trusted.
  */
 export type TrackingState = 'initializing' | 'tracking' | 'limited' | 'lost';
 
@@ -47,6 +50,12 @@ export interface FrameInfo {
    * plane detection (then surfaces are not tracked at all, not "all gone").
    */
   planes?: readonly PlaneObservation[];
+  /** Session visibility (WebXR `visibilityState`); undefined when the platform has none. */
+  visibility?: 'visible' | 'visible-blurred' | 'hidden';
+  /** Light estimate this frame, when light estimation was granted and has a value. */
+  light?: LightSample;
+  /** Whether the platform still tracks the placement's anchor (undefined without one). */
+  anchorTracked?: boolean;
 }
 
 export interface PlacementEvent {

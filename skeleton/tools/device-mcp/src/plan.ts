@@ -29,12 +29,28 @@ export const planSchema = z
     stopSkinC: z.number().min(30).max(55).default(49),
     /** Seconds the person has to press "Start AR" after accepting. */
     startWithinS: z.number().int().min(10).max(600).default(180),
+    /**
+     * How long each step stays on the phone, at most (seconds). Without it a step stays
+     * until the next one; set it when the test watches the bar's line itself (for example
+     * the recovery strip), so the instruction does not cover it.
+     */
+    stepShowS: z.number().min(2).max(60).optional(),
     /** Optional page expression sampled during the recording (development builds). */
     sample: z
       .object({ everyS: z.number().min(2).max(60), expression: z.string().min(1).max(4000) })
       .optional(),
     /** Language of the brief: "es" or "en". */
     lang: z.enum(['es', 'en']).default('es'),
+    /**
+     * How the screen is captured: a video, or a still every `everyS` seconds,
+     * which spares the phone the video encoder (FN-016).
+     */
+    capture: z
+      .object({
+        mode: z.enum(['video', 'stills']).default('video'),
+        everyS: z.number().min(1).max(30).default(3),
+      })
+      .default({ mode: 'video', everyS: 3 }),
   })
   .superRefine((plan, ctx) => {
     plan.steps.forEach((s, i) => {
@@ -74,6 +90,8 @@ const WORDS = {
     heading: 'Kiro quiere hacer una prueba en tu celular',
     what: 'Qué se prueba',
     length: 'Duración de la grabación',
+    video: 'video de la pantalla',
+    stills: (s: number) => `una captura de pantalla cada ${s} s, en lugar de un video`,
     seconds: 's',
     you: 'Lo que harás (verás cada paso en la pantalla del celular)',
     start:
@@ -87,6 +105,8 @@ const WORDS = {
     heading: 'Kiro wants to run a test on your phone',
     what: 'What is tested',
     length: 'Recording length',
+    video: 'screen video',
+    stills: (s: number) => `a screenshot every ${s} s, instead of a video`,
     seconds: 's',
     you: 'What you will do (each step appears on the phone screen)',
     start:
@@ -110,7 +130,9 @@ export function briefText(plan: TestPlan): string {
     w.heading,
     '',
     `${w.what}: ${plan.purpose}`,
-    `${w.length}: ${plan.recordSeconds} ${w.seconds}`,
+    `${w.length}: ${plan.recordSeconds} ${w.seconds}, ${
+      plan.capture.mode === 'video' ? w.video : w.stills(plan.capture.everyS)
+    }`,
     '',
     `${w.you}:`,
     ...steps,
@@ -138,10 +160,15 @@ export function dueSteps(
   return due;
 }
 
-/** How long a step stays on the phone: until the next step, or to the end. */
-export function stepDurationMs(plan: Pick<TestPlan, 'steps' | 'recordSeconds'>, i: number): number {
+/** How long a step stays on the phone: until the next step or the end, at most `stepShowS`. */
+export function stepDurationMs(
+  plan: Pick<TestPlan, 'steps' | 'recordSeconds'> & { stepShowS?: number | undefined },
+  i: number,
+): number {
   const s = plan.steps[i];
   if (!s) return 0;
   const next = plan.steps[i + 1];
-  return Math.max(2000, Math.round(((next ? next.atS : plan.recordSeconds) - s.atS) * 1000));
+  const untilNextMs = ((next ? next.atS : plan.recordSeconds) - s.atS) * 1000;
+  const capMs = plan.stepShowS === undefined ? Infinity : plan.stepShowS * 1000;
+  return Math.max(2000, Math.round(Math.min(untilNextMs, capMs)));
 }

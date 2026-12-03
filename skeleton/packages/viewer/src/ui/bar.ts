@@ -111,8 +111,15 @@ export interface Bar {
   };
   confirm(options: ConfirmOptions): Promise<boolean>;
   notice(text: Text, params?: Record<string, string | number>, durationMs?: number): void;
-  /** Persistent one-line status (for example scanning coaching); undefined clears it. */
-  status(text: Text | undefined, params?: Record<string, string | number>): void;
+  /**
+   * Persistent one-line status (for example scanning coaching); undefined clears it.
+   * `warning` marks a problem the person must act on (the recovery strip).
+   */
+  status(
+    text: Text | undefined,
+    params?: Record<string, string | number>,
+    tone?: 'info' | 'warning',
+  ): void;
   hint(options: { icon: string; text: Text; gesture?: 'tap' | 'swipe-up' | 'drag' }): HintHandle;
   setContext(context: { stage: Stage; tracking: TrackingState }): void;
   show(): void;
@@ -188,7 +195,8 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
     stage: 'intro',
     tracking: 'initializing',
   };
-  let statusText: { text: Text; params: Record<string, string | number> } | undefined;
+  let statusText:
+    { text: Text; params: Record<string, string | number>; tone: 'info' | 'warning' } | undefined;
   let noticeText: string | undefined;
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let activeHint: { icon: string; text: Text; gesture: string } | undefined;
@@ -331,6 +339,10 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
     line.hidden = text === '';
     line.classList.toggle('hk-line--notice', noticeText !== undefined);
     line.classList.toggle('hk-line--legend', noticeText === undefined && level !== undefined);
+    line.classList.toggle(
+      'hk-line--warning',
+      noticeText === undefined && level === undefined && statusText?.tone === 'warning',
+    );
   }
 
   function paint(): void {
@@ -511,10 +523,11 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
         paintLine();
       }, durationMs);
     },
-    status(text, params = {}) {
-      const next = text === undefined ? undefined : { text, params };
+    status(text, params = {}, tone = 'info') {
+      const next = text === undefined ? undefined : { text, params, tone };
       const same =
         next?.text === statusText?.text &&
+        next?.tone === statusText?.tone &&
         JSON.stringify(next?.params) === JSON.stringify(statusText?.params);
       if (same) return;
       statusText = next;

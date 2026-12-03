@@ -39,6 +39,7 @@ describe('createFrameStats', () => {
     expect(s.samples).toBe(10);
     expect(s.fps).toBe(20);
     expect(s.loopP90Ms).toBe(8);
+    expect(s.frameP90Ms).toBe(50);
   });
 
   it('ignores non-finite samples', () => {

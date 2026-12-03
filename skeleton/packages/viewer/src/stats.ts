@@ -1,6 +1,6 @@
 /**
- * Rolling frame statistics: fps and loop-cost percentiles over the last N
- * frames. Feeds telemetry now and the adaptive quality controller (T07).
+ * Rolling frame statistics: fps, loop-cost and frame-interval percentiles over
+ * the last N frames. Feeds telemetry and the adaptive quality controller.
  */
 
 /** Nearest-rank percentile (q in [0, 1]) of a non-empty list. */
@@ -16,6 +16,8 @@ export interface FrameStatsSnapshot {
   fps: number;
   loopP50Ms: number;
   loopP90Ms: number;
+  /** 90th percentile of the time between frames (slow frames, whatever their cause). */
+  frameP90Ms: number;
 }
 
 export interface FrameStats {
@@ -45,6 +47,7 @@ export function createFrameStats(capacity = 120): FrameStats {
         fps: total > 0 ? round((1000 * deltas.length) / total) : 0,
         loopP50Ms: round(percentile(costs, 0.5)),
         loopP90Ms: round(percentile(costs, 0.9)),
+        frameP90Ms: round(percentile(deltas, 0.9)),
       };
     },
     reset() {

@@ -77,7 +77,17 @@ import {
   type PreviewReason,
 } from './platform/select.ts';
 import { WebXRAdapter } from './platform/webxr.ts';
+import { createDeviceSignals } from './platform/device.ts';
+import {
+  initialQuality,
+  PREVIEW_PIXEL_RATIO_BY_TIER,
+  stepQuality,
+  SURFACE_FILLS_BY_TIER,
+  type QualityState,
+} from './quality/controller.ts';
 import { createFrameStats } from './stats.ts';
+import { IDLE } from './session/idle.ts';
+import { createCare, type LineText } from './tracking/care.ts';
 import { EMPTY_GRACE, graceCandidate, snapCandidate, type Snapped } from './surfaces/candidate.ts';
 import type { ClassifiedSurface } from './surfaces/classify.ts';
 import { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
@@ -309,10 +319,32 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     0.01,
     200,
   );
-  scene.add(new HemisphereLight(0xffffff, 0x404050, 1.4));
-  const sun = new DirectionalLight(0xffffff, 1.6);
+  // Default lights; in AR they follow the room's light estimate (requirements 4.1 to 4.3).
+  const LIGHT_DEFAULTS = { ambient: 1.4, sun: 1.6, sunDistanceM: 3.5 } as const;
+  const hemisphere = new HemisphereLight(0xffffff, 0x404050, LIGHT_DEFAULTS.ambient);
+  scene.add(hemisphere);
+  const sun = new DirectionalLight(0xffffff, LIGHT_DEFAULTS.sun);
   sun.position.set(1.5, 3, 1);
   scene.add(sun);
+  const applyLight = (light: { scale: number; tint: Vec3; direction?: Vec3 }): void => {
+    hemisphere.intensity = LIGHT_DEFAULTS.ambient * light.scale;
+    sun.intensity = LIGHT_DEFAULTS.sun * light.scale;
+    sun.color.setRGB(light.tint[0], light.tint[1], light.tint[2]);
+    const d = light.direction;
+    // A light from below the horizon would leave the top of every object dark: keep it above.
+    if (d && d[1] > 0.05)
+      sun.position.set(
+        d[0] * LIGHT_DEFAULTS.sunDistanceM,
+        d[1] * LIGHT_DEFAULTS.sunDistanceM,
+        d[2] * LIGHT_DEFAULTS.sunDistanceM,
+      );
+  };
+  const resetLight = (): void => {
+    hemisphere.intensity = LIGHT_DEFAULTS.ambient;
+    sun.intensity = LIGHT_DEFAULTS.sun;
+    sun.color.setRGB(1, 1, 1);
+    sun.position.set(1.5, 3, 1);
+  };
 
   const anchorRoot = new Group();
   anchorRoot.name = 'hk-anchor-root';
@@ -356,6 +388,22 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   const diag = { hitChanges: 0, candidateChanges: 0, lastRaw: false, offsets: [] as number[] };
   let lastOffsetSampleMs = 0;
   const frameStats = createFrameStats();
+  // Tracking care (T07): recovery, announced moves, light, idle time, adaptive quality.
+  const care = createCare();
+  const signals = createDeviceSignals();
+  let quality: QualityState = initialQuality(tier);
+  let lastQualityMs = 0;
+  let touched = false;
+  let offerReplace = false;
+  let inSession = false;
+  /** Why the viewer ended the last session, shown on the start screen. */
+  let endNote: LineText | undefined;
+  let lastLight: { scale: number; raw?: number } = { scale: 1 };
+  // Development helpers (window.__hk.simulate): a forced loss and an anchor offset.
+  let simLoss: { untilMs: number; tracking: FrameInfo['tracking'] } | undefined;
+  let simAnchorOffset: Vec3 = [0, 0, 0];
+  let lastRawAnchor: Pose | undefined;
+  container.addEventListener('pointerdown', () => (touched = true), { capture: true });
   document.body.dataset.stage = placement.stage;
   document.body.dataset.platform = choice.platform;
 
@@ -478,6 +526,58 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       if (reticleSurface) openSurfaceLevel(reticleSurface.key);
     },
   });
+  // After 5 s without tracking, placing again is offered next to Exit (requirement 1.3).
+  bar.button({
+    id: 'hk-recover-reset',
+    icon: '↺',
+    label: 'viewer.reset.label',
+    phase: 'always',
+    hidden: () => !offerReplace,
+    onPress: () => {
+      void bar
+        .confirm({
+          title: 'viewer.confirm.reset.title',
+          text: 'viewer.confirm.reset.legend',
+          action: 'viewer.reset.label',
+          icon: '↺',
+        })
+        .then((yes) => {
+          if (yes) ctx.reset();
+        });
+    },
+  });
+
+  /** After a long loss, the person says whether the content is still in place (1.5). */
+  const askStale = (lostS: number): void => {
+    const LEVEL_ID = 'hk-recover-check';
+    bar.menu.open({
+      id: LEVEL_ID,
+      title: 'viewer.recovery.check.title',
+      legend: () => i18n.t('viewer.recovery.check.legend', { s: lostS }),
+      viewer: true,
+      items: [
+        {
+          type: 'button',
+          label: 'viewer.recovery.keep.label',
+          icon: '✓',
+          onPress: () => {
+            events.push('recovery-check', { answer: 'keep' });
+            bar.menu.close(LEVEL_ID);
+          },
+        },
+        {
+          type: 'button',
+          label: 'viewer.reset.label',
+          icon: '↺',
+          onPress: () => {
+            events.push('recovery-check', { answer: 'reset' });
+            bar.menu.close(LEVEL_ID);
+            ctx.reset();
+          },
+        },
+      ],
+    });
+  };
 
   /**
    * Points inside a surface where its chip may go when the centre is out of view
@@ -554,14 +654,88 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     camera,
     overlay,
     acceptCandidate: (orientation) => acceptsSurface(manifest.placement.surface, orientation),
-    onFrame: (frame) => {
+    onFrame: (rawFrame) => {
+      // A forced loss (development helper) looks exactly like a platform loss.
+      if (simLoss && performance.now() >= simLoss.untilMs) simLoss = undefined;
+      const frame: FrameInfo = simLoss
+        ? (() => {
+            const { viewer, candidate: _c, planes: _p, ...rest } = rawFrame;
+            return {
+              ...rest,
+              tracking: simLoss.tracking,
+              ...(simLoss.tracking === 'limited' && viewer ? { viewer } : {}),
+            };
+          })()
+        : rawFrame;
       frameStats.push(frame.deltaMs, frame.loopCostMs);
       if (frame.tracking !== lastTracking) {
         events.push('tracking', { tracking: frame.tracking });
         document.body.dataset.tracking = frame.tracking;
       }
       lastTracking = frame.tracking;
-      bar.setContext({ stage: placement.stage, tracking: frame.tracking });
+
+      // Recovery, moves, light and idle time (T07). Short losses pass without noise.
+      const cared = care.frame({
+        nowMs: frame.timeMs,
+        deltaMs: frame.deltaMs,
+        tracking: frame.tracking,
+        ...(frame.viewer ? { viewer: frame.viewer } : {}),
+        visible: (frame.visibility ?? 'visible') === 'visible' && signals.pageVisible(),
+        ...(frame.light ? { light: frame.light } : {}),
+        placed: placement.placed,
+        anchor: [anchorRoot.position.x, anchorRoot.position.y, anchorRoot.position.z],
+        ar: adapter.kind !== 'preview',
+        touched,
+      });
+      touched = false;
+      for (const e of cared.events) events.push(e.type, e.data);
+      for (const n of cared.notices) bar.notice(n.key, n.params);
+      if (cared.offerReplace !== offerReplace) {
+        offerReplace = cared.offerReplace;
+        bar.menu.refresh();
+      }
+      if (cared.askStale) askStale(cared.askStale.lostS);
+      anchorRoot.visible = placement.placed && cared.contentVisible;
+      if (frame.light) applyLight(cared.light);
+      lastLight = cared.light;
+      signals.holdScreen(inSession && cared.screen);
+      document.body.dataset.recovery = care.snapshot().phase;
+      bar.setContext({ stage: placement.stage, tracking: cared.uiTracking });
+
+      // Quality once a second, from the frame statistics, the battery and the pressure (5.1 to 5.4).
+      if (frame.timeMs - lastQualityMs >= 1000) {
+        lastQualityMs = frame.timeMs;
+        const stats = frameStats.snapshot();
+        const battery = signals.battery();
+        const pressure = signals.pressure();
+        const q = stepQuality(quality, {
+          nowMs: frame.timeMs,
+          loopP90Ms: stats.loopP90Ms,
+          frameP90Ms: stats.frameP90Ms,
+          samples: stats.samples,
+          ...(battery ? { battery } : {}),
+          ...(pressure ? { pressure } : {}),
+        });
+        quality = q.state;
+        if (q.change) {
+          tier = q.change.to;
+          frameStats.reset();
+          events.push('quality', { ...q.change });
+          if (adapter.kind === 'preview')
+            renderer.setPixelRatio(
+              Math.min(window.devicePixelRatio, PREVIEW_PIXEL_RATIO_BY_TIER[tier]),
+            );
+          dispatcher.call('onQualityChange', ctx, tier);
+        }
+      }
+      if (cared.end === 'idle' && inSession) {
+        inSession = false;
+        endNote = {
+          key: 'viewer.idle.ended.legend',
+          params: { s: Math.round(IDLE.endAfterMs / 1000) },
+        };
+        void ctx.exit();
+      }
 
       // Surfaces: track, classify, remember the floor (requirements 1 to 3).
       const step = stepSurfaces(surfaces, {
@@ -661,28 +835,33 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
             });
         }
         items.sort((a, b) => a.d - b.d);
-        surfaceOverlay.update(items.slice(0, MAX_SURFACE_FILLS), true);
+        surfaceOverlay.update(
+          items.slice(0, Math.min(MAX_SURFACE_FILLS, SURFACE_FILLS_BY_TIER[tier])),
+          true,
+        );
         chips.update(camera, chipItems, true);
       } else {
         surfaceOverlay.update([], false);
         chips.update(camera, [], false);
       }
 
-      if (scanning) {
+      // One line: the recovery strip or the idle warning first, then scanning coaching (UI-05).
+      if (cared.line) {
+        bar.status(cared.line.key, cared.line.params, 'warning');
+      } else if (scanning) {
         const hint = scanHint({
-          tracking: frame.tracking,
+          tracking: cared.uiTracking,
           candidate: present,
           need: manifest.placement.surface,
           surfaces: surfaces.classified,
         });
         bar.status(SCAN_HINT_KEYS[hint]);
-      } else if (frame.tracking === 'lost') {
-        bar.status('viewer.tracking.lost.hint');
       } else {
         bar.status(undefined);
       }
-      edges.setEnabled(posed && placement.placed);
-      if (posed && placement.placed) edges.update(camera);
+      const edgesOn = posed && placement.placed && cared.contentVisible;
+      edges.setEnabled(edgesOn);
+      if (edgesOn) edges.update(camera);
       for (const m of modules) {
         if (!m.onFrame) continue;
         try {
@@ -697,11 +876,16 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       if (placement.placed) dispatcher.call('onFrame', ctx, frame);
     },
     onSelect: (nowMs) => {
+      touched = true;
       events.push('select', { stage: placement.stage, candidate: placement.candidate });
       dispatchPlacement({ type: 'select', nowMs });
     },
     onPlace: (event) => {
+      simAnchorOffset = [0, 0, 0];
+      lastRawAnchor = event.pose;
       setPose(event.pose);
+      // Moves are measured from here (3.2).
+      care.placedAt(event.pose.position);
       // The content goes to the target (snapped to the surface), inside the anchor (4.3).
       const target: Vec3 = event.target?.position ?? event.pose.position;
       const offset = localOffset(event.pose, target);
@@ -739,7 +923,16 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       events.push('place-failed', { reason });
       dispatchPlacement({ type: 'placeFailed' });
     },
-    onAnchorPose: (pose) => {
+    onAnchorPose: (raw) => {
+      lastRawAnchor = raw;
+      const pose: Pose = {
+        position: [
+          raw.position[0] + simAnchorOffset[0],
+          raw.position[1] + simAnchorOffset[1],
+          raw.position[2] + simAnchorOffset[2],
+        ],
+        orientation: raw.orientation,
+      };
       // The floor is kept relative to the content (3.1); small moves are batched.
       floorShiftM += pose.position[1] - anchorRoot.position.y;
       setPose(pose);
@@ -756,6 +949,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   };
 
   function returnToIntro(): void {
+    inSession = false;
+    signals.holdScreen(false);
+    care.reset();
+    resetLight();
+    offerReplace = false;
+    simLoss = undefined;
     dispatchPlacement({ type: 'exit' });
     anchorRoot.visible = false;
     reticle.update(undefined, false);
@@ -768,7 +967,23 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     edges.setEnabled(false);
     renderer.setAnimationLoop(null);
     dispatcher.call('onExit', ctx);
-    renderStartScreen(ctx, { onStart: () => void ctx.start() });
+    const note = endNote;
+    endNote = undefined;
+    renderStartScreen(ctx, { onStart: () => void ctx.start(), ...(note ? { note } : {}) });
+  }
+
+  /** A session runs: fresh recovery and quality state, and the screen stays on (6.1). */
+  function beginSession(): void {
+    inSession = true;
+    care.reset();
+    resetLight();
+    quality = initialQuality(tier);
+    lastQualityMs = 0;
+    frameStats.reset();
+    touched = true;
+    if (adapter.kind === 'preview')
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, PREVIEW_PIXEL_RATIO_BY_TIER[tier]));
+    signals.holdScreen(true);
   }
 
   async function startPreview(
@@ -783,6 +998,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     requirements = evaluateRequirements(capabilities, manifest.capabilities, manifest.fallback);
     resetSurfaces();
     await adapter.start(host);
+    beginSession();
     bar.show();
     if (reason === 'missing') {
       bar.notice(
@@ -851,6 +1067,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         }
       }
       tier = deviceTier({ caps: capabilities, ...hardware() });
+      beginSession();
       bar.show();
       dispatchPlacement({ type: 'start', platform: adapter.kind });
       dispatcher.call('onStart', ctx);
@@ -862,6 +1079,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       content.position.set(0, 0, 0);
       placedSurfaceKey = undefined;
       requestedSurfaceKey = undefined;
+      simAnchorOffset = [0, 0, 0];
+      lastRawAnchor = undefined;
+      bar.menu.close('hk-recover-check');
       events.push('reset');
       dispatchPlacement({ type: 'reset' });
       if (adapter.kind === 'preview') adapter.requestPlacement();
@@ -945,7 +1165,30 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         surfaces: surfaceCounts(surfaces),
         floorY: surfaces.floor.y === undefined ? null : Math.round(surfaces.floor.y * 1000) / 1000,
         reticleOn: reticleSurface?.text ?? null,
+        recovery: care.snapshot().phase,
+        cause: care.snapshot().cause,
+        lightScale: Math.round(lastLight.scale * 100) / 100,
+        lightRaw: lastLight.raw === undefined ? null : Math.round(lastLight.raw * 1000) / 1000,
+        idleS: care.snapshot().idleS,
+        battery: signals.battery() ?? null,
+        pressure: signals.pressure() ?? null,
+        screenHeld: signals.screenHeld(),
       }),
+      /** Forced conditions for desktop tests of the recovery, move and idle flows (7.2). */
+      simulate: {
+        loss: (ms: number, tracking: 'lost' | 'limited' = 'lost') => {
+          simLoss = { untilMs: performance.now() + ms, tracking };
+        },
+        anchorMove: (d: Vec3) => {
+          simAnchorOffset = [
+            simAnchorOffset[0] + d[0],
+            simAnchorOffset[1] + d[1],
+            simAnchorOffset[2] + d[2],
+          ];
+          if (lastRawAnchor) host.onAnchorPose(lastRawAnchor);
+        },
+        idleFor: (ms: number) => care.idleFor(ms),
+      },
       /** Field counters while scanning: hit and candidate changes, snap offsets in metres. */
       diagnostics: () => ({
         hitChanges: diag.hitChanges,
