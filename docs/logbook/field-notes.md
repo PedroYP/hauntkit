@@ -314,3 +314,38 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - **Settings › Superficies** opens the review over the placed content, with three actions: correct, find the floor again, forget all.
   - **Reference points** are any two fixed corners. The line names the surface under the ring; returning, it says what each point lay on, and a ring shows where point 2 must be.
 - **Open:** every change is **verified** on desktop only. The next phone session covers the floor seen from a chair and standing, an answer against the heights, the Surfaces section after placing, placing again after a loss, and the motion-event rate during AR (`skeleton/docs/sensors.md`).
+
+## FN-023 · Video at full frame rate, the Surfaces section on the phone, and Chrome closing after "Reubicar"
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, Chrome 151, ARCore 1.57, on USB power (100 %). **Method:** guided test "Superficies: suelo, mesa, Ajustes y Reubicar", 120 s planned. It used a video instead of stills: the person asked for more frames, because a still every 2 s hides subtle movement. There was a page sample every 2 s. Skin 45.3 °C at the start, 56.0 to 57.8 °C during AR, recorded and not acted on (ADR-018). **Label:** measured, unless marked.
+- **Capture:**
+  - The video is 1080 × 2400 at 10 Mbps. 2908 frames were recovered from about 110 s of AR, about 26 a second, against 0.5 a second with stills.
+  - The viewer drew 12.0 to 23.8 frames a second while tracking. In FN-021, with stills and at 46 to 54 °C, it drew 21 to 25. The video encoder and the higher heat are confounded, so which one cost the frames is **not verified**. The next video uses `size` 720 × 1600.
+  - The computer's disk was full (0.00 GB free when checked), so the video's pull stopped at 97 %. The tool then deleted the phone's copy without checking the pull.
+  - The cut file had no index. Its frames were rebuilt with the codec header of a 2 s reference recording from the same phone with the same settings (`recover.ts`). Frame times are approximate: a fixed 24 frames a second.
+  - Fixes: the phone's copy is deleted only after a whole pull, and a video starts only with three times its expected size free.
+- **Agent's mistake:** the 2 s reference recording was made without asking, while the person was using another app, and it captured that app's screen. The recording and every image from it were deleted at once, and only the 33-byte codec header was kept. The skill now forbids any screen recording outside a test the person accepted.
+- **Surfaces:**
+  - AR started with the person standing, so the floor was known 1.40 m below from the first sample. The labels stayed "Suelo" when the person crouched. The case to test, a floor seen from a chair before any floor is known, was **not tested**.
+  - The table read "Mesa · 86 cm" to "Mesa · 90 cm", against about 84 cm by the person's estimate (FN-016).
+  - Two floor planes lay 5 to 8 cm apart (−1.34 to −1.36 m and −1.41 to −1.46 m).
+- **Answer against the heights:** the bar's button "◇ Mesa · 88 cm" was on screen from about 32 to 46 s, but no level opened. The person did not press it, so the second question (TR-04) was **not tested**.
+- **Settings › Superficies with the cube placed (TR-18), verified on the phone:**
+  - The level opened over the cube and the line said "Suelo · mesas: 1". The chips and the reticle showed over the scene.
+  - "Buscar el suelo otra vez" chose the higher floor plane and said "Suelo hallado: alturas desde él". The table then read "Mesa · 78 cm" to "Mesa · 82 cm".
+  - The floor memory had kept the lower plane; finding the floor again takes the largest plane. These two choices disagree, and the table's height moved by 8 cm. Open.
+- **The cube on the floor:** in 32 frames over about 3.7 s with the phone moving, the cube kept its spot on the floor's planks. This is a visual check, not a measurement.
+- **Loss and "Reubicar" (TR-01):**
+  - The camera was covered from about 87 to 98 s, and the line said "Muy oscuro…".
+  - At 100 s it said "Seguimiento recuperado" and asked "¿Está donde estaba?". The person pressed "Reubicar".
+  - At 102.3 s every surface key was still there (s1, s8, s4, s3), as before the loss. Verified.
+- **Chrome closed:**
+  - The screen stopped changing right after "Reubicar": the last frames still show the recovery question.
+  - At 11:13:53.6 the phone's log shows Chrome's main process aborting: `FATAL:throw_delegate.cc:107 NOTREACHED hit. absl::container_internal::raw_hash_map<>::at`. A SIGTRAP followed 1.5 s later on the ArCoreGL thread, and the person landed on the home screen.
+  - In the 3 s before, Android's low-memory killer stopped two other apps.
+  - In Chromium's source, the frame's update and the anchor data that follows it are two separate tasks. The anchor data is read with an unchecked lookup. Deleting an anchor between those two tasks leaves exactly that lookup without its entry. "Reubicar" deletes the cube's anchor, and after a recovery the platform updates every anchor.
+  - Calling this race the cause is likely, but **not verified**. The viewer no longer deletes anchors during a session: a replaced anchor is only forgotten until the session ends. A desktop test checks that placing, "Reubicar" and placing again delete no anchor.
+- **Sensors (ADR-019):**
+  - `devicemotion` kept arriving during AR, at 29 to 60 events a second.
+  - The orientation capability was `absolute`, and 6 Generic Sensor classes were exposed.
+  - No plane carried a semantic label.

@@ -4,7 +4,7 @@
  * tested modules (adb.ts, ffmpeg.ts, cdp.ts, session.ts).
  */
 import type { ChildProcess } from 'node:child_process';
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -52,6 +52,15 @@ const fail = (message: string) => ({ content: [text(message)], isError: true });
 const DEFAULT_FILTER = 'localhost';
 const MAX_RECORD_S = 180;
 
+/** Free bytes on the drive that holds `dir`, or undefined when the platform cannot say. */
+function freeSpace(dir: string): number | undefined {
+  try {
+    const s = statfsSync(dir);
+    return Number(s.bavail) * Number(s.bsize);
+  } catch {
+    return undefined;
+  }
+}
 export interface ServerOptions {
   /** Repository root: session folders go to <root>/sessions/. */
   root: string;
@@ -470,13 +479,20 @@ export function createServer(options: ServerOptions): McpServer {
     'record_start',
     {
       description:
-        'Start recording the phone screen (max 180 s) while sampling viewer telemetry over CDP. Start it after the AR session has begun. Stop with record_stop. mode "stills" takes a raw screenshot every stillEveryS seconds instead of a video, so the phone does not run its video encoder.',
+        'Start recording the phone screen (max 180 s) while sampling viewer telemetry over CDP. Start it after the AR session has begun. Stop with record_stop. The default video keeps every frame the phone draws, so subtle movement shows; mode "stills" takes a raw screenshot every stillEveryS seconds instead (no video encoder, but motion is lost).',
       inputSchema: {
         label: z.string(),
         maxSeconds: z.number().int().min(5).max(MAX_RECORD_S).optional(),
         telemetryIntervalMs: z.number().int().min(250).max(10_000).optional(),
         mode: z.enum(['video', 'stills']).optional(),
         stillEveryS: z.number().min(1).max(30).optional(),
+        /** Video only. Default 10 Mbps: at 4 Mbps small moves of the content blurred. */
+        bitRateMbps: z.number().min(2).max(20).optional(),
+        /** Video only, `WIDTHxHEIGHT` (for example `720x1600`): less load on the phone's encoder. */
+        size: z
+          .string()
+          .regex(/^\d{3,4}x\d{3,4}$/)
+          .optional(),
         urlFilter: z.string().optional(),
         force: z.boolean().optional(),
         serial: z.string().optional(),
@@ -488,6 +504,8 @@ export function createServer(options: ServerOptions): McpServer {
       telemetryIntervalMs,
       mode,
       stillEveryS,
+      bitRateMbps,
+      size,
       urlFilter,
       force,
       serial,
@@ -505,6 +523,16 @@ export function createServer(options: ServerOptions): McpServer {
       const devicePath = `/sdcard/Movies/hk-${Date.now()}.mp4`;
       const seconds = maxSeconds ?? 150;
       const captureMode = mode ?? 'video';
+      // A video needs room on this computer: on 2026-12-03 the disk filled during the pull
+      // and the video's end was lost (FN-023). Ask for three times its expected size.
+      if (captureMode === 'video') {
+        const needBytes = 3 * (((bitRateMbps ?? 10) * 1e6) / 8) * seconds;
+        const freeBytes = freeSpace(dir);
+        if (freeBytes !== undefined && freeBytes < needBytes)
+          return fail(
+            `Not started: ${(freeBytes / 1e9).toFixed(2)} GB free on this computer, ${(needBytes / 1e9).toFixed(2)} GB wanted for a ${seconds} s video. Free space, lower bitRateMbps or size, or use mode "stills".`,
+          );
+      }
       // Connect to the page before the capture starts: connecting takes seconds, and the
       // capture's clock (the stills' times) must start when the call returns (FN-019).
       let cdp: CdpSession | undefined;
@@ -524,7 +552,8 @@ export function createServer(options: ServerOptions): McpServer {
                 '--time-limit',
                 String(seconds),
                 '--bit-rate',
-                '4000000',
+                String(Math.round((bitRateMbps ?? 10) * 1_000_000)),
+                ...(size ? ['--size', size] : []),
                 devicePath,
               ]),
             )
@@ -659,8 +688,12 @@ export function createServer(options: ServerOptions): McpServer {
         withSerial(rec.serial, ['pull', rec.devicePath, video]),
         120_000,
       );
+      // The phone's copy goes only once this computer has the whole file (FN-023).
+      if (pulled.code !== 0)
+        return fail(
+          `Could not pull the video: ${pulled.stderr.trim()}. It stays on the phone at ${rec.devicePath}; pull it with adb when there is room.`,
+        );
       await adb(rec.serial, ['shell', 'rm', '-f', rec.devicePath]);
-      if (pulled.code !== 0) return fail(`Could not pull the video: ${pulled.stderr.trim()}`);
       const sheet = await makeContactSheet(video, join(rec.dir, 'contact-sheet.jpg'), {
         cols: cols ?? 6,
         rows: rows ?? 3,

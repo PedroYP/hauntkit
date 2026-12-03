@@ -160,6 +160,21 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
   await page.mouse.click(196, 300);
   await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
 
+  // Anchors are never deleted during the session: deleting one raced with Chrome's frame
+  // update and crashed Chrome on the phone (FN-023). Count calls from here on.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      XRAnchor: { prototype: { delete(): void } };
+      __hkAnchorDeletes: number;
+    };
+    const original = w.XRAnchor.prototype.delete;
+    w.__hkAnchorDeletes = 0;
+    w.XRAnchor.prototype.delete = function (this: unknown) {
+      w.__hkAnchorDeletes += 1;
+      original.call(this);
+    };
+  });
+
   // Place again ("Reubicar"): back to scanning with every surface and the correction still there.
   await page.locator('[data-hk-button="hk-reset"]').click();
   await page.locator('.hk-level .hk-button--danger', { hasText: 'Place again' }).click();
@@ -176,6 +191,12 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
   await page.mouse.click(196, 300);
   await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
   await expect(page.locator('.hk-chip:not([hidden])')).toHaveCount(0);
+  // Placed twice with one reset in between, and no anchor deleted (FN-023).
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __hkAnchorDeletes: number }).__hkAnchorDeletes,
+    ),
+  ).toBe(0);
   await page.locator('[data-hk-button="hello-settings"]').click();
   await page.locator('.hk-level .hk-button--submenu', { hasText: 'Surfaces' }).click();
   await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');

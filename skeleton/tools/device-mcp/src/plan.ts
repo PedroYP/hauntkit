@@ -59,15 +59,23 @@ export const planSchema = z
     /** Language of the brief: "es" or "en". */
     lang: z.enum(['es', 'en']).default('es'),
     /**
-     * How the screen is captured: a video, or a still every `everyS` seconds,
-     * which spares the phone the video encoder (FN-016).
+     * How the screen is captured: a video of every frame the phone draws (the default;
+     * the team asked for it so that subtle movement shows, FN-023), or a still every
+     * `everyS` seconds, which spares the phone the video encoder (FN-016) but misses motion.
      */
     capture: z
       .object({
         mode: z.enum(['video', 'stills']).default('video'),
         everyS: z.number().min(1).max(30).default(3),
+        /** Video bit rate: the camera image is noisy, and 4 Mbps blurred small moves. */
+        bitRateMbps: z.number().min(2).max(20).default(10),
+        /** Video size `WIDTHxHEIGHT`; smaller is less load on the phone's encoder (FN-023). */
+        size: z
+          .string()
+          .regex(/^\d{3,4}x\d{3,4}$/)
+          .optional(),
       })
-      .default({ mode: 'video', everyS: 3 }),
+      .default({ mode: 'video', everyS: 3, bitRateMbps: 10 }),
   })
   .superRefine((plan, ctx) => {
     plan.steps.forEach((s, i) => {

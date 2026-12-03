@@ -203,6 +203,8 @@ try {
     telemetryIntervalMs: 1000,
     mode: plan.capture.mode,
     stillEveryS: plan.capture.everyS,
+    bitRateMbps: plan.capture.bitRateMbps,
+    ...(plan.capture.size ? { size: plan.capture.size } : {}),
   });
   sessionDir = /into (\S+)\./.exec(rec)?.[1];
   recording = true;

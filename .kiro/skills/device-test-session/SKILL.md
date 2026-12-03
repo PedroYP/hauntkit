@@ -45,7 +45,7 @@ The person may not be looking at the phone or at the chat when a test begins (FN
    - `title` and `purpose`, in the person's language;
    - `url`;
    - `recordSeconds` (at most 170; keep it at 60 or less on a phone that heats quickly, FN-016);
-   - `capture`: `{ "mode": "video" }` (default) or `{ "mode": "stills", "everyS": 3 }`, a raw screenshot every few seconds, which spares the phone the video encoder (whether it heats the phone less is **not verified** yet);
+   - `capture`: `{ "mode": "video" }` (default, 10 Mbps; `bitRateMbps` from 2 to 20; `size` such as `"720x1600"` halves the pixels the phone encodes). **Use video for every test of AR behaviour**: the team asked for it, because a still every 2 s hides subtle movement (FN-023). `{ "mode": "stills", "everyS": 3 }` takes a raw screenshot every few seconds instead; use it only when the person asks for it;
    - `steps`, each with `atS` and `say`, the instruction shown on the phone at that second, in the bar's line; set `stepShowS` (for example 4) when the test watches that line itself, such as the recovery strip, so the instruction does not cover it;
    - optional `sample` (a page expression read every few seconds);
    - `heat`: `record` (default: temperatures are logged, shown in the dialog and marked in `summary.json` when they pass `maxSkinC` (43) and `stopSkinC` (49), and the test goes on) or `stop` (the old behaviour: refuse above `maxSkinC`, wait up to `coolWaitS`, stop at `stopSkinC`).
@@ -75,9 +75,10 @@ To ask at the end of the turn, mark a milestone: `node scripts/milestone.ts mark
 2. Start `record_start` **after** the AR session has begun (`stage` is `scanning`). Use 60 to 150 s and telemetry every 1000 ms. On the team's phone, skin temperature rose about 11 °C in 2 minutes of AR with recording while charging (FN-014), so keep recordings short.
 3. Guide the person through the route, one step at a time.
 4. Call `record_stop`. It returns a contact sheet of the whole recording, the telemetry file (stage, tracking, fps, loop p90, candidate, focus) and any focus changes.
-5. Read the telemetry next to the sheet. To look closer at a moment, call `contact_sheet` with `startS`/`endS`. Use `screenshot` with mode `page` for a full-resolution still of the page alone.
-6. Describe only the app under test. If the focus left Chrome during the recording, or a floating window covers part of the screen, ignore that content and do not describe it.
-7. **Undo every change a scripted check makes to the live page** before handing the phone back. Test targets (`ctx.ui.edge.track`), notices, language switches and extra levels stay in the page after the check ends and after Exit, and the person will read them as app behaviour (FN-011). Keep the function that `track` returns and call it, or reload the page (`cdp_eval` with `location.reload()`) and tell the person.
+5. If `record_stop` could not pull the video, it stays on the phone (the path is in the message): free space and pull it with adb. A video whose end was cut can be rebuilt with `skeleton/tools/device-mcp/src/recover.ts` and the codec header of another recording from the same phone with the same settings (FN-023). **Never record the phone's screen outside a test the person accepted**, not even a 2 s reference: it can capture another app (FN-023).
+6. Read the telemetry next to the sheet. To look closer at a moment, call `contact_sheet` with `startS`/`endS`: 48 tiles (8 × 6) over 4 s show 12 frames a second, enough to see content shake or drift. Use `screenshot` with mode `page` for a full-resolution still of the page alone.
+7. Describe only the app under test. If the focus left Chrome during the recording, or a floating window covers part of the screen, ignore that content and do not describe it.
+8. **Undo every change a scripted check makes to the live page** before handing the phone back. Test targets (`ctx.ui.edge.track`), notices, language switches and extra levels stay in the page after the check ends and after Exit, and the person will read them as app behaviour (FN-011). Keep the function that `track` returns and call it, or reload the page (`cdp_eval` with `location.reload()`) and tell the person.
 
 What to look for:
 

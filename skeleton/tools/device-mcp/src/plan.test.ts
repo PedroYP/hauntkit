@@ -56,9 +56,11 @@ describe('test plans', () => {
     for (const s of base.steps) expect(text).toContain(s.say);
     expect(text).toContain('Iniciar AR');
     const stills = parsePlan({ ...base, capture: { mode: 'stills', everyS: 4 } });
-    expect(stills.capture).toEqual({ mode: 'stills', everyS: 4 });
+    expect(stills.capture).toEqual({ mode: 'stills', everyS: 4, bitRateMbps: 10 });
+    // Video is the default, at 10 Mbps (FN-023).
+    expect(parsePlan(base).capture).toMatchObject({ mode: 'video', bitRateMbps: 10 });
     expect(briefText(stills)).toContain('una captura de pantalla cada 4 s');
-    expect(parsePlan(base).capture).toEqual({ mode: 'video', everyS: 3 });
+    expect(parsePlan(base).capture).toEqual({ mode: 'video', everyS: 3, bitRateMbps: 10 });
   });
 
   it('announces every step once, in order, never before its time', () => {

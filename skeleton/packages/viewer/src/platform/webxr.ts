@@ -80,6 +80,21 @@ type DepthSession = XRSession & {
 /** A live hit this close to the target anchors to the hit (it can follow the plane). */
 const HIT_REUSE_M = 0.1;
 
+/*
+ * Anchors are never deleted during a session (FN-023). On the team's phone Chrome 151
+ * aborted (`FATAL ... raw_hash_map<>::at`, then SIGTRAP on the ArCoreGL thread) seconds
+ * after "Reubicar" deleted the cube's anchor following a tracking loss, and the person
+ * was thrown to the home screen. In Chromium's source (read 2026-12-03,
+ * https://chromium.googlesource.com/chromium/src/+/main/device/vr/android/arcore/):
+ * `ArCoreGl::GetFrameData` runs `ArCoreImpl::Update` and posts `ProcessFrame` as a
+ * separate task, which calls `ArCoreAnchorManager::GetAnchorsData`; that function looks
+ * up every anchor updated this frame with an unchecked `at()`. `DetachAnchor` (our
+ * `XRAnchor.delete()`) can run between the two tasks and removes the anchor from the
+ * map but not from the updated set. That this race caused the crash is likely, **not
+ * verified**. A replaced anchor is therefore only forgotten; ARCore releases it when the
+ * session ends.
+ */
+
 function toPose(t: XRRigidTransform): Pose {
   return {
     position: [t.position.x, t.position.y, t.position.z],
@@ -105,6 +120,8 @@ export class WebXRAdapter implements PlatformAdapter {
   private placeRequested = false;
   private placeTarget: Candidate | undefined;
   private anchor: XRAnchor | undefined;
+  /** Replaced anchors, kept unread until the session ends (see above). */
+  private retired: XRAnchor[] = [];
   private readonly planeIds = new WeakMap<object, string>();
   private planeCounter = 0;
   private lastTimeMs = 0;
@@ -251,8 +268,7 @@ export class WebXRAdapter implements PlatformAdapter {
   clearPlacement(): void {
     this.placeRequested = false;
     this.placeTarget = undefined;
-    this.anchor?.delete();
-    this.anchor = undefined;
+    this.retire();
   }
 
   setDepthActive(on: boolean): void {
@@ -469,7 +485,7 @@ export class WebXRAdapter implements PlatformAdapter {
     if (this.caps?.anchors && create) {
       create.call(result).then(
         (anchor) => {
-          this.anchor?.delete();
+          this.retire();
           this.anchor = anchor;
           placeAt(true);
         },
@@ -507,12 +523,18 @@ export class WebXRAdapter implements PlatformAdapter {
       .call(frame, new XRRigidTransform({ x, y, z }, { x: qx, y: qy, z: qz, w: qw }), this.refSpace)
       .then(
         (anchor) => {
-          this.anchor?.delete();
+          this.retire();
           this.anchor = anchor;
           placeAt(true);
         },
         () => placeAt(false),
       );
+  }
+
+  /** Stops using the current anchor without deleting it (FN-023). */
+  private retire(): void {
+    if (this.anchor) this.retired.push(this.anchor);
+    this.anchor = undefined;
   }
 
   private cleanup(): void {
@@ -524,6 +546,8 @@ export class WebXRAdapter implements PlatformAdapter {
     this.depthActive = true;
     this.depthWanted = undefined;
     this.anchor = undefined;
+    // The session's end releases every anchor; only our references go.
+    this.retired = [];
     this.session = undefined;
     this.refSpace = undefined;
     this.caps = undefined;

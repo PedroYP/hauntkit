@@ -532,3 +532,35 @@ The person also asked for a review of every phone sensor the kit could use.
 **Evidence:** verified on desktop (properties S11 to S14; `surfaces.spec.ts`, `marks.spec.ts`, `layout.spec.ts`); measured (FN-022 counts). Every change is **not verified** on the phone yet.
 
 **Next.** A phone session for FN-022's open points and the combined place test, then T09's close and T10.
+
+## 2026-12-03 · T09 · Phone session for FN-022: video capture, Chrome closing after "Reubicar"
+
+**What happened.** The person asked for recordings with more frames than one still every 2 s, so that subtle movement shows. Guided tests now use video by default, at 10 Mbps (FN-023). The FN-022 test ran with it.
+
+**Findings (FN-023).**
+
+- **Verified on the phone:**
+  - Settings › Superficies works over the placed cube.
+  - "Buscar el suelo otra vez" re-measures every height and says so.
+  - Surfaces survive a 12 s loss and "Reubicar".
+- **Chrome's main process aborted** about 7 s after "Reubicar". The person landed on the home screen.
+  - Chromium's source shows a race between deleting an anchor and the frame's anchor data.
+  - The viewer no longer deletes anchors during a session.
+- **The video's end was lost:** the computer's disk was full, and the tool deleted the phone's copy without checking the pull. Both are fixed, and `recover.ts` rebuilt 2908 frames.
+- **Not tested:**
+  - the floor seen from a chair before any floor is known (AR started standing);
+  - the second question for an answer against the heights (the person did not press ◇).
+- **Open:** the floor memory keeps the lower of two floor planes 5 to 8 cm apart, while finding the floor again takes the larger one. The table's height moved by 8 cm.
+
+**Agent's mistake.** A 2 s reference recording, made without asking, captured another app on the phone. It was deleted at once, and the skill now forbids recordings outside an accepted test.
+
+**Numbers.**
+
+- Video: about 26 frames a second, against 0.5 with stills.
+- Viewer: 12 to 24 frames a second at 56 to 58 °C skin.
+- `devicemotion` during AR: 29 to 60 events a second.
+- Tests: 191 unit and property tests; the surfaces e2e test now also checks that no anchor is deleted.
+
+**Evidence:** measured (FN-023); verified (desktop tests for the anchor and capture fixes). That the anchor race caused the crash is **not verified**.
+
+**Next.** Another phone session: start AR seated, press ◇ on the table, and "Reubicar" after a loss again, with a 720 × 1600 video.
