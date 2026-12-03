@@ -451,3 +451,28 @@ The dev server had closed with the IDE; the next guided test asks for it. The in
 **Evidence:** verified (properties; `marks.spec.ts`: two marks added and one undone from the bar; a space saved from two aimed points, the page reloaded, the same points aimed again, and the mark back within 3 cm; no far target behind the room's walls). On the phone: **not verified** yet. The first guided test got no answer at the computer within 5 minutes, and nothing happened on the phone, as designed (ADR-016).
 
 **Next.** The two T09 phone tests: save, then return after a reload.
+
+## 2026-12-03 · T09 · First phone tests of marks and spaces
+
+**What happened.** Three guided tests and one that got no answer (FN-021).
+
+- **What people pressed.** At 8 s per step, the person reached for the surface button instead of Marks. The two tools shared the verb "marcar", and the floor read "¿Mesa?" from about 1 m. A tap on the scene with the Marks level open gave no answer.
+- **The flow works.** With slower steps, the person made 4 marks and saved a place, even after the USB link dropped mid-test.
+- **The check works.** Returning in a new page, two attempts with points 0.85 m and 1.42 m apart were refused against the saved 1.71 m.
+- **The weak point is the people, not the math.** The saved points were plain floor, so they could not be found again.
+
+**Decisions.** None new.
+
+**Fixes.**
+
+- a large surface well below the camera reads "¿Suelo?" without becoming floor evidence;
+- the correction now says "corregida";
+- a tap while a tool aims answers "Usa los botones de abajo";
+- returning, the second point shows the live distance from the first next to the saved one;
+- the guided runner waits out a dropped USB link.
+
+**Numbers.** 174 unit and property tests and 20 e2e tests passing. On the phone: 4 marks, a 1.71 m place, and mismatches of −86 and −29 cm refused.
+
+**Evidence:** measured (FN-021); verified (desktop tests for every fix). The return with recognisable points (the table's corners) is **not verified** yet: the combined test's window got no answer within 5 minutes, and nothing happened on the phone.
+
+**Next.** The combined test "Lugar: guardar y volver con la mesa", then T09's close and T10.
