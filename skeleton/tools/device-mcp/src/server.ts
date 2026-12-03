@@ -597,7 +597,7 @@ export function createServer(options: ServerOptions): McpServer {
       recording = rec;
       return ok(
         text(
-          `Recording "${label}" (${captureMode === 'video' ? 'video' : `a still every ${stillEveryS ?? 3} s`}) for up to ${seconds} s into ${rel(dir)}. Telemetry: ${rec.cdp ? 'on' : 'off (no matching tab)'}.`,
+          `Recording "${label}" (${captureMode === 'video' ? 'video' : `a still every ${stillEveryS ?? 3} s`}) for up to ${seconds} s into ${rel(dir)}. Telemetry: ${rec.cdp ? 'on' : 'off (no matching tab)'}. Capture clock: ${startedAtMs} ms.`,
         ),
       );
     },

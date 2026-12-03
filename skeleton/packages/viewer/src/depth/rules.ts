@@ -17,13 +17,18 @@ export const DEPTH = {
   bandFactor: 1.4,
   bandAddM: 0.01,
   bandMinM: 0.025,
-  bandMaxM: 0.2,
+  /**
+   * At most 12 cm: on the phone the band reached 20 cm, counting chair legs and boxes
+   * near the floor as floor noise, and a wide band also stops a hand above a table
+   * from hiding anything (FN-019).
+   */
+  bandMaxM: 0.12,
   /** Band until the noise has been measured. */
   bandDefaultM: 0.05,
   bandEveryMs: 500,
   bandMinPoints: 12,
   /** Points this close to the floor count as floor when measuring its noise. */
-  bandNearM: 0.3,
+  bandNearM: 0.1,
   occlusionFreshMs: 250,
   queryFreshMs: 800,
   /** Depth keeps running this long after the last query. */

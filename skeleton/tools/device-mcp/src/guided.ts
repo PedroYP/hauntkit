@@ -198,7 +198,10 @@ try {
   recording = true;
   log(rec);
 
-  const recStart = Date.now();
+  // Steps run on the capture's clock: record_start returns seconds after the capture
+  // began (it connects to the page first), and stills are stamped from that start (FN-019).
+  const clock = /Capture clock: (\d+) ms/.exec(rec)?.[1];
+  const recStart = clock ? Number(clock) : Date.now();
   const announced = new Set<number>();
   let lastSample = -Infinity;
   let lastHeat = Date.now();

@@ -354,3 +354,51 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (FN-018: heights, light scale, arrow and dock positions, step times); verified (property tests; e2e in the emulated room). Milestone M-011.
 
 **Next.** T08: depth and occlusion (optional module). Its first phone session also checks that tables hide the floor's fill and label.
+
+## 2026-12-03 · T08 · Depth and occlusion: the module, three phone attempts and their fixes
+
+**What was done.**
+
+- Spec `viewer-depth/` with properties D1 to D6, and an optional module, `createDepthModule()`:
+  - `depth/frame.ts`, `geometry.ts` and `rules.ts`, all pure: reading the CPU depth buffer at view coordinates, the view geometry, normals on a ring of neighbours (DepthLab, Algorithm 1), the bias towards the camera, the floor band, freshness and when depth should run.
+  - `depth/occlusion-pass.ts`: a full-screen pass, drawn first, that writes only depth. Real things closer than the content hide it.
+  - The WebXR adapter copies each CPU depth frame and pauses depth sensing whenever nothing uses it.
+- hello-ar lists depth as optional and has a "Detrás de lo real" toggle in its settings.
+- A desktop test injects a wall: at 0.5 m it hides the cube, at 3 m it does not.
+- Design rules TR-14 to TR-17.
+
+**Findings** (FN-019).
+
+- The first phone attempt failed: Chrome accepts `pauseDepthSensing()` only inside an XR frame, so the session ended and the app fell back to the 3D view. The guided runner took that for AR.
+- In the second attempt depth never ran: the quality tier was `low` from the start (49.7 °C), and the low tier paused depth without telling anyone.
+- In the third, depth ran (160 × 90, all points valid):
+  - Seen from below, the table edge cut the cube's base in buffer-sized steps, so occlusion lines up with the room.
+  - A hand in front did not hide the cube. Depth from motion is weak on moving objects without a time-of-flight sensor; that this is the cause is **not verified**.
+  - The table top's noise cut the cube's base.
+  - From below, the cube showed through the table top.
+  - The floor band grew to 20 cm.
+  - Depth cost about 6 fps for the first 10 s.
+- Fixes:
+  - pause and resume inside the XR frame;
+  - a notice when occlusion pauses for the tier, and `lowTier: 'keep'` (used by hello-ar);
+  - the band also covers the surface the content rests on, counts only points within 10 cm, and is at most 12 cm;
+  - table tops stay as depth-only surfaces after placement, with a desktop test that fails without them;
+  - steps run on the capture's clock;
+  - the runner survives failed page calls.
+- A property test found that one bad neighbour on a steep plane bent the ring normal by 5.5°; normals now drop outliers in two passes, and the counterexample stays as a fixed example.
+
+**The IDE closed by accident** during the e2e run of the uncommitted fixes. Afterwards the agent checked:
+
+- every job status file had finished;
+- no raw stills were left on disk;
+- the last phone session's folder was complete (27 stills, contact sheet, samples, summary);
+- the phone was back at the app's intro, with no AR session and no screen lock held;
+- the only processes left were other programs and the new IDE's own device server.
+
+The dev server had closed with the IDE; the next guided test asks for it. The interrupted checks were run again from the start.
+
+**Numbers.** 163 unit and property tests and 18 e2e tests (2 new for depth) on the desktop. On the phone: a 160 × 90 depth buffer, 100 % valid, at most 219 ms old.
+
+**Evidence:** measured (FN-019); verified (D1 to D6; `depth.spec.ts`: the injected wall, and the table top seen from below, which fails without the fix). On the phone, the fixes are **not verified** yet.
+
+**Next.** A phone re-check: the cube's base on the table, the view from below the table, and the depth under the screen centre while a hand is held still in front.

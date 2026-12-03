@@ -208,6 +208,8 @@ describe('geometry (D4, D5)', () => {
           expect(angleDeg(got, n)).toBeLessThan(2);
         },
       ),
+      // A steep plane with a bad neighbour: one 30° cut left a 5.5° error (job t08-b).
+      { examples: [[0.7943913857995, 0.7999999999999836, 0.5, 0.37398084350938776, 0.3, true]] },
     );
   });
 });

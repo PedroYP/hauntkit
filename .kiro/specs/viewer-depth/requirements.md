@@ -26,7 +26,7 @@ Task 8 adds an **optional module** that apps switch on: real things in front of 
 2.1 WHEN occlusion is on AND the depth frame is at most 250 ms old THE viewer SHALL hide virtual content wherever the real scene is closer to the camera.
 2.2 Real depth SHALL be pushed away from the camera by a bias of 2 cm + 2 % of the distance, at most 6 cm, so content resting on a surface is not cut by depth noise.
 2.3 Invalid depth (0) and depth beyond 6 m SHALL never hide content.
-2.4 WITH a known floor, depth points within the floor band SHALL never hide content: the band is 1.4 × the 75th percentile of the floor's depth noise + 1 cm, between 2.5 and 20 cm, measured at most every 0.5 s from at least 12 points near the floor; until measured it is 5 cm.
+2.4 Depth points within the band of the known floor, or of the surface the placed content rests on, SHALL never hide content: the band is 1.4 × the 75th percentile of those planes' depth noise + 1 cm, between 2.5 and 12 cm, measured at most every 0.5 s from at least 12 points within 10 cm of them; until measured it is 5 cm (FN-019).
 2.5 Depth older than 250 ms SHALL NOT hide anything (no occlusion is better than occlusion in the wrong place).
 
 ### 3. Queries
@@ -37,7 +37,7 @@ Task 8 adds an **optional module** that apps switch on: real things in front of 
 
 ### 4. Cost
 
-4.1 Depth sensing SHALL be paused while nothing uses it: before content is placed, when occlusion is off and no query was made in the last 2 s, and at the `low` quality tier. It SHALL resume when needed.
+4.1 Depth sensing SHALL be paused while nothing uses it: before content is placed, when occlusion is off and no query was made in the last 2 s, and at the `low` quality tier unless the app keeps it there (`lowTier: 'keep'`). It SHALL resume when needed; pause and resume SHALL be called inside an XR animation frame (FN-019). WHEN occlusion pauses for the tier THE line SHALL say so.
 
 ### 5. Diagnostics
 
@@ -47,7 +47,7 @@ Task 8 adds an **optional module** that apps switch on: real things in front of 
 ## Correctness properties
 
 - D1 Bias: always between 2 and 6 cm, never decreasing with distance.
-- D2 Floor band: always within [2.5, 20] cm, equal to the formula when it is inside, never decreasing when the noise grows.
+- D2 Floor band: always within [2.5, 12] cm, equal to the formula when it is inside, never decreasing when the noise grows.
 - D3 Sampling: an invalid or out-of-range point gives nothing; a valid one gives the buffer value times the factor, at the transformed coordinates.
 - D4 Geometry: projecting an unprojected point returns the same view coordinates and depth.
 - D5 Normals: on a synthetic plane the ring normal is within 2° of the plane's normal, has unit length and faces the camera, also with one outlier point.

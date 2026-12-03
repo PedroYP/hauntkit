@@ -43,7 +43,7 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | TR-12 | Quality steps down fast and up slowly                       | R8 in `tracking.test.ts`                             |
 | TR-13 | The screen stays on; an unused session ends                 | R9; `recovery.spec.ts`                               |
 | TR-14 | Real things in front hide content, with a bias              | D1, D4 in `depth.test.ts`; `depth.spec.ts`           |
-| TR-15 | The floor never cuts the content's base                     | D2 in `depth.test.ts`                                |
+| TR-15 | The floor and the support never cut the content's base      | D2 in `depth.test.ts`                                |
 | TR-16 | Old depth hides nothing; queries refuse to guess            | D3, D5, D6 in `depth.test.ts`                        |
 | TR-17 | Depth runs only while something uses it                     | `depth.test.ts`                                      |
 
@@ -153,7 +153,7 @@ Phone WebXR reports planes and hit-test results without labels. These rules turn
 
 ### TR-03 · Surfaces are shown with their type and their doubt
 
-- **Rule:** while scanning, the stable surfaces the content can be placed on are drawn faintly in their type's colour (at most 8, nearest first; 6 at medium quality and 3 at low, TR-12), and surfaces get a one-line chip: "Floor", "Table · 74 cm", "Wall", "Side". Without a known floor, a horizontal surface that is not a floor is shown as "Table?", and the chip is dashed. With a known floor, a surface 8 to 25 cm above it is "Floor?", not a table. At most 6 chips show, nearest first; a chip that would overlap a nearer one is skipped. When a surface's centre is out of view, its chip moves to a visible point of the surface, never under the reticle, and always fully on screen. A chip never sits under a table top, and a table hides the fills under it, because the floor extends under tables and nothing else hides it (FN-018). Chips are labels, not controls.
+- **Rule:** while scanning, the stable surfaces the content can be placed on are drawn faintly in their type's colour (at most 8, nearest first; 6 at medium quality and 3 at low, TR-12), and surfaces get a one-line chip: "Floor", "Table · 74 cm", "Wall", "Side". Without a known floor, a horizontal surface that is not a floor is shown as "Table?", and the chip is dashed. With a known floor, a surface 8 to 25 cm above it is "Floor?", not a table. At most 6 chips show, nearest first; a chip that would overlap a nearer one is skipped. When a surface's centre is out of view, its chip moves to a visible point of the surface, never under the reticle, and always fully on screen. A chip never sits under a table top, and a table hides the fills under it, because the floor extends under tables and nothing else hides it (FN-018). After placement the table tops stay as depth-only surfaces, so content on a table is hidden when seen from below it (FN-019, `depth.spec.ts`). Chips are labels, not controls.
 - **Why:** Nuernberger et al. (2016), p. 3 and pp. 8–9: showing which structure content will snap to, and snapping to it, cut the time to position content from 11.36 s to 4.45 s. Showing doubt is our rule: a guess presented as a fact is the silent error Mulloni et al. (2012, p. 2) describe.
 - **Enforced by:** `classifySurfaces` in [`surfaces/classify.ts`](../packages/viewer/src/surfaces/classify.ts) (floor: at least 1.0 m below the highest camera point, whatever its size since FN-017; wall ≥ 0.3 m²; no chip under 0.15 m²); [`ui/surface-overlay.ts`](../packages/viewer/src/ui/surface-overlay.ts) with `MAX_SURFACE_FILLS` in `app.ts`; [`ui/surface-chips.ts`](../packages/viewer/src/ui/surface-chips.ts) (`MAX_CHIPS`, overlap check, `pointer-events: none`).
 - **Verified by:** property S5; `surfaces.spec.ts` (chips shown in the emulated room, at most 6, none after placement). **Verified** on desktop; on the phone, see the T06 field note.
@@ -255,25 +255,25 @@ Depth is an optional module: an app adds `createDepthModule()` and lists `depth`
 - **Verified by:** D1 (bias within [2, 6] cm, never decreasing), D4 (view geometry round trip) and window depth growing with distance; `depth.spec.ts` (an injected wall at 0.5 m hides the cube, one at 3 m does not, and without depth the cube shows). **Verified** on desktop; on the phone, see the T08 field note.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds.
 
-### TR-15 · The floor never cuts the content's base
+### TR-15 · The floor and the support never cut the content's base
 
-- **Rule:** with a known floor, depth points within the floor band never hide content. The band is 1.4 × the 75th percentile of the floor's depth noise + 1 cm, between 2.5 and 20 cm, measured every 0.5 s from at least 12 depth points within 30 cm of the floor; until then, 5 cm.
+- **Rule:** depth points within the band of the floor, or of the surface the content rests on, never hide content. The band is 1.4 × the 75th percentile of those planes' depth noise + 1 cm, between 2.5 and 12 cm, measured every 0.5 s from at least 12 depth points within 10 cm of them; until then, 5 cm. (Until FN-019 the band covered only the floor, counted points within 30 cm and reached 20 cm.)
 - **Why:** depth maps are point samples, not surfaces (Du et al. 2020, p. 8): a noisy floor would bite into the bottom of everything standing on it. The floor is known exactly from its plane (TR-05), so near it the plane wins. The factor and limits are ours.
 - **Enforced by:** `floorBandM` in `depth/rules.ts`; `measureBand` in [`depth/module.ts`](../packages/viewer/src/depth/module.ts); the band test in the shader.
-- **Verified by:** D2 (band within [2.5, 20] cm, equal to the formula, growing with the noise). **Verified** as logic; on the phone, **not verified** yet.
+- **Verified by:** D2 (band within [2.5, 12] cm, equal to the formula, growing with the noise). **Verified** as logic. On the phone (FN-019) the table top's depth noise cut the cube's base before the support plane was added; the fix is **not verified** on the phone yet.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds.
 
 ### TR-16 · Old depth hides nothing, and queries refuse to guess
 
-- **Rule:** depth older than 250 ms does not hide anything. Depth queries (distance, world point, normal under a screen point) refuse frames older than 800 ms and invalid points. Normals come from a ring of 8 neighbours with outliers beyond 30° removed. Placement keeps using planes and hit-test, never raw depth.
-- **Why:** occlusion in the wrong place is worse than none: it reads as a bug or an instruction (Mulloni et al. 2012, p. 2). DepthLab estimates normals on a ring neighbourhood with outlier culling (Du et al. 2020, Algorithm 1, p. 6) and warns that depth maps do not represent surfaces (p. 8). The 250 ms, 800 ms, 8 points and 30° values are ours.
+- **Rule:** depth older than 250 ms does not hide anything. Depth queries (distance, world point, normal under a screen point) refuse frames older than 800 ms and invalid points. Normals come from a ring of 8 neighbours with outliers removed in two passes (beyond 30°, then beyond 10° of the cleaner mean). Placement keeps using planes and hit-test, never raw depth.
+- **Why:** occlusion in the wrong place is worse than none: it reads as a bug or an instruction (Mulloni et al. 2012, p. 2). DepthLab estimates normals on a ring neighbourhood with outlier culling (Du et al. 2020, Algorithm 1, p. 6) and warns that depth maps do not represent surfaces (p. 8). The 250 ms, 800 ms, 8 points, 30° and 10° values are ours; the second pass came from a counterexample of D5 (a steep plane with one bad neighbour gave 5.5°).
 - **Enforced by:** `isFresh` in `depth/rules.ts`; `ringNormal` in [`depth/geometry.ts`](../packages/viewer/src/depth/geometry.ts); the queries of `createDepthModule`.
 - **Verified by:** D3 (sampling: invalid and outside points give nothing), D5 (ring normal within 2° of a plane's normal, unit, facing the camera, also with an outlier) and D6 (freshness limits). **Verified** as logic.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds; Feedback.
 
 ### TR-17 · Depth runs only while something uses it
 
-- **Rule:** depth sensing starts paused. It runs while occlusion is on and content is placed at a tier above `low`, or for 2 s after a depth query; otherwise the viewer pauses it (`pauseDepthSensing`) and stops reading it. The module reports `off`, `unavailable`, `waiting` (the phone must move first), `ok` or `stale`.
+- **Rule:** depth sensing starts paused. It runs while occlusion is on and content is placed at a tier above `low` (or at any tier when the app chooses `lowTier: 'keep'`), or for 2 s after a depth query; otherwise the viewer pauses it (`pauseDepthSensing`, inside an XR frame, as Chrome requires) and stops reading it. When occlusion pauses for the tier, the line says so. The module reports `off`, `unavailable`, `waiting` (the phone must move first), `ok` or `stale`.
 - **Why:** the team's phone heats by about 10 °C in the first minute of AR (FN-016, FN-017), and depth from motion is extra work for ARCore. WebXR Depth Sensing lets a page pause it (https://immersive-web.github.io/depth-sensing/, read 2026-12-03). ARCore needs motion before depth is valid (https://developers.google.com/ar/develop/depth). The 2 s value is ours.
 - **Enforced by:** `depthWanted` and `depthStatus` in `depth/rules.ts`; `setDepthActive` in `platform/webxr.ts`.
 - **Verified by:** the status and activity test in `depth.test.ts`. **Verified** as logic; the power saved on the phone is **not verified**.

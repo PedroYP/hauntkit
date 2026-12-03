@@ -1,7 +1,10 @@
 /**
  * Faint fills for the surfaces the viewer understood (requirement 5.1), so
- * people see what was detected and how it was classified. Drawn only while
- * scanning; geometry is rebuilt only when a surface's published geometry changes.
+ * people see what was detected and how it was classified, and depth-only
+ * copies of table tops. Fills are drawn only while scanning; table occluders
+ * stay in every stage: a table hides what lies under it, for example the
+ * floor's fill (FN-018) or the cube seen from below the table (FN-019).
+ * Geometry is rebuilt only when a surface's published geometry changes.
  */
 import {
   BufferGeometry,
@@ -37,8 +40,12 @@ export interface OverlayItem {
 }
 
 export interface SurfaceOverlay {
+  /** The fills (shown while scanning). */
   readonly object: Group;
-  update(items: readonly OverlayItem[], visible: boolean): void;
+  /** Depth-only table tops (all stages). Add both groups to the scene. */
+  readonly occluders: Group;
+  /** Surfaces to keep; `fills` says whether their fills show. */
+  update(items: readonly OverlayItem[], fills: boolean): void;
   setColours(colours: Partial<Record<VisibleKind, string>>): void;
   dispose(): void;
 }
@@ -54,19 +61,24 @@ interface Entry {
 
 const LIFT_M = 0.003;
 /**
+ * Occluders sit 1 cm under the table top, so content resting on it (snapped to its
+ * height, TR-07) is never hidden from above, while from below the top hides it.
+ */
+const OCCLUDER_DROP_M = 0.01;
+/**
  * A growing plane is re-triangulated at most this often (the platform grows
  * planes almost every frame while scanning; FN-014).
  */
 const REBUILD_MIN_INTERVAL_MS = 250;
 
-function shapeOf(plane: PlaneObservation): ShapeGeometry {
+function shapeOf(plane: PlaneObservation, liftM = LIFT_M): ShapeGeometry {
   const shape = new Shape();
   plane.polygon.forEach(([x, z], i) => {
     // Shape space (x, y) → after rotateX(−π/2) → plane space (x, 0, −y).
     if (i === 0) shape.moveTo(x, -z);
     else shape.lineTo(x, -z);
   });
-  return new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, LIFT_M, 0);
+  return new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, liftM, 0);
 }
 
 function outlineOf(plane: PlaneObservation): BufferGeometry {
@@ -80,6 +92,8 @@ export function createSurfaceOverlay(): SurfaceOverlay {
   const root = new Group();
   root.name = 'hk-surface-overlay';
   root.visible = false;
+  const occluders = new Group();
+  occluders.name = 'hk-surface-occluders';
   const colours: Record<VisibleKind, Color> = {
     floor: new Color(SURFACE_COLOURS.floor),
     table: new Color(SURFACE_COLOURS.table),
@@ -91,25 +105,29 @@ export function createSurfaceOverlay(): SurfaceOverlay {
   const place = (e: Entry, plane: PlaneObservation): void => {
     const [x, y, z] = plane.pose.position;
     const [qx, qy, qz, qw] = plane.pose.orientation;
-    e.group.position.set(x, y, z);
-    e.group.quaternion.set(qx, qy, qz, qw);
+    for (const o of [e.group, e.occluder]) {
+      o.position.set(x, y, z);
+      o.quaternion.set(qx, qy, qz, qw);
+    }
   };
 
   const remove = (key: string, e: Entry): void => {
     root.remove(e.group);
+    occluders.remove(e.occluder);
     e.fill.geometry.dispose();
     e.fill.material.dispose();
     e.line.geometry.dispose();
     e.line.material.dispose();
+    e.occluder.geometry.dispose();
     e.occluder.material.dispose();
     entries.delete(key);
   };
 
   return {
     object: root,
-    update(items, visible) {
-      root.visible = visible;
-      if (!visible) return;
+    occluders,
+    update(items, fills) {
+      root.visible = fills;
       const keep = new Set(items.map((i) => i.key));
       for (const [key, e] of entries) if (!keep.has(key)) remove(key, e);
       for (const item of items) {
@@ -127,15 +145,16 @@ export function createSurfaceOverlay(): SurfaceOverlay {
             outlineOf(item.plane),
             new LineBasicMaterial({ transparent: true, depthWrite: false }),
           );
-          // Depth only, drawn in the opaque pass before every translucent fill.
+          // Depth only, drawn in the opaque pass before every fill and all content.
           const occluder = new Mesh(
-            fill.geometry,
+            shapeOf(item.plane, -OCCLUDER_DROP_M),
             new MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: DoubleSide }),
           );
           occluder.renderOrder = -1;
           const group = new Group();
-          group.add(occluder, fill, line);
+          group.add(fill, line);
           root.add(group);
+          occluders.add(occluder);
           e = { group, fill, line, occluder, version: item.version, builtMs: performance.now() };
           entries.set(item.key, e);
         } else if (
@@ -146,14 +165,13 @@ export function createSurfaceOverlay(): SurfaceOverlay {
           e.fill.geometry = shapeOf(item.plane);
           e.line.geometry.dispose();
           e.line.geometry = outlineOf(item.plane);
+          e.occluder.geometry.dispose();
+          e.occluder.geometry = shapeOf(item.plane, -OCCLUDER_DROP_M);
           e.version = item.version;
           e.builtMs = performance.now();
         }
         place(e, item.plane);
-        // A table hides what lies under it: without depth, the floor's fill showed
-        // through the table top on the phone (FN-017).
         e.occluder.visible = item.kind === 'table';
-        e.occluder.geometry = e.fill.geometry;
         const colour = colours[item.kind];
         e.fill.material.color.copy(colour);
         e.fill.material.opacity = item.doubt ? 0.1 : 0.18;
@@ -168,6 +186,7 @@ export function createSurfaceOverlay(): SurfaceOverlay {
     dispose() {
       for (const [key, e] of entries) remove(key, e);
       root.removeFromParent();
+      occluders.removeFromParent();
     },
   };
 }

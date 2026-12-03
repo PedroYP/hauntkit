@@ -103,9 +103,18 @@ export function ringNormal(
   if (normals.length < 2) return undefined;
   const mean = (list: readonly Vec3[]): Vec3 | undefined =>
     unit(list.reduce<Vec3>((s, n) => [s[0] + n[0], s[1] + n[1], s[2] + n[2]], [0, 0, 0]));
-  const first = mean(normals);
-  if (!first) return undefined;
-  const cosMax = Math.cos((outlierDeg * Math.PI) / 180);
-  const kept = normals.filter((n) => dot(n, first) >= cosMax);
-  return (kept.length >= 2 ? mean(kept) : undefined) ?? first;
+  // Two passes: a wide cut, then a narrow one around the cleaner mean. One bad
+  // neighbour spoils two adjacent normals; on a steep plane they can stay inside a
+  // single 30° cut and still pull the mean by 5° (found by property D5).
+  let current = mean(normals);
+  if (!current) return undefined;
+  for (const deg of [outlierDeg, outlierDeg / 3]) {
+    const cosMax = Math.cos((deg * Math.PI) / 180);
+    const ref: Vec3 = current;
+    const kept = normals.filter((n) => dot(n, ref) >= cosMax);
+    const next = kept.length >= 2 ? mean(kept) : undefined;
+    if (!next) break;
+    current = next;
+  }
+  return current;
 }

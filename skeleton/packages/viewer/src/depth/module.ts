@@ -5,6 +5,7 @@
  * the content's base, answers depth queries, and runs depth sensing only
  * while something uses it.
  */
+import { Vector3 } from 'three';
 import type { ARAppContext, ViewerModule } from '../app.ts';
 import type { Vec3 } from '../geometry.ts';
 import type { FrameInfo } from '../platform/adapter.ts';
@@ -82,21 +83,26 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
     return unprojectView(u, v, d, ctx.camera.projectionMatrix.elements);
   };
 
-  /** Floor noise: distances to the floor of depth points near it (2.4). */
-  const measureBand = (f: DepthFrame, floorY: number): void => {
-    if (!ctx) return;
+  /**
+   * Noise of the support planes (the floor, and the surface the content rests on):
+   * distances of depth points near them to the nearest one (2.4).
+   */
+  const measureBand = (f: DepthFrame, planes: readonly number[]): void => {
+    if (!ctx || planes.length === 0) return;
     const world = ctx.camera.matrixWorld.elements;
     const residuals: number[] = [];
     for (let i = 0; i < BAND_GRID; i += 1) {
       for (let j = 0; j < BAND_GRID; j += 1) {
         const p = viewPoint(f, (i + 0.5) / BAND_GRID, (j + 0.5) / BAND_GRID);
         if (!p) continue;
-        const r = transformPoint(world, p)[1] - floorY;
-        if (Math.abs(r) <= DEPTH.bandNearM) residuals.push(r);
+        const y = transformPoint(world, p)[1];
+        const r = Math.min(...planes.map((h) => Math.abs(y - h)));
+        if (r <= DEPTH.bandNearM) residuals.push(r);
       }
     }
     band = floorBandM(residuals) ?? band;
   };
+  const supportWorld = new Vector3();
 
   const module: DepthModule = {
     id: DEPTH_MODULE_ID,
@@ -116,11 +122,16 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
         pass?.setDepth(metres, incoming.width, incoming.height, incoming.uvTransform);
       }
       const floorY = c.floorY();
-      if (latest && floorY !== undefined && nowMs - lastBandMs >= DEPTH.bandEveryMs) {
+      // The surface the content rests on gets the same band as the floor: on the phone,
+      // depth noise of the table top cut the cube's base (FN-019).
+      const supportY = c.placed() ? c.content.getWorldPosition(supportWorld).y : undefined;
+      const planes = [floorY, supportY].filter((y): y is number => y !== undefined);
+      if (latest && planes.length > 0 && nowMs - lastBandMs >= DEPTH.bandEveryMs) {
         lastBandMs = nowMs;
-        measureBand(latest, floorY);
+        measureBand(latest, planes);
       }
       pass?.setFloor(floorY, band);
+      pass?.setSupport(supportY);
 
       const tier = lowTier === 'keep' && c.tier() === 'low' ? 'medium' : c.tier();
       const next = depthWanted({

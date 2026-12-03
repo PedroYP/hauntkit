@@ -68,6 +68,81 @@ function cubePixel(page: Page, distanceM: number | null): Promise<PixelResult> {
 const distance = (a: number[], b: number[]): number =>
   Math.hypot(...a.map((v, i) => v - (b[i] ?? 0)));
 
+test('seen from below, a table top hides the cube resting on it (FN-019)', async ({ page }) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __hk: { state(): { placed: boolean } } }).__hk.state().placed,
+      ),
+    )
+    .toBe(true);
+  // The simulated table must be a stable, classified surface first (TR-01: 1 s).
+  await page.waitForTimeout(1500);
+  const read = await page.evaluate(() => {
+    interface O {
+      visible: boolean;
+      position: { set(x: number, y: number, z: number): void };
+      lookAt(x: number, y: number, z: number): void;
+      updateMatrixWorld(): void;
+    }
+    const hk = (
+      window as unknown as {
+        __hk: {
+          ctx: {
+            renderer: {
+              render(s: unknown, c: unknown): void;
+              getContext(): WebGL2RenderingContext;
+            };
+            scene: { getObjectByName(n: string): O | undefined };
+            camera: O & { updateProjectionMatrix(): void };
+          };
+        };
+      }
+    ).__hk;
+    const { renderer, scene, camera } = hk.ctx;
+    // Without the preview's own table mesh, only the viewer's table occluder can hide the cube.
+    const env = scene.getObjectByName('hk-preview-environment');
+    const occluders = scene.getObjectByName('hk-surface-occluders');
+    if (!env || !occluders) return null;
+    env.visible = false;
+    // Below the table, looking up at the cube on its top (0.75 m).
+    camera.position.set(0.2, 0.35, 0.9);
+    camera.lookAt(0, 0.8, 0);
+    camera.updateMatrixWorld();
+    const gl = renderer.getContext();
+    const pixel = (): number[] => {
+      renderer.render(scene, camera);
+      const buf = new Uint8Array(4);
+      // The cube's centre lies on the view axis: the middle of the drawing buffer.
+      gl.readPixels(
+        Math.round(gl.drawingBufferWidth / 2),
+        Math.round(gl.drawingBufferHeight / 2),
+        1,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        buf,
+      );
+      return Array.from(buf.slice(0, 3));
+    };
+    const hidden = pixel();
+    occluders.visible = false;
+    const shown = pixel();
+    occluders.visible = true;
+    env.visible = true;
+    return { hidden, shown };
+  });
+  expect(read).not.toBeNull();
+  if (!read) return;
+  const gap = Math.hypot(...read.hidden.map((v, i) => v - (read.shown[i] ?? 0)));
+  expect(
+    gap,
+    `with occluder ${read.hidden.join(',')}, without ${read.shown.join(',')}`,
+  ).toBeGreaterThan(60);
+});
+
 test('depth: a real wall in front hides the cube, one behind it does not', async ({ page }) => {
   await page.goto('/?preview&lang=en');
   await page.locator('.hk-button--primary').click();

@@ -366,7 +366,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   scene.add(reticle.object);
   const surfaceOverlay = createSurfaceOverlay();
   surfaceOverlay.setColours({ floor: theme.accent });
-  scene.add(surfaceOverlay.object);
+  scene.add(surfaceOverlay.object, surfaceOverlay.occluders);
 
   const overlay = document.createElement('div');
   overlay.className = 'hk-overlay';
@@ -874,6 +874,26 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           true,
         );
         chips.update(camera, chipItems, true);
+      } else if (posed && surfaces.classified.length > 0) {
+        // After placement only the table tops stay, depth-only: seen from below the
+        // table, the top hides content resting on it (FN-019).
+        const byKey = new Map(surfaces.tracker.surfaces.map((s) => [s.key, s]));
+        const tables: OverlayItem[] = surfaces.classified.flatMap((c) => {
+          const s = byKey.get(c.key);
+          return s && c.kind === 'table' && c.orientation === 'horizontal'
+            ? [
+                {
+                  key: c.key,
+                  kind: 'table' as const,
+                  doubt: c.doubt,
+                  plane: s.published,
+                  version: s.version,
+                },
+              ]
+            : [];
+        });
+        surfaceOverlay.update(tables, false);
+        chips.update(camera, [], false);
       } else {
         surfaceOverlay.update([], false);
         chips.update(camera, [], false);

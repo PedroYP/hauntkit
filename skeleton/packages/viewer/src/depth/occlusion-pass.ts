@@ -33,6 +33,8 @@ uniform mat4 uProjection;
 uniform mat4 uCameraWorld;
 uniform float uHasFloor;
 uniform float uFloorY;
+uniform float uHasSupport;
+uniform float uSupportY;
 uniform float uBand;
 uniform float uMaxM;
 uniform float uBiasBase;
@@ -46,12 +48,14 @@ void main() {
   if (buv.x < 0.0 || buv.x > 1.0 || buv.y < 0.0 || buv.y > 1.0) discard;
   float d = texture2D(uDepth, buv).r;
   if (d <= 0.0 || d > uMaxM) discard;
-  if (uHasFloor > 0.5) {
+  if (uHasFloor > 0.5 || uHasSupport > 0.5) {
     vec2 ndc = vUv * 2.0 - 1.0;
     float x = (ndc.x + uProjection[2][0]) * d / uProjection[0][0];
     float y = (ndc.y + uProjection[2][1]) * d / uProjection[1][1];
     vec4 world = uCameraWorld * vec4(x, y, -d, 1.0);
-    if (abs(world.y - uFloorY) < uBand) discard;
+    // Near the floor or the surface the content rests on, the plane wins over depth.
+    if (uHasFloor > 0.5 && abs(world.y - uFloorY) < uBand) discard;
+    if (uHasSupport > 0.5 && abs(world.y - uSupportY) < uBand) discard;
   }
   float db = d + min(uBiasMax, uBiasBase + uBiasPer * d);
   float ndcZ = (uProjection[2][2] * -db + uProjection[3][2]) / db;
@@ -70,6 +74,8 @@ export interface OcclusionPass {
   ): void;
   /** The known floor and its band; undefined floor turns the band off. */
   setFloor(floorY: number | undefined, bandM: number): void;
+  /** Height of the surface the content rests on (same band); undefined: none. */
+  setSupport(y: number | undefined): void;
   setEnabled(on: boolean): void;
   dispose(): void;
 }
@@ -95,6 +101,8 @@ export function createOcclusionPass(): OcclusionPass {
       uCameraWorld: { value: new Matrix4() },
       uHasFloor: { value: 0 },
       uFloorY: { value: 0 },
+      uHasSupport: { value: 0 },
+      uSupportY: { value: 0 },
       uBand: { value: DEPTH.bandDefaultM },
       uMaxM: { value: DEPTH.maxOccluderM },
       uBiasBase: { value: DEPTH.biasBaseM },
@@ -136,6 +144,11 @@ export function createOcclusionPass(): OcclusionPass {
       if (u.uHasFloor) u.uHasFloor.value = floorY === undefined ? 0 : 1;
       if (u.uFloorY) u.uFloorY.value = floorY ?? 0;
       if (u.uBand) u.uBand.value = bandM;
+    },
+    setSupport(y) {
+      const u = material.uniforms;
+      if (u.uHasSupport) u.uHasSupport.value = y === undefined ? 0 : 1;
+      if (u.uSupportY) u.uSupportY.value = y ?? 0;
     },
     setEnabled(on) {
       mesh.visible = on;
