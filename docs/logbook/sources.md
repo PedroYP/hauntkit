@@ -43,7 +43,8 @@ _Experiences with the Impact of Tracking Technology in Mobile Augmented Reality 
 _Guidance and surroundings awareness in outdoor handheld augmented reality._ PLOS ONE 15(3): e0230518. https://doi.org/10.1371/journal.pone.0230518
 
 - Compared a map, an image preview of the next point and an arrow; their usefulness depended on distance and GPS accuracy (p. 1). Participants looked at the screen 86 ± 7.8 % of the time, and no aid could be shown to make the app safer (p. 10).
-- **Applied:** street mode by stops (ADR-006); the recovery strip shows the last good frame as a reference image when camera access is granted.
+- Results: the semi-transparent image preview cut the time to find the points (ANOVA F(1, 36) = 26.904, p < 0.0001, partial η² = 0.427); the arrow had no significant effect (F(1, 36) = 0.326, p = 0.572).
+- **Applied:** street mode by stops (ADR-006). A reference image in the recovery strip was considered and not built (ADR-017, no camera access for now); a reference photo for saved places is proposed in ADR-023.
 
 ### Labrie, Cheng (2020)
 
@@ -104,6 +105,13 @@ _DepthLab: Real-time 3D Interaction with Depth Maps for Mobile Augmented Reality
 - Organises 39 geometry-aware AR features by depth representation: point depth, surfaces, dense depth (p. 2). Normal estimation averages over a ring neighbourhood and culls outliers (Algorithm 1, p. 6). "Depth maps do not represent surfaces, but rather point samples of distances" and are unsuitable for collision normals from arbitrary directions (p. 8).
 - **Applied:** the depth module exposes operations per developer task (distance, point and normal under a screen point, and occlusion); normals use a ring of neighbours with outliers removed (TR-16); resting contact uses analytic planes, never raw depth, and near the floor the plane wins over depth (TR-15).
 
+### Bae, Agarwala, Durand (2010)
+
+_Computational Rephotography._ ACM Transactions on Graphics 29(3), article 24. https://doi.org/10.1145/1805964.1805968
+
+- Guides a person back to the viewpoint of a reference photo with computed arrows rather than by matching an overlay by eye.
+- **Applied:** ADR-023 (a reference photo helps find a saved place; precision comes from the aligner, not from matching a ghost image).
+
 ## 3. Classic interface heuristics
 
 - Mandel, T. (1997). _The Elements of User Interface Design._ Wiley. Three golden rules: place users in control, reduce memory load, make the interface consistent.
@@ -123,6 +131,8 @@ _DepthLab: Real-time 3D Interaction with Depth Maps for Mobile Augmented Reality
 - Chrome for Developers, Generic Sensor API: https://developer.chrome.com/docs/capabilities/web-apis/generic-sensor (read 2026-12-03). Motion classes (`Accelerometer`, `Gyroscope`, `LinearAccelerationSensor`, `GravitySensor`, both orientation sensors) are available; `Magnetometer` and `AmbientLightSensor` sit behind a Chromium flag; readings reach only a visible page. **Applied:** `sensorSupport` and `orientationKind` in `platform/device.ts`; ADR-019.
 - W3C, WebXR DOM Overlays Module Level 1: https://www.w3.org/TR/webxr-dom-overlays-1/ (read 2026-12-02). Section 2.1: cancelling `beforexrselect` suppresses `selectstart`, `selectend` and `select`; DOM events such as `pointerdown` can arrive before or after it. **Applied:** UI-10 cancels the event and adds a 700 ms guard for the other order.
 - Nielsen Norman Group, AR UX guidelines: https://www.nngroup.com/articles/ar-ux-guidelines/
+- WebXR Raw Camera Access Module: https://immersive-web.github.io/raw-camera-access/ (read 2026-12-03). The camera image exists only inside the animation frame; section 5 asks apps not to request it if other means suffice. A known Chrome 147+ crash with camera access and projection layers on Android: https://github.com/mrdoob/three.js/issues/33404 (read 2026-12-03). **Applied:** ADR-019, ADR-023.
+- MDN, BarcodeDetector: https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector (read 2026-12-03); Chrome for Developers, Shape Detection API: https://developer.chrome.com/docs/capabilities/shape-detection (barcode detection shipped in Chrome 83). Returns the decoded value and the four corners in image coordinates. **Applied:** ADR-023 (proposed card detection).
 - Hoober, S. (2013). _How Do Users Really Hold Mobile Devices?_ UXmatters. https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php (read 2026-12-03). 1,333 observations; of the people touching the screen, 49 % used one hand (67 % of them the right thumb, 33 % the left), 36 % cradled the phone and 15 % used both hands; grips change every few seconds, so handedness cannot be assumed. **Applied:** UI-11 and ADR-022 (pinned controls in the bottom bar, never in a top corner).
 - Google ARCore, `TrackingFailureReason`: https://developers.google.com/ar/reference/java/com/google/ar/core/TrackingFailureReason (read 2026-12-03). Five reasons with advice: bad state (no user action helps), camera unavailable (another app), excessive motion ("move the device more slowly"), insufficient features ("avoid blank walls and surfaces without detail"), insufficient light ("move to a more brightly lit area"; on Android 12 also a disabled camera). **Applied:** the causes and actions of the recovery strip (TR-08), inferred because WebXR does not pass them on.
 - W3C, WebXR Device API: https://www.w3.org/TR/webxr/ (read 2026-12-03). `emulatedPosition` marks a position that is estimated; `visibilityState` `visible-blurred` means the imagery may be seen but is not the focus and input is not processed. **Applied:** an estimated pose is not trusted (TR-09); a session that is not visible gives the cause `hidden` (TR-08).
