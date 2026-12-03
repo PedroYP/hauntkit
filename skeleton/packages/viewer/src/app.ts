@@ -77,6 +77,8 @@ import {
   type PreviewReason,
 } from './platform/select.ts';
 import { WebXRAdapter } from './platform/webxr.ts';
+import { farHit, farWords, type FarHit } from './places/far.ts';
+export { farWords } from './places/far.ts';
 import { createDeviceSignals } from './platform/device.ts';
 import {
   initialQuality,
@@ -89,7 +91,12 @@ import { createFrameStats } from './stats.ts';
 import { IDLE } from './session/idle.ts';
 import { createCare, type LineText } from './tracking/care.ts';
 import { EMPTY_GRACE, graceCandidate, snapCandidate, type Snapped } from './surfaces/candidate.ts';
-import { FLOOR_RULES, type ClassifiedSurface } from './surfaces/classify.ts';
+import {
+  FLOOR_RULES,
+  REFLECTION,
+  seenThroughWall,
+  type ClassifiedSurface,
+} from './surfaces/classify.ts';
 import { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
 import { toWorld, type PlaneObservation } from './surfaces/observation.ts';
 import { pointsNotUnder, polygonCentroid } from './surfaces/polygon.ts';
@@ -119,9 +126,28 @@ export const MAX_SURFACE_FILLS = 8;
 
 export type { Stage } from './placement.ts';
 
+export type SurfaceWanted = 'horizontal' | 'vertical' | 'any';
+
+/** The reticle's target, for tools (T09). */
+export interface CandidateInfo {
+  position: Vec3;
+  orientation: 'horizontal' | 'vertical';
+  /** From far placement: the ray against the floor. */
+  far: boolean;
+  distanceM: number;
+  /** Far only: distance error from a 0.5° pitch error, metres. */
+  uncertaintyM?: number;
+  /** The kind of surface under the reticle, when known. */
+  surface?: 'floor' | 'table' | 'wall' | 'side';
+}
+
 export interface ViewerModule extends ModuleDescriptor {
   setup?(ctx: ARAppContext): void | Promise<void>;
   onFrame?(ctx: ARAppContext, frame: FrameInfo): void;
+  /** A session started (its world coordinates are new). */
+  onSessionStart?(ctx: ARAppContext): void;
+  /** The session ended; world coordinates of this session are no longer valid. */
+  onSessionEnd?(ctx: ARAppContext): void;
   dispose?(): void;
   /** A compact state added to the viewer's telemetry under `modules.<id>`. */
   telemetry?(): Record<string, unknown>;
@@ -186,6 +212,13 @@ export interface ARAppContext {
   setCapture(owner: string, active: boolean): void;
   /** World height of the remembered floor, when one is known. */
   floorY(): number | undefined;
+  /** What the reticle points at now (near hit, or far placement), if anything. */
+  candidate(): CandidateInfo | undefined;
+  /**
+   * A tool aims with the reticle (marks, spaces): the reticle shows outside scanning
+   * too, and candidates of `surface` orientation are accepted while any tool aims.
+   */
+  setAiming(owner: string, on: boolean, surface?: SurfaceWanted): void;
   /** Run or pause the platform's depth sensing (it costs power; modules ask for it). */
   setDepthActive(on: boolean): void;
   /** The AR interface: bottom bar, levels, confirmations, notices, hints, edge indicators. */
@@ -380,6 +413,17 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   // Surfaces (T06): tracked planes, the effective candidate and what it lies on.
   let surfaces: SurfaceSystem = EMPTY_SURFACES;
   let surfaceClockMs = 0;
+  // Far placement and aiming tools (T09).
+  let farHitNow: FarHit | undefined;
+  let requestedFar = false;
+  /** Modules that aim with the reticle outside scanning (marks), and what they accept. */
+  const aimers = new Map<string, SurfaceWanted>();
+  const aimingSurface = (): SurfaceWanted | undefined => {
+    const wanted = new Set(aimers.values());
+    if (wanted.size === 0) return undefined;
+    if (wanted.has('any') || wanted.size > 1) return 'any';
+    return [...wanted][0];
+  };
   let grace = EMPTY_GRACE;
   const reticleFilter = createVec3Filter(RETICLE_FILTER);
   let effective: Snapped | undefined;
@@ -640,6 +684,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         events.push('place-request');
         // Place what the person saw under the reticle (grace + snap), not a newer hit.
         requestedSurfaceKey = effective?.surfaceKey;
+        requestedFar = farHitNow !== undefined;
         adapter.requestPlacement(effective?.candidate);
       } else {
         adapter.clearPlacement();
@@ -664,7 +709,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     scene,
     camera,
     overlay,
-    acceptCandidate: (orientation) => acceptsSurface(manifest.placement.surface, orientation),
+    acceptCandidate: (orientation) =>
+      acceptsSurface(aimingSurface() ?? manifest.placement.surface, orientation),
     onFrame: (rawFrame) => {
       // A forced loss (development helper) looks exactly like a platform loss.
       if (simLoss && performance.now() >= simLoss.untilMs) simLoss = undefined;
@@ -770,6 +816,47 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       const g = graceCandidate(grace, frame.candidate, frame.timeMs);
       grace = g.state;
       effective = g.candidate ? snapCandidate(g.candidate, snapTargets(surfaces)) : undefined;
+      // Far placement (T09): no hit, a known floor, the centre ray well below the horizon.
+      farHitNow = undefined;
+      if (
+        !effective &&
+        manifest.placement.far &&
+        frame.viewer &&
+        surfaces.floor.y !== undefined &&
+        frame.tracking === 'tracking' &&
+        acceptsSurface(aimingSurface() ?? manifest.placement.surface, 'horizontal')
+      ) {
+        const forward = rotate(frame.viewer.orientation as Quat, [0, 0, -1]);
+        const hit = farHit(
+          frame.viewer.position,
+          forward,
+          surfaces.floor.y,
+          manifest.placement.farMaxM,
+        );
+        // Indoors the ray may meet a wall before the floor: never place behind a wall.
+        const eye = frame.viewer.position;
+        const behindWall =
+          hit !== undefined &&
+          surfaces.tracker.surfaces.some(
+            (s) =>
+              s.stable &&
+              s.published.orientation === 'vertical' &&
+              s.published.areaM2 >= REFLECTION.wallMinAreaM2 &&
+              s.correction !== 'ignored' &&
+              seenThroughWall(eye, hit.point, s.published),
+          );
+        if (hit && !behindWall) {
+          farHitNow = hit;
+          effective = {
+            candidate: {
+              pose: { position: hit.point, orientation: [0, 0, 0, 1] },
+              orientation: 'horizontal',
+              distanceM: hit.distanceM,
+            },
+            offsetM: 0,
+          };
+        }
+      }
       const present = effective !== undefined;
       const raw = frame.candidate !== undefined;
       if (placement.stage === 'scanning') {
@@ -803,7 +890,13 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       const smoothed = effective
         ? reticleFilter.filter(effective.candidate.pose.position, frame.timeMs)
         : (reticleFilter.reset(), undefined);
-      reticle.update(effective?.candidate, scanning && posed, visibleKind(under), smoothed);
+      reticle.update(
+        effective?.candidate,
+        (scanning || aimers.size > 0) && posed,
+        farHitNow ? 'floor' : visibleKind(under),
+        farHitNow ? effective?.candidate.pose.position : smoothed,
+        farHitNow ? { distanceM: farHitNow.distanceM } : undefined,
+      );
 
       const nextReticleSurface =
         scanning && posed && under && under.kind !== 'ignored'
@@ -902,6 +995,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       // One line: the recovery strip or the idle warning first, then scanning coaching (UI-05).
       if (cared.line) {
         bar.status(cared.line.key, cared.line.params, 'warning');
+      } else if (scanning && farHitNow) {
+        // Far placement says how far, and how sure (requirement 1.2 of T09).
+        bar.status('viewer.scan.far.hint', farWords(farHitNow));
       } else if (scanning) {
         const hint = scanHint({
           tracking: cared.uiTracking,
@@ -957,8 +1053,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       anchored = event.anchored;
       // Name the surface from the classifier when the placement lies on a known one.
       const on = requestedSurfaceKey ? classifiedByKey(surfaces, requestedSurfaceKey) : undefined;
-      const surface: PlacementEvent['surface'] =
-        on && (on.kind === 'floor' || on.kind === 'table' || on.kind === 'wall')
+      const surface: PlacementEvent['surface'] = requestedFar
+        ? 'floor'
+        : on && (on.kind === 'floor' || on.kind === 'table' || on.kind === 'wall')
           ? on.kind
           : event.surface;
       placedSurfaceKey = on ? requestedSurfaceKey : undefined;
@@ -969,9 +1066,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         anchored: event.anchored,
         snapM: Math.round(offset[1] * 1000) / 1000,
         ...(placedSurfaceKey ? { surfaceKey: placedSurfaceKey } : {}),
+        ...(requestedFar ? { far: true } : {}),
       });
       dispatchPlacement({ type: 'placed' });
-      dispatcher.call('onPlace', ctx, { ...event, surface });
+      dispatcher.call('onPlace', ctx, {
+        ...event,
+        surface,
+        ...(requestedFar ? { far: true } : {}),
+      });
     },
     onPlaceFailed: (reason) => {
       events.push('place-failed', { reason });
@@ -1004,6 +1106,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
 
   function returnToIntro(): void {
     inSession = false;
+    sessionHook('onSessionEnd');
+    aimers.clear();
+    farHitNow = undefined;
     signals.holdScreen(false);
     care.reset();
     resetLight();
@@ -1026,6 +1131,20 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     renderStartScreen(ctx, { onStart: () => void ctx.start(), ...(note ? { note } : {}) });
   }
 
+  /** Session hooks of modules; a throwing module is logged and the others still run. */
+  function sessionHook(name: 'onSessionStart' | 'onSessionEnd'): void {
+    for (const m of modules) {
+      try {
+        m[name]?.(ctx);
+      } catch (err) {
+        events.push('module-error', {
+          module: m.id,
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+  }
+
   /** A session runs: fresh recovery and quality state, and the screen stays on (6.1). */
   function beginSession(): void {
     inSession = true;
@@ -1038,6 +1157,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     if (adapter.kind === 'preview')
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, PREVIEW_PIXEL_RATIO_BY_TIER[tier]));
     signals.holdScreen(true);
+    sessionHook('onSessionStart');
   }
 
   async function startPreview(
@@ -1154,6 +1274,26 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       dispatchPlacement({ type: 'capture', owner, active });
     },
     floorY: () => surfaces.floor.y,
+    candidate() {
+      if (!effective) return undefined;
+      const c = effective.candidate;
+      const under = effective.surfaceKey
+        ? classifiedByKey(surfaces, effective.surfaceKey)
+        : undefined;
+      const kind = farHitNow ? 'floor' : visibleKind(under);
+      return {
+        position: c.pose.position,
+        orientation: c.orientation === 'vertical' ? 'vertical' : 'horizontal',
+        far: farHitNow !== undefined,
+        distanceM: c.distanceM,
+        ...(farHitNow ? { uncertaintyM: farHitNow.uncertaintyM } : {}),
+        ...(kind ? { surface: kind } : {}),
+      };
+    },
+    setAiming(owner, on, surface = 'any') {
+      if (on) aimers.set(owner, surface);
+      else aimers.delete(owner);
+    },
     setDepthActive(on) {
       adapter.setDepthActive?.(on);
     },

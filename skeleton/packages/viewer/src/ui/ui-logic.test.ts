@@ -98,13 +98,14 @@ describe('phase visibility (P4)', () => {
   it('shows a button iff its phase matches the stage, always buttons stay, lost hides app buttons', () => {
     fc.assert(
       fc.property(
-        fc.constantFrom<Phase>('experience', 'scanning', 'always'),
+        fc.constantFrom<Phase>('experience', 'scanning', 'session', 'always'),
         fc.constantFrom<Stage>('intro', 'scanning', 'experience'),
         fc.constantFrom<TrackingState>('initializing', 'tracking', 'limited', 'lost'),
         (phase, stage, tracking) => {
           const visible = isPhaseVisible(phase, stage, tracking);
           if (stage === 'intro') expect(visible).toBe(false);
           else if (phase === 'always') expect(visible).toBe(true);
+          else if (phase === 'session') expect(visible).toBe(tracking !== 'lost');
           else expect(visible).toBe(tracking !== 'lost' && phase === stage);
         },
       ),

@@ -106,6 +106,8 @@ export interface Bar {
     close(id: string): void;
     closeAll(): void;
     refresh(): void;
+    /** Repaints only the line (a legend that follows the reticle), never the buttons. */
+    refreshLine(): void;
     isOpen(id?: string): boolean;
     readonly depth: number;
   };
@@ -469,6 +471,9 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       },
       refresh() {
         paint();
+      },
+      refreshLine() {
+        paintLine();
       },
       isOpen(id) {
         return id === undefined ? stack.length > 0 : stack.some((l) => l.id === id);

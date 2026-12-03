@@ -13,5 +13,10 @@
   "app.size.label": "Tamaño",
   "app.cube.label": "Cubo",
   "app.occlusion.label": "Detrás de lo real",
-  "app.occlusion.hint": "Objetos quietos delante tapan el cubo"
+  "app.occlusion.hint": "Objetos quietos delante tapan el cubo",
+  "app.mark.hazard.label": "Peligro",
+  "app.mark.exit.label": "Salida",
+  "app.mark.note.label": "Nota",
+  "app.pointA.legend": "la esquina delantera izquierda de la mesa",
+  "app.pointB.legend": "la esquina delantera derecha de la mesa"
 }

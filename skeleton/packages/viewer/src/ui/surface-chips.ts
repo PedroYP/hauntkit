@@ -17,7 +17,10 @@ function estimateWidth(text: string): number {
 
 export interface ChipItem {
   readonly key: string;
-  readonly kind: VisibleKind;
+  /** A surface kind (coloured by the stylesheet), or any app kind with a `colour`. */
+  readonly kind: VisibleKind | (string & {});
+  /** Border colour; overrides the kind's (marks, T09). */
+  readonly colour?: string;
   readonly doubt: boolean;
   readonly text: string;
   /** Centre of the surface: the preferred place for the label. */
@@ -127,6 +130,7 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
         const halfH = CHIP_HEIGHT_PX / 2 + EDGE_MARGIN_PX;
         const cy = Math.min(Math.max(y, halfH), height - bottomInset - halfH);
         node.dataset.kind = item.kind;
+        node.style.borderLeftColor = item.colour ?? '';
         node.classList.toggle('hk-chip--doubt', item.doubt);
         node.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
         node.hidden = false;

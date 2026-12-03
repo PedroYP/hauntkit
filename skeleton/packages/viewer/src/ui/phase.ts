@@ -6,11 +6,12 @@
 import type { TrackingState } from '../platform/adapter.ts';
 import type { Stage } from '../placement.ts';
 
-export type Phase = 'experience' | 'scanning' | 'always';
+/** `session`: scanning and the experience, for tools such as marks (T09). */
+export type Phase = 'experience' | 'scanning' | 'session' | 'always';
 
 export function isPhaseVisible(phase: Phase, stage: Stage, tracking: TrackingState): boolean {
   if (stage === 'intro') return false;
   if (phase === 'always') return true;
   if (tracking === 'lost') return false;
-  return phase === stage;
+  return phase === 'session' || phase === stage;
 }

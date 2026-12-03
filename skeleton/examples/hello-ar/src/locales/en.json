@@ -13,5 +13,10 @@
   "app.size.label": "Size",
   "app.cube.label": "Cube",
   "app.occlusion.label": "Behind real things",
-  "app.occlusion.hint": "Still objects in front hide the cube (uses depth)"
+  "app.occlusion.hint": "Still objects in front hide the cube (uses depth)",
+  "app.mark.hazard.label": "Hazard",
+  "app.mark.exit.label": "Exit",
+  "app.mark.note.label": "Note",
+  "app.pointA.legend": "the left front corner of the table",
+  "app.pointB.legend": "the right front corner of the table"
 }

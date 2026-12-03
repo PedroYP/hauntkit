@@ -78,6 +78,8 @@ export interface PlacementEvent {
   simulated: boolean;
   /** True when a platform anchor keeps the pose; false means session-relative. */
   anchored: boolean;
+  /** Placed by far placement: the ray against the floor, beyond hit-test (T09). */
+  far?: boolean;
 }
 
 export interface AdapterHost {

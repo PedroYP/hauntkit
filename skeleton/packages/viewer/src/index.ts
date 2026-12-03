@@ -179,3 +179,33 @@ export {
   occlusionBiasM,
 } from './depth/rules.ts';
 export type { DepthStatus } from './depth/rules.ts';
+export type { CandidateInfo, SurfaceWanted } from './app.ts';
+export { farHit, FAR, farUncertaintyM, farWords } from './places/far.ts';
+export type { FarHit } from './places/far.ts';
+export {
+  ALIGN,
+  expectedErrorM,
+  frameFromPoints,
+  fromWorldFrame,
+  pairMatches,
+  separationM,
+  toWorldFrame,
+  WORLD_FRAME,
+} from './places/align.ts';
+export type { Frame } from './places/align.ts';
+export {
+  addMark,
+  clearMarks,
+  EMPTY_MARKS,
+  MARKS,
+  removeMark,
+  restoreMarks,
+  undoMark,
+} from './places/marks.ts';
+export type { Mark, MarkList } from './places/marks.ts';
+export { markSchema, parseSpace, spaceSchema, spaceStorageKey } from './places/space-schema.ts';
+export type { SavedSpace } from './places/space-schema.ts';
+export { createMarksModule, MARKS_MODULE_ID } from './places/marks-module.ts';
+export type { MarkKind, MarksModule, MarksModuleOptions } from './places/marks-module.ts';
+export { createSpacesModule, SPACES_MODULE_ID } from './places/spaces-module.ts';
+export type { SpaceState, SpacesModule, SpacesModuleOptions } from './places/spaces-module.ts';

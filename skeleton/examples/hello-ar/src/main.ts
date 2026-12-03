@@ -3,7 +3,12 @@
  * (+Z is "FRONT", facing the user) so scale and orientation can be checked,
  * plus a settings level that exercises every kind of bar item.
  */
-import { createARApp, createDepthModule } from '@hauntkit/viewer';
+import {
+  createARApp,
+  createDepthModule,
+  createMarksModule,
+  createSpacesModule,
+} from '@hauntkit/viewer';
 import '@hauntkit/viewer/styles.css';
 import {
   BoxGeometry,
@@ -73,6 +78,19 @@ const settings = { spin: false, size: 1, colour: 'orange' };
 // Real things in front hide the cube when the phone gives depth (T08); without depth it does nothing.
 // hello-ar demonstrates occlusion, so it keeps depth even at the low quality tier.
 const depth = createDepthModule({ occlusion: true, lowTier: 'keep' });
+// Marks with three kinds, kept in a space defined by two corners of the table (T09).
+const marks = createMarksModule({
+  kinds: [
+    { id: 'hazard', label: 'app.mark.hazard.label', icon: '⚠', colour: '#ff5252' },
+    { id: 'exit', label: 'app.mark.exit.label', icon: '🚪', colour: '#69f0ae' },
+    { id: 'note', label: 'app.mark.note.label', icon: '●', colour: '#82b1ff' },
+  ],
+});
+const space = createSpacesModule({
+  id: 'desk',
+  marks,
+  points: ['app.pointA.legend', 'app.pointB.legend'],
+});
 const applySize = (): void => {
   cube.mesh.scale.setScalar(settings.size);
   cube.mesh.position.y = (CUBE_SIZE_M * settings.size) / 2; // pivot at the base: it rests on the surface
@@ -86,10 +104,10 @@ await createARApp({
     title: 'app.title.title',
     capabilities: { required: ['hitTest'], optional: ['anchors', 'planes', 'light', 'depth'] },
     fallback: 'preview',
-    placement: { surface: 'horizontal', footprintM: [0.2, 0.2] },
+    placement: { surface: 'horizontal', footprintM: [0.2, 0.2], far: true },
   },
   strings: { en, es },
-  modules: [depth],
+  modules: [depth, marks, space],
   build(ctx) {
     ctx.content.add(cube.mesh);
 

@@ -42,8 +42,14 @@ export const manifestSchema = z
         surface: z.enum(['horizontal', 'vertical', 'any']).default('horizontal'),
         /** Width and depth in metres of the area the content needs. */
         footprintM: z.tuple([z.number().positive(), z.number().positive()]).optional(),
+        /**
+         * Far placement (T09): beyond hit-test, the screen-centre ray against the known
+         * floor, up to `farMaxM` metres.
+         */
+        far: z.boolean().default(false),
+        farMaxM: z.number().min(5).max(200).default(60),
       })
-      .default({ surface: 'horizontal' }),
+      .default({ surface: 'horizontal', far: false, farMaxM: 60 }),
   })
   .superRefine((m, ctx) => {
     const both = m.capabilities.required.filter((c) => m.capabilities.optional.includes(c));

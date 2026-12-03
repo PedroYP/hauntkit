@@ -27,6 +27,8 @@ export interface Reticle {
     visible: boolean,
     kind?: VisibleKind,
     position?: Vec3,
+    /** Far candidates (T09): the ring grows with distance so it stays visible, and dims. */
+    far?: { distanceM: number },
   ): void;
   setColors(horizontal: string, vertical: string): void;
   setKindColours(colours: Partial<Record<VisibleKind, string>>): void;
@@ -68,13 +70,16 @@ export function createReticle(): Reticle {
 
   return {
     object: group,
-    update(candidate, visible, kind, position) {
+    update(candidate, visible, kind, position, far) {
       group.visible = visible && candidate !== undefined;
       if (!candidate || !group.visible) return;
       const [x, y, z] = position ?? candidate.pose.position;
       const [qx, qy, qz, qw] = candidate.pose.orientation;
       group.position.set(x, y, z);
       group.quaternion.set(qx, qy, qz, qw);
+      // About the same size on screen as a near ring 1.5 m away.
+      group.scale.setScalar(far ? Math.max(1, far.distanceM / 1.5) : 1);
+      ringMaterial.opacity = far ? 0.7 : 0.95;
       group.updateMatrix();
       ringMaterial.color.copy(
         kind
