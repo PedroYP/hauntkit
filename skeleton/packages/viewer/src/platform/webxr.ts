@@ -425,7 +425,14 @@ export class WebXRAdapter implements PlatformAdapter {
       this.placeTarget = undefined;
       const near =
         hit && target && distance(hit.candidate.pose.position, target.pose.position) <= HIT_REUSE_M;
-      if (hit && (!target || near)) this.place(hit.result, hit.candidate, target, viewer);
+      // Content is anchored in the session's world at the snapped pose, not to the plane
+      // under it: a plane can sink towards its own mirror image and take the content with
+      // it (FN-024). ARCore: an anchor on a trackable is "welded" to it; one on the session
+      // stays at its pose in the world (https://developers.google.com/ar/develop/anchors,
+      // read 2026-12-03). A hit anchor remains only where the frame cannot make anchors.
+      const at = target ?? hit?.candidate;
+      if (at && frame.createAnchor) this.placeFree(frame, at, viewer);
+      else if (hit && (!target || near)) this.place(hit.result, hit.candidate, target, viewer);
       else if (target) this.placeFree(frame, target, viewer);
       else host.onPlaceFailed('no-candidate');
     }
@@ -497,8 +504,8 @@ export class WebXRAdapter implements PlatformAdapter {
   }
 
   /**
-   * No live hit near the target (the candidate came from the grace period):
-   * anchor freely at the target pose, or keep it session-relative.
+   * Anchors in the session's world at the target pose (the snapped candidate), or keeps
+   * the content session-relative when anchors are not available.
    */
   private placeFree(frame: FrameExtras, target: Candidate, viewer: Pose | undefined): void {
     const host = this.host;

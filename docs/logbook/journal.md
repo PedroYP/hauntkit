@@ -564,3 +564,37 @@ The person also asked for a review of every phone sensor the kit could use.
 **Evidence:** measured (FN-023); verified (desktop tests for the anchor and capture fixes). That the anchor race caused the crash is **not verified**.
 
 **Next.** Another phone session: start AR seated, press ◇ on the table, and "Reubicar" after a loss again, with a 720 × 1600 video.
+
+## 2026-12-03 · T09 · Seated start verified; a floor that sank toward its mirror image
+
+**What happened.** The person freed disk space, and the seated test ran with a 720 × 1600 video at about 32 frames a second (FN-024).
+
+**Findings.**
+
+- **Verified on the phone:**
+  - Seated, the floor read "¿Suelo?", never "¿Mesa?". It became "Suelo" with the line "Suelo hallado" once the camera rose.
+  - Marking the table as floor asked "¿Es el suelo? Hay otra superficie 81 cm más abajo".
+  - "Reubicar" after an 11 s loss kept every surface, and Chrome stayed open.
+- **New problem:**
+  - On the sunlit glossy floor, a mirror image of the floor appeared 24 cm below it, and the viewer ignored it as a reflection.
+  - The platform's floor plane then sank 22 cm in 40 s. The cube's plane-attached anchor followed it, and the cube sank into the real floor.
+  - The table read 103 cm instead of 80.
+
+**Decisions.** ADR-020:
+
+- content is anchored in the session's world at the snapped pose;
+- a stable horizontal surface does not sink more than 4 cm (TR-02, TR-07);
+- world corrections move the kept heights, and "Buscar el suelo otra vez" releases them.
+
+**Numbers.**
+
+- Floor plane −0.81 → −1.03 m; table plane −0.01 to 0.00 m.
+- Anchor moves of 9, 5, 8 and 5 cm.
+- Frame rate while tracking: 12.5 to 28.2 per second at 52.8 to 54.7 °C skin.
+- Unit and property tests: 4 new properties (S15) in `levels.test.ts`.
+
+**Evidence:** measured (FN-024); verified on desktop (S15, e2e). The fixes are **not verified** on the phone yet.
+
+**Open.** Seated, floor chips showed over parts of the real table, because the table's detected plane was only 0.11 m².
+
+**Next.** The same floor in daylight with the cube placed for 60 s (does it stay on the floor?), then the combined place test, T09's close and T10.

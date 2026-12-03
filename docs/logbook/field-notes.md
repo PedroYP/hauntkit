@@ -349,3 +349,30 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - `devicemotion` kept arriving during AR, at 29 to 60 events a second.
   - The orientation capability was `absolute`, and 6 Generic Sensor classes were exposed.
   - No plane carried a semantic label.
+
+## FN-024 · Seated start, the second question, "Reubicar" without a crash, and a floor that sank toward its mirror image
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Method:** guided test "Superficies sentado, pregunta y Reubicar", 110 s. Video at 720 × 1600 and 10 Mbps: 3504 frames in 109.5 s, about 32 a second. A page sample every second (102 samples during AR) and the page's event log. Skin 44.4 °C at the start, 52.8 to 54.7 °C during AR, recorded (ADR-018). Sunny daylight on a glossy laminate floor. **Label:** measured, unless marked.
+- **Seated start (FN-022 fix, verified on the phone):**
+  - The floor lay 0.76 to 0.86 m below the camera, under the 1.0 m rule, and read "¿Suelo?" for the first 15 s. It never read "¿Mesa?".
+  - When the camera rose to 0.28 m above its start, the floor became 1.08 m below it. The line said "Suelo hallado: alturas desde él" (16 s), and the table read "Mesa · 80 cm" (the person's estimate: about 84 cm).
+- **The second question (TR-04, verified on the phone):**
+  - On the table, ◇ opened "Esta superficie" with the choices that fit a horizontal surface.
+  - Choosing "Suelo" asked "¿Es el suelo?" with "Hay otra superficie 81 cm más abajo", "Cancelar" and "Marcar igual".
+  - The person cancelled, and no correction was applied.
+- **"Reubicar" after a loss (FN-023 fix):**
+  - The camera was covered for 11.3 s. The person then chose "Reubicar" at the question "¿Está donde estaba?" and placed the cube again 3 s later.
+  - Chrome stayed open, and every surface key was the same before and after (s1, s5, s9, s7).
+  - One session without the crash is consistent with the anchor race of FN-023. It is not proof.
+- **A floor that sank:**
+  - 1.8 s after the first placement, a 2.65 m² plane appeared at −1.04 m, 24 cm below the floor at −0.81 m. The viewer ignored it as a reflection (TR-05), and 3.3 s later it was gone.
+  - From then on the floor plane sank: −0.81 → −0.91 m within 3 s, then to −1.03 m over the next 40 s. The table's plane stayed at −0.01 to 0.00 m, so the table read 80 → 88 → 94 → 103 cm.
+  - The cube's anchor was attached to the floor plane. It moved with it, announced as "Se movió 9 cm", "5 cm", "8 cm" and "5 cm".
+  - From 95 s the video shows the cube cut along the floor, and from 101 s almost entirely hidden: it had sunk into the real floor, and the depth module hid it behind it.
+  - The platform most likely merged the floor with its mirror image, and the merged height moved toward the reflection's. This is **not verified** in the platform.
+  - Fixes (ADR-020): content is anchored in the session's world, and a stable horizontal surface does not sink more than 4 cm (TR-02). Both are **verified** on desktop only.
+- **Open: floor labels on the table:** seated, "Suelo" chips and the floor's orange fill showed over parts of the real table top (15 to 36 s). The platform's table plane covered only 0.11 m² of the table, so nothing told the viewer that the floor lay under the rest of it. Depth could hide chips behind real things, but it is off while scanning (TR-17).
+- **Other numbers:**
+  - Frame rate while tracking: 12.5 to 28.2 per second, at the low quality tier from 3 s.
+  - `devicemotion`: 44 to 60 events a second.
+  - Disk: the whole video was pulled (136 MB).

@@ -1621,6 +1621,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           extentM: s.published.extentM,
           correction: s.correction ?? null,
           label: s.published.label ?? null,
+          /** Metres the platform's plane lay below the kept height (FN-024), when pinned. */
+          sunkM: s.sunkM === undefined ? null : Math.round(s.sunkM * 1000) / 1000,
         })),
       }),
       /** Same as a tap in the scene (useful over CDP, where taps cannot be sent). */

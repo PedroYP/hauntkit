@@ -5,7 +5,7 @@
  * Pure: the caller passes the time and the set of surfaces in use.
  */
 import { distance } from '../geometry.ts';
-import { normalAngle, type PlaneObservation } from './observation.ts';
+import { normalAngle, observePlane, type PlaneObservation } from './observation.ts';
 import { coverage } from './polygon.ts';
 
 /** Nuernberger et al. 2016, p. 3: constraints are used after five frames. */
@@ -32,6 +32,19 @@ export const INHERIT = {
   keepForgottenMs: 60_000,
 } as const;
 
+/**
+ * A stable horizontal surface does not sink (FN-024). On a glossy, sunlit floor the
+ * platform merged the floor with its mirror image 24 cm below it; the merged plane
+ * then sank 20 cm in 40 s while the table stayed put, the cube anchored to it sank
+ * into the floor, and the table read 103 cm instead of 80. Real floors and tables do
+ * not move, so a stable horizontal surface keeps the height it had when it became
+ * stable (or any higher one the platform reports later): reports more than `maxM`
+ * below it are pinned back to it. World corrections move this height with the
+ * content's anchor (`shiftTrusted`), and the person can release it (find the floor
+ * again, forget all). The 4 cm are ours: twice the floor-memory tolerance.
+ */
+export const SINK = { maxM: 0.04 } as const;
+
 export type Correction = 'floor' | 'table' | 'wall' | 'ignored';
 
 export interface Surface {
@@ -47,6 +60,10 @@ export interface Surface {
   /** Increases every time `published` changes (cache key). */
   readonly version: number;
   readonly correction?: Correction;
+  /** Horizontal, stable: the height it may not sink below by more than `SINK.maxM`. */
+  readonly trustedY?: number;
+  /** How far the platform's last report lay below `trustedY` when pinned (metres). */
+  readonly sunkM?: number;
 }
 
 interface Forgotten {
@@ -65,7 +82,9 @@ export const EMPTY_TRACKER: TrackerState = { surfaces: [], forgotten: [], nextKe
 export type TrackerEvent =
   | { type: 'surface-stable'; key: string }
   | { type: 'surface-forgotten'; key: string }
-  | { type: 'surface-inherited'; key: string; from: string; to: string };
+  | { type: 'surface-inherited'; key: string; from: string; to: string }
+  /** The platform reported a stable surface sinking; it was kept at its height (FN-024). */
+  | { type: 'surface-pinned'; key: string; sunkM: number };
 
 /** True when the observation is far enough from the published geometry to replace it. */
 export function differsBeyondHysteresis(a: PlaneObservation, b: PlaneObservation): boolean {
@@ -102,6 +121,79 @@ export function sameGeometry(old: PlaneObservation, next: PlaneObservation): boo
   return Math.hypot(d[0], d[1], d[2]) <= reach;
 }
 
+function sinks(o: PlaneObservation): boolean {
+  return o.orientation === 'horizontal' && o.normal[1] > 0;
+}
+
+/**
+ * Applies the no-sinking rule to one report of a stable surface: the report as it may
+ * be published, the new trusted height, and how far it sank when it was pinned.
+ */
+export function pinSinking(
+  trustedY: number | undefined,
+  obs: PlaneObservation,
+): { obs: PlaneObservation; trustedY: number | undefined; sunkM?: number } {
+  if (!sinks(obs)) return { obs, trustedY: undefined };
+  const y = obs.centre[1];
+  if (trustedY === undefined || y > trustedY) return { obs, trustedY: y };
+  if (y >= trustedY - SINK.maxM) return { obs, trustedY };
+  const dy = trustedY - y;
+  const [px, py, pz] = obs.pose.position;
+  const pinned = observePlane({
+    id: obs.id,
+    orientation: obs.orientation,
+    pose: { position: [px, py + dy, pz], orientation: obs.pose.orientation },
+    polygon: obs.polygon,
+    ...(obs.label ? { label: obs.label } : {}),
+  });
+  return { obs: pinned, trustedY, sunkM: dy };
+}
+
+/** Surfaces keep their place relative to the content when the world is corrected. */
+export function shiftTrusted(state: TrackerState, dy: number): TrackerState {
+  if (dy === 0) return state;
+  return {
+    ...state,
+    surfaces: state.surfaces.map((s) =>
+      s.trustedY === undefined ? s : { ...s, trustedY: s.trustedY + dy },
+    ),
+  };
+}
+
+/** Lets every surface follow the platform's height again (the person asked to look again). */
+export function releaseTrusted(state: TrackerState): TrackerState {
+  return { ...state, surfaces: state.surfaces.map(untrusted) };
+}
+
+/** The next state of a surface's trust and pin, from one report; emits when a pin starts. */
+function withPin(
+  s: Surface,
+  obs: PlaneObservation,
+  stable: boolean,
+  events: TrackerEvent[],
+): { obs: PlaneObservation; trust: Pick<Surface, 'trustedY' | 'sunkM'> } {
+  if (!stable) return { obs, trust: {} };
+  const r = pinSinking(s.trustedY, obs);
+  if (r.sunkM !== undefined && s.sunkM === undefined)
+    events.push({ type: 'surface-pinned', key: s.key, sunkM: Math.round(r.sunkM * 1000) / 1000 });
+  return {
+    obs: r.obs,
+    trust: {
+      ...(r.trustedY !== undefined ? { trustedY: r.trustedY } : {}),
+      ...(r.sunkM !== undefined ? { sunkM: r.sunkM } : {}),
+    },
+  };
+}
+
+/** A surface without its trust fields (they are set again from the next report). */
+function untrusted(s: Surface): Surface {
+  if (s.trustedY === undefined && s.sunkM === undefined) return s;
+  const copy: { -readonly [K in keyof Surface]?: Surface[K] } = { ...s };
+  delete copy.trustedY;
+  delete copy.sunkM;
+  return copy as Surface;
+}
+
 function isStable(s: { updates: number; firstSeenMs: number }, nowMs: number): boolean {
   return s.updates >= STABLE_MIN_UPDATES && nowMs - s.firstSeenMs >= STABLE_MIN_AGE_MS;
 }
@@ -132,14 +224,18 @@ export function trackSurfaces(
   for (const obs of observations) {
     const existing = byPlatform.get(obs.id);
     if (existing) {
-      const publish = differsBeyondHysteresis(existing.published, obs);
+      const stable =
+        existing.stable || isStable({ ...existing, updates: existing.updates + 1 }, nowMs);
+      const pin = withPin(existing, obs, stable, events);
+      const publish = differsBeyondHysteresis(existing.published, pin.obs);
       const updated: Surface = {
-        ...existing,
+        ...untrusted(existing),
+        ...pin.trust,
         lastSeenMs: nowMs,
         updates: existing.updates + 1,
-        published: publish ? obs : existing.published,
+        published: publish ? pin.obs : existing.published,
         version: publish ? existing.version + 1 : existing.version,
-        stable: existing.stable || isStable({ ...existing, updates: existing.updates + 1 }, nowMs),
+        stable,
       };
       if (updated.stable && !existing.stable)
         events.push({ type: 'surface-stable', key: updated.key });
@@ -155,12 +251,14 @@ export function trackSurfaces(
       taken.add(heir.key);
       revived.add(heir.key);
       events.push({ type: 'surface-inherited', key: heir.key, from: heir.platformId, to: obs.id });
+      const pin = withPin(heir, obs, heir.stable, events);
       next.push({
-        ...heir,
+        ...untrusted(heir),
+        ...pin.trust,
         platformId: obs.id,
         lastSeenMs: nowMs,
         updates: heir.updates + 1,
-        published: obs,
+        published: pin.obs,
         version: heir.version + 1,
       });
       continue;

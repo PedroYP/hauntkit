@@ -20,4 +20,5 @@
 - [x] 15. Surfaces kept: 60 s memory for stable surfaces, the surface clock paused on empty reports (S14); placing again keeps them (`surfaces.spec.ts`)
 - [x] 16. The Surfaces section (`ctx.ui.surfaces`): review over placed content, correct, find the floor again, forget all (S13; `surfaces.spec.ts`, `layout.spec.ts`)
 - [x] 17. Design rules TR-01 and TR-03 to TR-05 updated; TR-18 added
+- [x] 19. Stable horizontal surfaces do not sink (S15); content anchored in the session's world (ADR-020, FN-024)
 - [ ] 18. Phone session: the floor seen from a chair and standing, an answer against the heights, the Surfaces section after placing, placing again after a loss

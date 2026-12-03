@@ -17,6 +17,8 @@ import type { SnapTarget } from './candidate.ts';
 import {
   correctSurface,
   EMPTY_TRACKER,
+  releaseTrusted,
+  shiftTrusted,
   trackSurfaces,
   type Correction,
   type Surface,
@@ -255,12 +257,14 @@ export function correctSurfaceKind(
 
 /**
  * Looks for the floor again (requirement 9.4): the remembered floor and any floor the
- * person marked are dropped; other corrections stay.
+ * person marked are dropped, and pinned heights are released; other corrections stay.
  */
 export function redetectFloor(state: SurfaceSystem): SurfaceSystem {
+  // Looking again also lets surfaces follow the platform's heights again (FN-024).
+  const released = releaseTrusted(state.tracker);
   const tracker: TrackerState = {
-    ...state.tracker,
-    surfaces: state.tracker.surfaces.map((s) => {
+    ...released,
+    surfaces: released.surfaces.map((s) => {
       if (s.correction !== 'floor') return s;
       const copy: { -readonly [K in keyof Surface]?: Surface[K] } = { ...s };
       delete copy.correction;
@@ -283,9 +287,14 @@ export function forgetSurfaces(state: SurfaceSystem): SurfaceSystem {
   };
 }
 
+/**
+ * The content's anchor moved by `dy` (a world correction): the floor and every trusted
+ * surface height move with it (requirement 3.1; FN-024).
+ */
 export function shiftSurfaceFloor(state: SurfaceSystem, dy: number): SurfaceSystem {
   const floor = shiftFloor(state.floor, dy);
-  return floor === state.floor ? state : { ...state, floor };
+  if (floor === state.floor && dy === 0) return state;
+  return { ...state, floor, tracker: shiftTrusted(state.tracker, dy) };
 }
 
 export function surfaceByKey(state: SurfaceSystem, key: string): Surface | undefined {

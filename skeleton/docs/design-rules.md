@@ -149,10 +149,10 @@ Phone WebXR reports planes and hit-test results without labels. These rules turn
 
 ### TR-02 · Surface geometry changes only beyond a threshold
 
-- **Rule:** the geometry the viewer uses for a surface changes only when the platform's report moves more than 1 cm, tilts more than 1.5° or grows more than 2 cm. When the platform renames a plane with matching geometry, the surface keeps its key, its stability and the person's correction.
-- **Why:** jittering heights and outlines make chips and content shake, and a correction that disappears when the platform merges planes teaches people that correcting is useless. The thresholds are ours (not verified by a source).
-- **Enforced by:** `differsBeyondHysteresis` and `sameGeometry` in `surfaces/tracker.ts`.
-- **Verified by:** properties S3 and S4. **Verified.**
+- **Rule:** the geometry the viewer uses for a surface changes only when the platform's report moves more than 1 cm, tilts more than 1.5° or grows more than 2 cm. When the platform renames a plane with matching geometry, the surface keeps its key, its stability and the person's correction. A stable horizontal surface does not sink: a report more than 4 cm below the highest height it had while stable is pinned back to that height, keeping the reported outline. That height moves with the content's anchor (world corrections) and is released when the person looks for the floor again or forgets all (FN-024).
+- **Why:** jittering heights and outlines make chips and content shake, and a correction that disappears when the platform merges planes teaches people that correcting is useless. On a glossy, sunlit floor the platform merged the floor with its mirror image 24 cm below and the merged plane sank 20 cm in 40 s, while the table stayed put (FN-024): floors and tables do not move, so a sinking stable plane is an error of the platform. The thresholds are ours (not verified by a source).
+- **Enforced by:** `differsBeyondHysteresis`, `sameGeometry` and `pinSinking` (`SINK`) in `surfaces/tracker.ts`; `shiftSurfaceFloor` and `redetectFloor` in `surfaces/system.ts`.
+- **Verified by:** properties S3, S4 and S15 (`levels.test.ts`). **Verified** on desktop; on the phone, **not verified** yet.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds; Consistency & Standards.
 
 ### TR-03 · Surfaces are shown with their type and their doubt
@@ -189,9 +189,9 @@ Phone WebXR reports planes and hit-test results without labels. These rules turn
 
 ### TR-07 · Content sits at the surface's height
 
-- **Rule:** a horizontal candidate that lies on a stable surface within 5 cm of its height is moved onto it, changing only the height. The anchor stays on the hit, so it can follow the plane, and the content is offset inside it. The placement reports the surface type (`floor`, `table`, `wall`).
+- **Rule:** a horizontal candidate that lies on a stable surface within 5 cm of its height is moved onto it, changing only the height. The content is anchored in the session's world at that snapped pose, not to the plane under it: an anchor on a plane is welded to the plane and follows it when the plane sinks towards its mirror image (FN-024). A hit-test anchor is used only where the frame cannot create anchors. The placement reports the surface type (`floor`, `table`, `wall`).
 - **Why:** content floating above or sinking into a table is the first thing people notice. Snapping to visible structure is the core of SnapToReality (Nuernberger et al. 2016, pp. 8–9). The 5 cm limit is ours.
-- **Enforced by:** `snapCandidate` in `surfaces/candidate.ts`; `onPlace` in `app.ts` (`localOffset`).
+- **Enforced by:** `snapCandidate` in `surfaces/candidate.ts`; `onPlace` in `app.ts` (`localOffset`); `placeFree` in `platform/webxr.ts` (ADR-020).
 - **Verified by:** property S10; `surfaces.spec.ts` (placement on the floor reports `floor` and a snap of at most 5 cm). **Verified** on desktop; the hit-to-plane offset on the phone: see the T06 field note.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds.
 
