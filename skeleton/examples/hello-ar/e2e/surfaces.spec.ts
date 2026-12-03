@@ -136,7 +136,7 @@ const lookDown = (page: Page, deg: number): Promise<void> =>
 test('Relocate keeps surfaces and corrections; the Surfaces section reviews them with the content placed (FN-022)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   await page.goto('/?emulate&lang=en');
   await page.getByRole('button', { name: 'Start AR' }).click();
   await expect.poll(async () => (await state(page)).stage, { timeout: 20_000 }).toBe('scanning');
@@ -208,16 +208,39 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
   await expect(fix).toBeVisible({ timeout: 10_000 });
   await fix.click();
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Automatic' }).click();
-  // Detection takes over at once: it finds the floor again and says so.
+  // Detection takes over at once: it finds the floor again and says so. With the cube on
+  // the floor, depth may then confirm that floor (TR-19): either source is detection's.
   await expect(page.locator('.hk-line')).toHaveText(
     /Back to automatic detection|Floor found: heights from it/,
   );
-  await expect.poll(async () => (await surfaces(page)).floor.source).toBe('detected');
+  await expect.poll(async () => (await surfaces(page)).floor.source).toMatch(/^(detected|depth)$/);
   await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
 
   // Find the floor again: the floor is chosen again from what the camera sees.
+  const floorEventsBefore = await page.evaluate(
+    () =>
+      (
+        window as unknown as { __hk: { events(): { type: string; data: { fromY?: unknown } }[] } }
+      ).__hk
+        .events()
+        .filter((e) => e.type === 'floor' && e.data.fromY === null).length,
+  );
   await page.locator('.hk-level .hk-button', { hasText: 'Find the floor again' }).click();
-  await expect.poll(async () => (await surfaces(page)).floor.source).toBe('detected');
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __hk: { events(): { type: string; data: { fromY?: unknown } }[] };
+            }
+          ).__hk
+            .events()
+            .filter((e) => e.type === 'floor' && e.data.fromY === null).length,
+      ),
+    )
+    .toBeGreaterThan(floorEventsBefore);
+  await expect.poll(async () => (await surfaces(page)).floor.source).toMatch(/^(detected|depth)$/);
 
   // Forget all, after a confirmation: the surfaces come back with new keys.
   const maxKey = Math.max(...(await planes(page)).map((p) => Number(p.key.slice(1))));

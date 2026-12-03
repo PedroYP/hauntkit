@@ -66,6 +66,9 @@ test('emulated AR: scan, see a candidate, tap to place, exit', async ({ page }) 
 test('the camera dimmer: one pinned control, three steps, never while scanning (UI-11)', async ({
   page,
 }) => {
+  // Two placements and seven presses: with software WebGL (CI) the page runs at about
+  // 10 frames per second and the test needs more than the default 60 s.
+  test.setTimeout(150_000);
   type Hk = {
     __hk: {
       telemetry(): { dim: number };
