@@ -141,5 +141,6 @@
   "viewer.space.nearMiss.legend": "Difieren {cm} cm: puedes usarlos igual",
   "viewer.confirm.replaceSpace.title": "¿Reemplazar el lugar guardado?",
   "viewer.confirm.replaceSpace.legend": "Se pierden sus {n} marcas guardadas",
-  "viewer.space.replace.label": "Reemplazar"
+  "viewer.space.replace.label": "Reemplazar",
+  "viewer.space.movePoint.toast": "Mueve el aro al punto 2"
 }

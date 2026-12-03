@@ -74,10 +74,15 @@ export const SUPPORT_CHECK = {
   maxSpreadM: 0.04,
   /** After a move, the check waits this long before it may move the content again. */
   cooldownMs: 3000,
+  /**
+   * Depth counts only this long after it became fresh: depth from motion needs the phone
+   * to move first, and the first move after placement was 8 cm off (FN-028).
+   */
+  warmupMs: 2000,
   /** The content moves only when its support lies at least this far from its base... */
   minOffsetM: 0.03,
-  /** ...in `needed` measurements in a row that agree within `agreeM`. */
-  needed: 3,
+  /** ...in `needed` measurements in a row that agree within `agreeM` (3 until FN-028). */
+  needed: 4,
   agreeM: 0.02,
   /** Resting on the floor, the floor memory follows depth when it is this far off. */
   floorOffM: 0.04,

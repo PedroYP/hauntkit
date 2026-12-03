@@ -141,5 +141,6 @@
   "viewer.space.nearMiss.legend": "Off by {cm} cm: you can use them anyway",
   "viewer.confirm.replaceSpace.title": "Replace the saved place?",
   "viewer.confirm.replaceSpace.legend": "Its {n} saved marks will be lost",
-  "viewer.space.replace.label": "Replace"
+  "viewer.space.replace.label": "Replace",
+  "viewer.space.movePoint.toast": "Move the ring to point 2"
 }

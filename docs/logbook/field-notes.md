@@ -435,3 +435,21 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The tolerance is max(8 cm, 6 %). Up to 20 cm the viewer says "Casi coinciden" and offers "Usar igual" first.
   - All of this is verified on desktop (`marks.spec.ts`), and **not verified** on the phone.
 - **Explained to the person:** the two points are any two fixed corners the person can find again within 1 to 2 cm, on any surface, in the same order. On this floor the table is a better choice than the floor, because the floor plane's height changed by 10 to 30 cm (FN-025).
+
+## FN-028 · The dimmer on the phone, the replace question, and a first support move that was 8 cm off
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Method:** guided test "Atenuar la cámara y lugar con la mesa", 165 s, with a 720 × 1600 video and a page sample every second. Skin 51.9 to 57.4 °C, recorded (ADR-018). **Label:** measured, unless marked.
+- **The dimmer (UI-11), verified on the phone:**
+  - The person found "◐ 100 %" at the right end of the row without the step's help, and pressed it five times: 65 %, 35 %, 100 %, 65 %, 35 %, 100 %.
+  - In the video the room darkened at each step and the cube kept its colours, so only the camera was dimmed.
+  - The frame rate stayed at 22.6 to 27.9 per second while dimmed, against 23.2 to 25.5 in the 5 s before.
+- **The replace question, verified on the phone:** a place from an earlier test was still saved, because the agent's attempt to clear it timed out. "Guardar lugar" asked "¿Reemplazar el lugar guardado?" with "Se pierden sus 3 marcas guardadas", and the person accepted.
+- **Points:**
+  - Saving, a second press of "Aquí" landed less than 50 cm from the first point ("Muy cerca"). The place was then saved 1.13 m apart, forgotten by the person, and saved again 0.61 m apart on the table.
+  - Returning in the new session, a tap on the scene got "Usa los botones de abajo", and "Muy cerca" came again. The test ended with point 2 at 0.43 to 1.47 m from point 1, so the return was **not completed**.
+  - Repeated presses of "Aquí" are the likely cause of "Muy cerca" (**not verified**: presses are not logged). Fixes: a second press within 700 ms is ignored, and a second point within 10 cm of the first says "Mueve el aro al punto 2".
+- **Support check:**
+  - 2 s after placement, depth put the support 8.5 cm above the base, and the cube moved up 8 cm. Over the next 9 s depth came back down, and the cube moved down 5 cm.
+  - The final depth floor was −1.255 m, 1.3 cm above the plane's −1.268 m. The table then read "Mesa · 83 cm", against about 84 cm by the person's estimate.
+  - The first move was wrong. ARCore documents that depth from motion becomes valid only after the phone moves (sources.md, section 4). Fixes: depth counts 2 s after it became fresh, and four agreeing measurements are needed instead of three.
+- **Test design:** saving and returning in one 165 s run left too little time twice. The next tests split them: one run saves, a second run, with a fresh page, returns.

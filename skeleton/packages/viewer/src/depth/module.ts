@@ -122,6 +122,8 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   let lastSupportMs = -Infinity;
   let lastSupport: { measuredY: number | null; baseY: number } | undefined;
   let supportQuietUntilMs = -Infinity;
+  /** When depth last became fresh and valid; undefined while it is not (warm-up, FN-028). */
+  let depthOkSinceMs: number | undefined;
 
   const available = (): boolean =>
     injectedM !== undefined ||
@@ -225,6 +227,8 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
         latest &&
         isFresh(latest.timeMs, nowMs, DEPTH.queryFreshMs) &&
         nowMs >= supportQuietUntilMs &&
+        depthOkSinceMs !== undefined &&
+        nowMs - depthOkSinceMs >= SUPPORT_CHECK.warmupMs &&
         nowMs - lastSupportMs >= SUPPORT_CHECK.everyMs
       ) {
         lastSupportMs = nowMs;
@@ -270,6 +274,8 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
         nowMs,
       });
       if (status !== before) c.events.push('depth-status', { status });
+      if (status !== 'ok') depthOkSinceMs = undefined;
+      else depthOkSinceMs ??= nowMs;
       // Stale depth never hides anything (2.5): no occlusion beats wrong occlusion.
       pass?.setEnabled(
         occlusionOn &&

@@ -63,6 +63,10 @@ export const DEFAULT_POINTS: readonly [string, string] = [
   'viewer.space.pointA.legend',
   'viewer.space.pointB.legend',
 ];
+/** Presses of "Aquí" closer together than this are one press (a double tap, FN-028). */
+const HERE_REPEAT_MS = 700;
+/** A second point this close to the first is the first one again. */
+const SAME_POINT_M = 0.1;
 /** Segments of the ring that shows where point 2 must be. */
 const RING_SEGMENTS = 96;
 type PointSurface = NonNullable<CandidateInfo['surface']>;
@@ -91,6 +95,8 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
   let taps: Vec3[] = [];
   let lastLegendMs = 0;
   let floorAtTaps: (number | undefined)[] = [];
+  /** A second press this soon after the first is a double tap, not a point (FN-028). */
+  let lastHereMs = -Infinity;
   let surfaceAtTaps: (PointSurface | undefined)[] = [];
 
   // The guide: a pin at point 1 once tapped, and, returning, the ring at the saved
@@ -237,9 +243,18 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
           label: 'viewer.space.here.label',
           icon: taps.length === 0 ? '①' : '②',
           onPress: () => {
+            const now = performance.now();
+            if (now - lastHereMs < HERE_REPEAT_MS) return;
+            lastHereMs = now;
             const t = c.candidate();
             if (!t || t.far) {
               c.ui.notice('viewer.marks.noTarget.toast');
+              return;
+            }
+            // Still on point 1: the person has not moved the ring yet; say what to do.
+            const first = taps[0];
+            if (first && taps.length === 1 && separationM(first, t.position) < SAME_POINT_M) {
+              c.ui.notice('viewer.space.movePoint.toast');
               return;
             }
             taps.push(t.position);

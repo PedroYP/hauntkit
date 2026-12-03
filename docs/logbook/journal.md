@@ -677,3 +677,21 @@ The person also asked for a review of every phone sensor the kit could use.
 **Evidence:** verified on desktop. The dimmer's look and cost on the phone, and the new place flow, are **not verified**.
 
 **Next.** A phone test of both, then T09's close and T10.
+
+## 2026-12-03 · T09 · The dimmer works on the phone; steadier support and point presses
+
+**What happened.** FN-028:
+
+- The dimmer darkened the room and left the cube bright, at an unchanged frame rate.
+- The replace question appeared as designed.
+- The first support move was 8 cm off, made before depth from motion had settled.
+- Repeated presses of "Aquí" made "Muy cerca" appear.
+
+**What was done.**
+
+- The support check waits 2 s after depth becomes fresh and needs four agreeing measurements.
+- A second press of "Aquí" within 700 ms is ignored, and a second point within 10 cm of the first asks to move the ring.
+
+**Evidence:** measured (FN-028); verified on desktop (unit tests, `depth.spec.ts`, `marks.spec.ts`).
+
+**Next.** Two phone runs, one to save the place and one to return to it.
