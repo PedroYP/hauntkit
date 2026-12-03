@@ -153,6 +153,16 @@ test('marks are added and undone; a saved space brings them back in a new sessio
     return scene.getObjectByName('hk-space-guide')?.visible ?? null;
   });
   expect(guide).toBe(true);
+  // A second point well off the saved distance: other points, so "Use anyway" is not
+  // offered, only tapping again (FN-029: a pair 2.1 m off was accepted on the phone).
+  await aim(page, 30, 40);
+  await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
+  await expect(page.locator('.hk-level__path')).toContainText('The points do not match');
+  await expect(page.locator('.hk-level .hk-button', { hasText: 'Use anyway' })).toHaveCount(0);
+  await page.locator('.hk-level .hk-button', { hasText: 'Tap again' }).click();
+  await aim(page, -30, 55);
+  await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
+  await expect(line).toContainText('m from point 1; saved');
   await aim(page, 30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
   await expect(line).toContainText('Back in place: ±');

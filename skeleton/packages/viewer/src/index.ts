@@ -188,6 +188,7 @@ export {
   frameFromPoints,
   fromWorldFrame,
   pairMatches,
+  returnErrorM,
   separationM,
   toWorldFrame,
   WORLD_FRAME,

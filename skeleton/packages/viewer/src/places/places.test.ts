@@ -9,6 +9,7 @@ import {
   fromWorldFrame,
   nearMiss,
   pairMatches,
+  returnErrorM,
   separationM,
   toWorldFrame,
   type Frame,
@@ -264,6 +265,27 @@ describe('two-point alignment (A1 to A5)', () => {
     );
     // 2 cm taps 1 m apart: 10 cm of error at 2 m from A.
     expect(expectedErrorM(2, 1)).toBeCloseTo(0.1, 12);
+  });
+
+  it('A6: a return accepted with a difference never claims less error than a perfect pair', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 50, noNaN: true }),
+        fc.double({ min: 0.5, max: 10, noNaN: true }),
+        fc.double({ min: -3, max: 3, noNaN: true }),
+        fc.double({ min: -3, max: 3, noNaN: true }),
+        (r, d, m1, m2) => {
+          const [lo, hi] = Math.abs(m1) <= Math.abs(m2) ? [m1, m2] : [m2, m1];
+          expect(returnErrorM(r, d, lo)).toBeGreaterThanOrEqual(expectedErrorM(r, d));
+          expect(returnErrorM(r, d, hi)).toBeGreaterThanOrEqual(returnErrorM(r, d, lo));
+          // At least one tap was off by half the difference.
+          expect(returnErrorM(r, d, hi)).toBeGreaterThanOrEqual(Math.abs(hi) / 2 - 1e-12);
+        },
+      ),
+    );
+    // The FN-029 pair, 0.56 m saved and 2.66 m tapped, marks 1 m away: not ±7 cm.
+    expect(returnErrorM(1, 0.56, 2.1)).toBeGreaterThan(3);
+    expect(returnErrorM(1, 0.56, 0)).toBeCloseTo(expectedErrorM(1, 0.56), 12);
   });
 });
 

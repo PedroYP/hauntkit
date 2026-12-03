@@ -23,11 +23,11 @@ import {
 import type { ARAppContext, CandidateInfo, ViewerModule } from '../app.ts';
 import type { Vec3 } from '../geometry.ts';
 import {
-  expectedErrorM,
   frameFromPoints,
   fromWorldFrame,
   nearMiss,
   pairMatches,
+  returnErrorM,
   separationM,
   WORLD_FRAME,
   type Frame,
@@ -213,7 +213,10 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
     marks.restore(saved.marks);
     aligned = true;
     state = 'aligned';
-    const cm = Math.round(expectedErrorM(farthestM(), saved.separationM) * 100);
+    // A pair accepted with a difference counts it in the error (FN-029).
+    const cm = Math.round(
+      returnErrorM(farthestM(), saved.separationM, (lastMismatchCm ?? 0) / 100) * 100,
+    );
     c.events.push('space-aligned', {
       id: options.id,
       marks: saved.marks.length,
@@ -287,9 +290,10 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
               applyReturn(f.frame);
               return;
             }
-            // Not the same two points, or tapped in the other order: say so (3.4). A near
-            // miss is most likely the same points aimed less precisely: "use anyway" first,
-            // with the difference in the line (FN-027).
+            // Not the same two points: say so (3.4). A near miss is most likely the same
+            // points aimed less precisely: "use anyway" first, with the difference in the
+            // line (FN-027). A larger difference means other points: the marks would land
+            // in the wrong places, so only tapping again is offered (FN-029: 2.1 m off).
             c.events.push('space-mismatch', { savedM: saved.separationM, nowM: f.separationM });
             const savedS = saved.separationM.toFixed(2);
             const nowS = f.separationM.toFixed(2);
@@ -320,7 +324,7 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
                 near
                   ? c.i18n.t('viewer.space.nearMiss.legend', { cm: diffCm })
                   : c.i18n.t('viewer.space.mismatch.legend', { saved: savedS, now: nowS }),
-              items: near ? [accept, retry] : [retry, accept],
+              items: near ? [accept, retry] : [retry],
               onClose: () => {
                 if (state === 'returning') state = saved ? 'saved' : 'none';
               },

@@ -86,3 +86,15 @@ export function expectedErrorM(
 ): number {
   return tapErrorM * (1 + (2 * Math.max(0, rM)) / Math.max(dM, ALIGN.minSeparationM));
 }
+
+/**
+ * Expected error after a return whose pair differed from the saved one by `mismatchM`.
+ * The distance between two taps changes by at most the sum of their errors, so at least
+ * one tap was off by half the difference: the estimate uses that, never less than the
+ * usual tap error. On the phone a pair 2.1 m off was accepted and the line said ±7 cm,
+ * the estimate for a perfect pair (FN-029).
+ */
+export function returnErrorM(rM: number, dM: number, mismatchM: number): number {
+  const tap = Math.max(ALIGN.tapErrorM, Math.abs(mismatchM) / 2);
+  return expectedErrorM(rM, dM, tap);
+}

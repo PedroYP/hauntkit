@@ -453,3 +453,63 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The final depth floor was −1.255 m, 1.3 cm above the plane's −1.268 m. The table then read "Mesa · 83 cm", against about 84 cm by the person's estimate.
   - The first move was wrong. ARCore documents that depth from motion becomes valid only after the phone moves (sources.md, section 4). Fixes: depth counts 2 s after it became fresh, and four agreeing measurements are needed instead of three.
 - **Test design:** saving and returning in one 165 s run left too little time twice. The next tests split them: one run saves, a second run, with a fresh page, returns.
+
+## FN-029 · A saved place came back on the phone from two door-frame corners; a pair 2.1 m off had been accepted
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Method:** three runs.
+  - Two guided tests of 90 s each, "Lugar 1 de 2: guardar con la mesa" and "Lugar 2 de 2: volver con la mesa", with a 720 × 1600 video and a page sample every second. Times below are seconds into each recording.
+  - Then the person's own run, without a recording. Its numbers come from the page's event log, read over the DevTools protocol after the run.
+  - Skin 43.6 to 55.1 °C, recorded (ADR-018).
+  - **Label:** measured, unless marked.
+- **Part 1, saving:**
+  - Three marks were made while scanning (⚠ Peligro, 🚪 Salida, • Nota). The place was saved with two points on "Mesa", 0.56 m apart. "Muy cerca" came once, at 54.5 s.
+  - The floor memory took a plane at −0.94 m while a "¿Suelo?" plane lay at −1.29 m. The table then read "Mesa · 47 cm", against about 84 cm by the person's estimate.
+  - With the floor at −1.29 m, the table would read 82 cm, as depth measured in FN-026. So a surface about 35 cm above the real floor was taken as the floor. What that surface was is **not known**.
+  - The cube was placed at 76 s, and the support check (TR-19) moved it 3 cm.
+- **Part 2, returning, first AR session:**
+  - The floor appeared 9 s after the start at −1.01 m and grew to 3.8 m² at −1.04 m. A table plane of 0.28 m² appeared at −0.50 m and read "Mesa · 56 cm".
+  - In the video, the floor's chip "Suelo" stood over the table top from 8 to 22 s, as in FN-024.
+  - At about 22 s the person opened the surface button with the reticle on the table top and chose "No es superficie". The correction went to the floor plane, not to the table, which kept "Mesa · 55 cm" in the video until the session ended.
+  - Likely cause (**not verified**: the hit's height is not logged): the table plane covered only part of the top. The hit passed through the undetected part and landed on the floor plane under the table, so the surface button named the floor.
+  - The person's report: they believed the answer had stopped the table from being any surface. The log shows that the floor was the surface removed.
+  - The person exited at about 41 s and started AR again 2 s later.
+- **Part 2, second AR session:**
+  - Tracking reported "tracking" throughout. Yet no plane became stable for 26 s with the table in view, against 9 s in the first session.
+  - Then planes came at impossible heights: 12.1 m² at 4.73 m below the session's start, 0.22 m² at −4.33 m, and a downward-facing plane at −1.21 m. Every horizontal plane was ignored (too low, or a ceiling), and only walls got chips.
+  - The cause is **not known**. It came at 55 °C skin, 2 s after the previous session ended.
+  - The two points were tapped 2.66 m apart, against 0.56 m saved. "Los puntos no coinciden" offered "Marcar de nuevo" and "Usar igual", and the person chose "Usar igual" (after the recording, from the event log).
+  - The marks were placed from the wrong pair, while the line said "Alineado: ±7 cm en la marca más lejana": the estimate for a perfect pair. The person did not find the marks (reported).
+  - Fixes:
+    - beyond the 20 cm near miss, only "Marcar de nuevo" is offered;
+    - a pair accepted with a difference counts it in the error: each tap is assumed off by half the difference, never less than 2 cm (`returnErrorM`, property A6).
+    - Both are **verified** on desktop: in `marks.spec.ts`, a pair off by more than 20 cm shows "The points do not match" without "Use anyway".
+- **The person's own run, the place recovered:**
+  - First session:
+    - The floor settled between −1.32 and −1.48 m, a 16 cm move that was announced.
+    - Six marks: four ⚠ Peligro and one 🚪 Salida on the floor, and one 🚪 Salida on no named surface.
+    - The place was saved with points 0.69 m apart.
+  - The method, **reported by the person:**
+    - They chose two spots to stand on, the two ends of a door frame. From one spot they saved the position of the other.
+    - Returning, they stood on the spot they had marked and aimed at where they had stood before.
+  - A cube placed on a table in the first session moved 18 cm and then 9 cm with its ARCore anchor. Both moves were announced ("Se movió 18 cm para ajustarse al lugar").
+  - New AR session:
+    - The person exited and started a new AR session on the same page. The place was read again from storage, but the page was not reloaded. The floor moved 21 cm (−1.41 to −1.62 m).
+    - 13 s after pressing "⌖ Lugar", the place was aligned. The pair matched the saved distance to within 1 cm (difference 0 cm). Six marks were restored.
+    - The line said "Alineado: ±24 cm en la marca más lejana". By the formula of PL-03, the farthest mark was about 3.7 to 3.9 m from point 1.
+  - Result, **verified by the person's eye, not measured:**
+    - Every mark they looked for, five of the six restored, stood in its place, with no error they could see.
+    - Whether the sixth was checked is not known.
+    - Because no error was visible, the ±24 cm estimate is likely conservative.
+- **What this shows:**
+  - Two-point return works on this phone when the points are fixed and easy to find again. Two door-frame corners on the floor, each aimed at from a spot the person can stand on again, matched at the first try.
+  - Every earlier return on the phone had failed, each for a different reason:
+    - FN-021: points on plain floor that could not be found again;
+    - FN-025: floor points, a mismatch;
+    - FN-026: no table plane in time;
+    - FN-028: repeated presses;
+    - part 2 here: a session with impossible heights.
+- **Open:**
+  - A hit through an undetected part of a table onto the floor below, and the floor's chips over the table (FN-024). Depth could refuse a hit that lies far behind the real surface; this is not done.
+  - A surface 30 to 35 cm above the real floor taken as the floor (part 1).
+  - The second session's impossible heights.
+  - A far mark and a mark on a wall have not been tried on the phone (viewer-places task 8b).
