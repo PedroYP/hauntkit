@@ -35,6 +35,7 @@ import { createEventLog, type EventLog } from './events.ts';
 import { createVec3Filter, RETICLE_FILTER } from './filters/one-euro.ts';
 import {
   acceptsSurface,
+  distance,
   faceUserYaw,
   quatConjugate,
   rotate,
@@ -100,6 +101,9 @@ import { createSurfaceOverlay, type OverlayItem, type VisibleKind } from './ui/s
 import { renderErrorScreen, renderStartScreen } from './ui/start-screen.ts';
 
 export const VIEWER_STRINGS: Dictionaries = { en: enStrings, es: esStrings };
+
+/** Translucent surface fills drawn at once while scanning (nearest first). */
+export const MAX_SURFACE_FILLS = 8;
 
 export type { Stage } from './placement.ts';
 
@@ -573,17 +577,29 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         bar.menu.refresh();
       }
 
-      // What was understood, drawn faintly with one-line chips (5.1).
+      // What was understood, drawn faintly with one-line chips (5.1). Fills only for
+      // surfaces the placement can use, nearest first: walls do not help to place a cube
+      // on a table, and every translucent fill costs fill rate and hides the room.
       const showSurfaces = scanning && posed;
       if (showSurfaces) {
         const byKey = new Map(surfaces.tracker.surfaces.map((s) => [s.key, s]));
-        const items: OverlayItem[] = [];
+        const items: (OverlayItem & { d: number })[] = [];
         const chipItems: ChipItem[] = [];
+        const eye = frame.viewer?.position;
+        const want = manifest.placement.surface;
         for (const c of surfaces.classified) {
           const s = byKey.get(c.key);
           const kind = visibleKind(c);
           if (!s || !kind) continue;
-          items.push({ key: c.key, kind, doubt: c.doubt, plane: s.published, version: s.version });
+          if (want === 'any' || want === c.orientation)
+            items.push({
+              key: c.key,
+              kind,
+              doubt: c.doubt,
+              plane: s.published,
+              version: s.version,
+              d: eye ? distance(eye, s.published.centre) : 0,
+            });
           if (c.chip)
             chipItems.push({
               key: c.key,
@@ -593,7 +609,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
               world: s.published.centre,
             });
         }
-        surfaceOverlay.update(items, true);
+        items.sort((a, b) => a.d - b.d);
+        surfaceOverlay.update(items.slice(0, MAX_SURFACE_FILLS), true);
         chips.update(camera, chipItems, true);
       } else {
         surfaceOverlay.update([], false);

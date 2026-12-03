@@ -53,7 +53,7 @@ Phone WebXR reports planes (`frame.detectedPlanes`) and hit-test results, but no
 
 ### 5. Visible surfaces and corrections
 
-5.1 WHILE scanning THE viewer SHALL draw stable surfaces faintly, coloured by type, with a one-line chip for each surface that has one (type, and height above the floor when known). At most 6 chips SHALL show, nearest first.
+5.1 WHILE scanning THE viewer SHALL draw faintly, coloured by type, the stable surfaces the content can be placed on (the manifest's surface orientation; at most 8, nearest first), and show a one-line chip for each surface that has one (type, and height above the floor when known). At most 6 chips SHALL show, nearest first, and a chip that would overlap a nearer one SHALL be skipped.
 5.2 WHILE scanning AND the reticle is on a surface THE bar SHALL show a button naming that surface; it SHALL open a level to correct its type. The correction SHALL be announced with a notice.
 5.3 Chips SHALL NOT take touches; corrections happen in the bar (UI-01).
 

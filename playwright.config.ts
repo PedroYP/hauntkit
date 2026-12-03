@@ -7,6 +7,10 @@ export default defineConfig({
   testMatch: ['skeleton/**/e2e/*.spec.ts', 'apps/**/e2e/*.spec.ts'],
   timeout: 60_000,
   retries: 0,
+  // CI runners have 2 cores and render WebGL in software. With two workers, the emulated
+  // AR test timed out on a click in the first T06 run (the page stopped answering input).
+  // One worker there.
+  ...(process.env.CI ? { workers: 1 } : {}),
   reporter: [['list']],
   use: {
     channel: process.env.PW_CHANNEL ?? 'msedge',

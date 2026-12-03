@@ -224,6 +224,7 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 - The emulated room found a floor-memory flaw: a 1.25 m² low table 1.0 m below the camera passes the floor height rule, and after 10 s the floor would have moved onto it. The floor now rises only when nothing holds the current floor (FN-012).
 - Chips of planes 2 cm apart (a picture on a wall) stacked on top of each other; a chip that would overlap a nearer one is now skipped.
 - The phone session was postponed: the phone read 54.8 °C on the skin, with Android still reporting thermal status "none". The agent stopped its script before recording and ended the AR session (FN-013).
+- The first CI run of this work failed. On the 2-core runner, which renders WebGL in software, the emulated AR test ran next to other browser tests, and a click on the exit confirmation waited 60 s without the page answering. Locally, with two workers, all 14 passed. The exact cause on the runner is **not verified**. Two changes followed. CI now runs e2e with one worker. While scanning, only the surfaces the content can be placed on are filled, at most 8 and nearest first: the emulated room has 15 planes, mostly walls, and each fill is a translucent layer the GPU must draw.
 
 **Numbers.** 117 unit and property tests (19 new for surfaces) and 14 e2e tests (1 new in the emulated room), all passing.
 
