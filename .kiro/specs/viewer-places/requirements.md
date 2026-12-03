@@ -38,9 +38,10 @@ Three generic abilities the proof apps need (ADR-005, ADR-007):
 3.1 Saving SHALL ask for reference point A, then B, each a tap with the reticle on a surface, named by the app; B SHALL be at least 0.5 m from A horizontally.
 3.2 THE space SHALL be stored per app and space id (local storage), validated by a zod schema, with the A–B distance, the reference heights and the marks in the space frame.
 3.3 Returning SHALL ask for A and B again; the realignment SHALL map A onto the new A and the direction A→B onto the new one.
-3.4 WHEN the new A–B distance differs from the saved one by more than max(5 cm, 5 %) THE viewer SHALL say that the points do not match and offer to tap again or to accept.
+3.4 WHEN the new A–B distance differs from the saved one by more than max(8 cm, 6 %) THE viewer SHALL say so and offer to tap again or to accept; up to 20 cm it SHALL offer to accept first, with the difference (FN-027; 5 cm and 5 % until then).
 3.5 After realignment THE line SHALL state the expected error at the farthest mark: e · (1 + 2r / d), with tap error e = 2 cm, distance r from A and separation d.
 3.6 Marks added after realignment SHALL be kept in the space frame and saved with the space.
+3.8 Saving SHALL always be offered; WITH a place saved it SHALL ask before replacing it. The level's line SHALL say that a place keeps the marks. Returning, the line SHALL say whether the ring is on the kind of surface the point lay on (FN-027).
 3.7 By default the reference points SHALL be any two fixed corners on any surface, named without assuming a surface the person may not have (FN-022). While aiming, the line SHALL name the surface under the reticle. The space SHALL record what each point lay on; returning, the line SHALL say it, and after point 1 a ring at the saved distance SHALL show where point 2 must be.
 
 ### 4. Diagnostics

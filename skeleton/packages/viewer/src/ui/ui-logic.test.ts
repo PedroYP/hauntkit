@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { dimAlpha, dimLevels, nextDimLevel } from './dimmer.ts';
 import type { TrackingState } from '../platform/adapter.ts';
 import type { Stage } from '../placement.ts';
 import { edgePlacement, isOnScreen } from './edge.ts';
@@ -175,5 +176,48 @@ describe('edge indicator (P5)', () => {
       insets: { top: 0, right: 0, bottom: 100, left: 0 },
     });
     expect(p).toEqual({ visible: true, x: 200, y: 700, angle: Math.PI / 2 });
+  });
+});
+
+describe('the camera dimmer (P6, UI-11)', () => {
+  const stages = ['intro', 'scanning', 'experience'] as const;
+  const trackings = ['initializing', 'tracking', 'limited', 'lost'] as const;
+  it('dims only in the experience, with a pose and a camera, never more than 70 %', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -1, max: 2, noNaN: true }),
+        fc.constantFrom(...stages),
+        fc.constantFrom(...trackings),
+        fc.boolean(),
+        (level, stage, tracking, camera) => {
+          const a = dimAlpha({ level, stage, tracking, camera });
+          expect(a).toBeGreaterThanOrEqual(0);
+          expect(a).toBeLessThanOrEqual(0.7);
+          const allowed =
+            camera && stage === 'experience' && (tracking === 'tracking' || tracking === 'limited');
+          if (!allowed) expect(a).toBe(0);
+        },
+      ),
+    );
+  });
+  it('one tap is one step, and after the last step it is off again', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 0.01, max: 0.7, noNaN: true }), { minLength: 1, maxLength: 3 }),
+        (steps) => {
+          const levels = dimLevels(steps);
+          expect(levels[0]).toBe(0);
+          let i = 0;
+          const seen = new Set<number>();
+          for (let k = 0; k < levels.length; k += 1) {
+            seen.add(i);
+            i = nextDimLevel(i, levels.length);
+          }
+          expect(i).toBe(0);
+          expect(seen.size).toBe(levels.length);
+        },
+      ),
+    );
+    expect(dimLevels([0.9, 0.3])).toEqual([0, 0.3]);
   });
 });

@@ -65,10 +65,18 @@ It also starts `skeleton/docs/design-rules.md`, where each rule has an ID, a sou
 
 7.1 At 360 to 412 px wide, in English and Spanish, the root bar SHALL be one row, a level with legend SHALL stay within 20 % of the viewport height, and no text line SHALL overflow its container.
 
+### 8. Pinned viewer settings and the camera dimmer (UI-11, ADR-022)
+
+8.1 THE bar SHALL offer pinned controls: viewer settings that act with one tap, at the right end of the row, outside its scroll, visible at the root and in levels. Their label SHALL show the current value.
+8.2 THE viewer SHALL offer a camera dimmer as a pinned control. Each tap SHALL step through full brightness and the manifest's dim levels (default 35 % and 65 % of the camera hidden, at most 70 %), then back to full. The manifest SHALL be able to remove it (`dimmer: false`).
+8.3 THE dimmer SHALL darken only the camera image, never the virtual content, and SHALL draw nothing when off.
+8.4 THE room SHALL be shown in full while scanning, while tracking is lost and in the 3D view; the person's chosen level SHALL return when the experience resumes.
+
 ## Correctness properties
 
 - P1 After any sequence of open/back/close operations, the stack never contains duplicates of an id, and `back` from depth n leads to depth n − 1 (or n if `onBack` handled it).
 - P2 A confirmation resolves exactly once, whatever happens to the stack afterwards.
 - P3 Breadcrumbs are the titles of the stack from the last root level to the top.
 - P4 Phase visibility: a button is visible iff its phase matches the stage (or is `always`) and tracking is not lost.
+- P6 Dimmer: the drawn alpha is in [0, 0.7], and 0 outside the experience, without a pose or without a camera; one tap is one step, and the steps return to off.
 - P5 Edge indicator geometry: for any off-screen point, the arrow lies on the inner rectangle's border and points in the direction of the target's projection.

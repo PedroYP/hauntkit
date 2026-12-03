@@ -50,6 +50,19 @@ export const manifestSchema = z
         farMaxM: z.number().min(5).max(200).default(60),
       })
       .default({ surface: 'horizontal', far: false, farMaxM: 60 }),
+    /**
+     * The camera dimmer (UI-11): one pinned control cycles the camera view through
+     * full brightness and these dim levels (share of the camera hidden, at most 0.7, so
+     * the room stays visible). `false` removes the control.
+     */
+    dimmer: z
+      .union([
+        z.literal(false),
+        z.object({
+          steps: z.array(z.number().gt(0).max(0.7)).min(1).max(3).default([0.35, 0.65]),
+        }),
+      ])
+      .default({ steps: [0.35, 0.65] }),
   })
   .superRefine((m, ctx) => {
     const both = m.capabilities.required.filter((c) => m.capabilities.optional.includes(c));

@@ -26,6 +26,7 @@ import {
   expectedErrorM,
   frameFromPoints,
   fromWorldFrame,
+  nearMiss,
   pairMatches,
   separationM,
   WORLD_FRAME,
@@ -271,34 +272,40 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
               applyReturn(f.frame);
               return;
             }
-            // Not the same two points, or tapped in the other order: say so (3.4).
+            // Not the same two points, or tapped in the other order: say so (3.4). A near
+            // miss is most likely the same points aimed less precisely: "use anyway" first,
+            // with the difference in the line (FN-027).
             c.events.push('space-mismatch', { savedM: saved.separationM, nowM: f.separationM });
             const savedS = saved.separationM.toFixed(2);
             const nowS = f.separationM.toFixed(2);
+            const near = nearMiss(saved.separationM, f.separationM);
+            const diffCm = Math.round(Math.abs(f.separationM - saved.separationM) * 100);
+            const retry = {
+              type: 'button' as const,
+              label: 'viewer.space.retry.label',
+              icon: '↺',
+              onPress: () => {
+                c.ui.menu.close(MISMATCH_ID);
+                askPoints('returning');
+              },
+            };
+            const accept = {
+              type: 'button' as const,
+              label: 'viewer.space.accept.label',
+              icon: '✓',
+              onPress: () => {
+                c.ui.menu.close(MISMATCH_ID);
+                applyReturn(f.frame);
+              },
+            };
             c.ui.menu.open({
               id: MISMATCH_ID,
-              title: 'viewer.space.mismatch.title',
-              legend: () => c.i18n.t('viewer.space.mismatch.legend', { saved: savedS, now: nowS }),
-              items: [
-                {
-                  type: 'button',
-                  label: 'viewer.space.retry.label',
-                  icon: '↺',
-                  onPress: () => {
-                    c.ui.menu.close(MISMATCH_ID);
-                    askPoints('returning');
-                  },
-                },
-                {
-                  type: 'button',
-                  label: 'viewer.space.accept.label',
-                  icon: '✓',
-                  onPress: () => {
-                    c.ui.menu.close(MISMATCH_ID);
-                    applyReturn(f.frame);
-                  },
-                },
-              ],
+              title: near ? 'viewer.space.nearMiss.title' : 'viewer.space.mismatch.title',
+              legend: () =>
+                near
+                  ? c.i18n.t('viewer.space.nearMiss.legend', { cm: diffCm })
+                  : c.i18n.t('viewer.space.mismatch.legend', { saved: savedS, now: nowS }),
+              items: near ? [accept, retry] : [retry, accept],
               onClose: () => {
                 if (state === 'returning') state = saved ? 'saved' : 'none';
               },
@@ -334,6 +341,12 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
         });
       const k = saved.pointSurfaces?.[i];
       const h = saved.heightsM?.[i];
+      // The ring is on a surface: is it the kind the point was on? Returning, the table
+      // may not be detected yet in the new session (FN-026): say so instead of guessing.
+      if (k && t && !t.far)
+        return t.surface === k
+          ? c.i18n.t('viewer.space.returnOn.legend', { n, surface: name(k) })
+          : c.i18n.t('viewer.space.notYet.legend', { n, surface: name(k) });
       if (k && k !== 'floor' && h !== undefined)
         return c.i18n.t('viewer.space.wasOnHeight.legend', {
           n,
@@ -367,16 +380,33 @@ export function createSpacesModule(options: SpacesModuleOptions): SpacesModule {
           type: 'button',
           label: 'viewer.space.save.label',
           icon: '💾',
-          hidden: () => !!saved && !aligned,
           onPress: () => {
             if (aligned && saved) {
               write(saved.separationM);
               c.ui.notice('viewer.space.saved.toast', { n: marks.list().length });
               return;
             }
-            askPoints('defining');
-            // What makes a good point, once, while the person looks for the first one.
-            c.ui.notice('viewer.space.choose.toast', {}, 6000);
+            const define = (): void => {
+              askPoints('defining');
+              // What makes a good point, once, while the person looks for the first one.
+              c.ui.notice('viewer.space.choose.toast', {}, 6000);
+            };
+            if (!saved) {
+              define();
+              return;
+            }
+            // A saved place is replaced only after a question: it holds marks (UI-06, FN-027).
+            const count = saved.marks.length;
+            void c.ui
+              .confirm({
+                title: 'viewer.confirm.replaceSpace.title',
+                text: () => c.i18n.t('viewer.confirm.replaceSpace.legend', { n: count }),
+                action: 'viewer.space.replace.label',
+                icon: '💾',
+              })
+              .then((yes) => {
+                if (yes) define();
+              });
           },
         },
         {

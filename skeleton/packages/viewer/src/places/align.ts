@@ -9,9 +9,15 @@ import type { Vec3 } from '../geometry.ts';
 export const ALIGN = {
   /** A and B must be at least this far apart on the floor plane. */
   minSeparationM: 0.5,
-  /** A new pair matches the saved one within max(absolute, relative × saved distance). */
-  mismatchAbsM: 0.05,
-  mismatchRel: 0.05,
+  /**
+   * A new pair matches the saved one within max(absolute, relative × saved distance).
+   * 5 cm and 5 % until FN-027: on the phone, pairs of the same corners came back 7 cm off,
+   * because aiming the ring at a corner already misses by 2 to 3 cm per point.
+   */
+  mismatchAbsM: 0.08,
+  mismatchRel: 0.06,
+  /** Up to this difference the pair is most likely the same points: "use anyway" comes first. */
+  nearMissM: 0.2,
   /** Assumed error of one tap, metres. */
   tapErrorM: 0.02,
 } as const;
@@ -55,6 +61,11 @@ export function fromWorldFrame(f: Frame, w: Vec3): Vec3 {
   const c = Math.cos(f.yaw);
   const s = Math.sin(f.yaw);
   return [c * dx - s * dz, w[1] - f.origin[1], s * dx + c * dz];
+}
+
+/** A mismatch small enough that the same points, aimed less precisely, explain it. */
+export function nearMiss(savedM: number, newM: number): boolean {
+  return Math.abs(newM - savedM) <= ALIGN.nearMissM;
 }
 
 /** Whether a new pair of taps matches the saved separation (A3). */

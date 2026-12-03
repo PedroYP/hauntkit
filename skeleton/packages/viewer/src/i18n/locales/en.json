@@ -81,7 +81,7 @@
   "viewer.marks.cleared.toast": "All marks deleted",
   "viewer.space.label": "Place",
   "viewer.space.title": "This place",
-  "viewer.space.legend": "Save it, or come back to it later",
+  "viewer.space.legend": "Keep your marks to see them another day",
   "viewer.space.save.label": "Save place",
   "viewer.space.return.label": "Return to place",
   "viewer.space.forget.label": "Forget place",
@@ -132,5 +132,14 @@
   "viewer.space.pointOn.legend": "Point {n} · {surface}: {hint}",
   "viewer.space.wasOn.legend": "Point {n}: it was on {surface}",
   "viewer.space.wasOnHeight.legend": "Point {n}: it was on {surface}, {cm} cm up",
-  "viewer.space.choose.toast": "2 fixed corners: table, tile or door"
+  "viewer.space.choose.toast": "2 fixed corners: table, tile or door",
+  "viewer.dim.label": "{pct} %",
+  "viewer.dim.hint": "Darken the camera so models stand out",
+  "viewer.space.returnOn.legend": "Point {n} · {surface}: the same as before",
+  "viewer.space.notYet.legend": "Point {n} was on {surface}: aim there",
+  "viewer.space.nearMiss.title": "Almost the same",
+  "viewer.space.nearMiss.legend": "Off by {cm} cm: you can use them anyway",
+  "viewer.confirm.replaceSpace.title": "Replace the saved place?",
+  "viewer.confirm.replaceSpace.legend": "Its {n} saved marks will be lost",
+  "viewer.space.replace.label": "Replace"
 }

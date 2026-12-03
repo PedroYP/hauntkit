@@ -122,6 +122,7 @@ import { applyTheme } from './theme.ts';
 import { createBar, type Bar, type Item, type Level } from './ui/bar.ts';
 import { createEdgeIndicators, type EdgeTarget } from './ui/edge-indicators.ts';
 import { createReticle } from './ui/reticle.ts';
+import { createDimmer, dimAlpha, dimLevels, nextDimLevel } from './ui/dimmer.ts';
 import { createSurfaceChips, type ChipItem } from './ui/surface-chips.ts';
 import { createSurfaceOverlay, type OverlayItem, type VisibleKind } from './ui/surface-overlay.ts';
 import { renderErrorScreen, renderStartScreen } from './ui/start-screen.ts';
@@ -415,6 +416,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   content.name = 'hk-content';
   anchorRoot.add(content);
   scene.add(anchorRoot);
+
+  // The camera dimmer (UI-11): drawn first, under every piece of content.
+  const dimmer = createDimmer();
+  scene.add(dimmer.mesh);
+  const dimSteps = manifest.dimmer === false ? [] : dimLevels(manifest.dimmer.steps);
+  let dimIndex = 0;
 
   const reticle = createReticle();
   reticle.setColors(theme.accent, '#82b1ff');
@@ -733,6 +740,21 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       if (reticleSurface) openSurfaceLevel(reticleSurface.key);
     },
   });
+  // The camera dimmer, pinned at the right end of the row (UI-11): one tap, one step.
+  bar.pin({
+    id: 'hk-dim',
+    icon: '◐',
+    label: () =>
+      i18n.t('viewer.dim.label', { pct: Math.round((1 - (dimSteps[dimIndex] ?? 0)) * 100) }),
+    help: 'viewer.dim.hint',
+    phase: 'experience',
+    hidden: () => dimSteps.length < 2 || adapter.kind === 'preview',
+    pressed: () => dimIndex > 0,
+    onPress: () => {
+      dimIndex = nextDimLevel(dimIndex, dimSteps.length);
+      events.push('dim', { level: dimSteps[dimIndex] ?? 0 });
+    },
+  });
   // After 5 s without tracking, placing again is offered next to Exit (requirement 1.3).
   bar.button({
     id: 'hk-recover-reset',
@@ -912,6 +934,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       signals.holdScreen(inSession && cared.screen);
       document.body.dataset.recovery = care.snapshot().phase;
       bar.setContext({ stage: placement.stage, tracking: cared.uiTracking });
+      dimmer.set(
+        dimAlpha({
+          level: dimSteps[dimIndex] ?? 0,
+          stage: placement.stage,
+          tracking: frame.tracking,
+          camera: adapter.kind !== 'preview',
+        }),
+      );
 
       // Quality once a second, from the frame statistics, the battery and the pressure (5.1 to 5.4).
       if (frame.timeMs - lastQualityMs >= 1000) {
@@ -1305,6 +1335,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     dispatchPlacement({ type: 'exit' });
     anchorRoot.visible = false;
     reticle.update(undefined, false);
+    dimmer.set(0);
     surfaceOverlay.update([], false);
     chips.update(camera, [], false);
     resetSurfaces();
@@ -1595,6 +1626,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         surfaces: surfaceCounts(surfaces),
         floorY: surfaces.floor.y === undefined ? null : Math.round(surfaces.floor.y * 1000) / 1000,
         floorSource: surfaces.floor.source ?? null,
+        dim: Math.round(dimmer.alpha() * 100) / 100,
         reviewing,
         reticleOn: reticleSurface?.text ?? null,
         recovery: care.snapshot().phase,

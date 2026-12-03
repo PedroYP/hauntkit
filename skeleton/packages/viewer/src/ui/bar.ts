@@ -3,7 +3,10 @@
  * the experience (rule UI-01). Bottom of the screen, within thumb reach:
  *   [one line: notice / status / legend]
  *   [level: breadcrumbs with a fixed back control]
- *   [one scrollable row: root buttons, or the open level's items]
+ *   [one scrollable row: root buttons, or the open level's items] [pinned]
+ * Pinned controls (UI-11) are viewer settings that act at once, such as the
+ * camera dimmer: they keep their place at the right end of the row, at the
+ * root and in levels, and never scroll away.
  * Pure rules live in level-stack.ts and phase.ts.
  */
 import type { Translator } from '../i18n/strings.ts';
@@ -83,6 +86,12 @@ export interface RootButton {
   hidden?: () => boolean;
 }
 
+/** A pinned control: one tap acts, and its label shows the current value. */
+export interface PinnedButton extends RootButton {
+  /** Exposed as `aria-pressed` (the label shows the value too: never colour alone). */
+  pressed?: () => boolean;
+}
+
 export interface ConfirmOptions {
   title: Text;
   /** One line: what is lost. */
@@ -100,6 +109,8 @@ export interface HintHandle {
 export interface Bar {
   readonly root: HTMLElement;
   button(button: RootButton): () => void;
+  /** Adds a pinned control at the right end of the row (UI-11); returns a remover. */
+  pin(button: PinnedButton): () => void;
   readonly menu: {
     open(level: Level): void;
     back(): void;
@@ -172,7 +183,13 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
   const levelRow = el('div', 'hk-row');
   levelView.append(crumbs, levelRow);
   const rootRow = el('div', 'hk-row hk-row--root');
-  dock.append(hintLine, line, levelView, rootRow);
+  const rowsMain = el('div', 'hk-rows__main');
+  rowsMain.append(levelView, rootRow);
+  const pinSlot = el('div', 'hk-pin');
+  pinSlot.hidden = true;
+  const rows = el('div', 'hk-rows');
+  rows.append(rowsMain, pinSlot);
+  dock.append(hintLine, line, rows);
   root.append(dock);
   overlay.appendChild(root);
 
@@ -193,6 +210,7 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
   let stack: LevelStack = EMPTY_STACK;
   const levels = new Map<string, Level>();
   const buttons: RootButton[] = [];
+  const pins: PinnedButton[] = [];
   let context: { stage: Stage; tracking: TrackingState } = {
     stage: 'intro',
     tracking: 'initializing',
@@ -393,6 +411,26 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       updateFades(rootRow);
     }
 
+    const pinned = pins.filter(
+      (b) =>
+        isPhaseVisible(b.phase ?? 'experience', context.stage, context.tracking) &&
+        !(b.hidden?.() ?? false),
+    );
+    pinSlot.replaceChildren(
+      ...pinned.map((b) => {
+        const node = makeButton(tr(b.label), b.icon, tr(b.help), 'hk-button--pin');
+        node.dataset.hkButton = b.id;
+        if (b.pressed) node.setAttribute('aria-pressed', String(b.pressed()));
+        node.addEventListener('click', () => {
+          emit('ui-press', { button: b.id });
+          b.onPress();
+          paint();
+        });
+        return node;
+      }),
+    );
+    pinSlot.hidden = pinned.length === 0;
+
     const showHint = activeHint !== undefined && !levelVisible && !lost;
     hintLine.hidden = !showHint;
     if (showHint && activeHint) {
@@ -434,6 +472,15 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       return () => {
         const i = buttons.indexOf(button);
         if (i >= 0) buttons.splice(i, 1);
+        paint();
+      };
+    },
+    pin(button) {
+      pins.push(button);
+      paint();
+      return () => {
+        const i = pins.indexOf(button);
+        if (i >= 0) pins.splice(i, 1);
         paint();
       };
     },

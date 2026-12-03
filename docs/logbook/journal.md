@@ -648,3 +648,32 @@ The person also asked for a review of every phone sensor the kit could use.
 **Evidence:** measured (FN-026); verified on desktop (D7 with the gate, `depth.spec.ts`). The gate is **not verified** on the phone.
 
 **Next.** The place test again, with time for the table to appear in both sessions.
+
+## 2026-12-03 · T09 · A pinned camera dimmer; clearer places
+
+**What happened.** Two requests from the person.
+
+- **A camera dimmer:** an ultra-simple control to darken the camera so models stand out, placed where it fits best, possibly in a bubble with viewer settings.
+- **"Guardar lugar":** the person was confused by it: what it keeps, which points to use, why saving was refused, and why returning always failed (FN-027).
+
+**Decisions.** ADR-022 and rule UI-11.
+
+- Viewer settings that act with one tap are **pinned** at the right end of the bar, outside the scroll.
+- A top-corner button and a floating bubble were rejected. They break UI-01, they sit in the hardest place to reach with one hand (Hoober 2013), and the bubble would stack a panel over the scene (UI-02).
+- The dimmer is a full-screen quad drawn before the content, so only the camera darkens. It steps through 100, 65 and 35 % of the camera visible, and the label shows the value.
+- It never dims while scanning, during a loss or in the 3D view.
+
+**What was done.**
+
+- **Dimmer:** `ui/dimmer.ts` and `bar.pin`, with the manifest's `dimmer` (steps, or `false`). Property P6 and a new e2e test cover it.
+- **Places:**
+  - the line says what a place keeps;
+  - saving is always offered, with a replace question;
+  - return guidance by surface;
+  - the tolerance is max(8 cm, 6 %), and near misses up to 20 cm offer "Usar igual" first.
+
+**Numbers.** 17 e2e tests in the stages, marks and layout suites pass, plus the new properties (P6, near miss).
+
+**Evidence:** verified on desktop. The dimmer's look and cost on the phone, and the new place flow, are **not verified**.
+
+**Next.** A phone test of both, then T09's close and T10.

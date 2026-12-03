@@ -131,9 +131,15 @@ test('marks are added and undone; a saved space brings them back in a new sessio
   await startAr(page);
   await aim(page, 0, 75);
   await page.locator('[data-hk-button="hk-space"]').click();
+  // With a place saved, saving is still offered, and it asks before replacing (FN-027).
+  await expect(line).toHaveText('Keep your marks to see them another day');
+  await page.locator('.hk-level .hk-button', { hasText: 'Save place' }).click();
+  await expect(page.locator('.hk-level__path')).toContainText('Replace the saved place?');
+  await expect(line).toHaveText('Its 1 saved marks will be lost');
+  await page.locator('.hk-level .hk-button', { hasText: 'Cancel' }).click();
   await page.locator('.hk-level .hk-button', { hasText: 'Return to place' }).click();
-  // Returning, the line says what the point lay on when it was saved.
-  await expect(line).toHaveText('Point 1: it was on Floor');
+  // Returning, the line says what the point lay on, and whether the ring is on it now.
+  await expect(line).toHaveText(/^Point 1( · Floor: the same as before|: it was on Floor)$/);
   await aim(page, -30, 55);
   await page.locator('.hk-level .hk-button', { hasText: 'Here' }).click();
   // Then the distance to point 1 against the saved one, and a ring where point 2 must be.

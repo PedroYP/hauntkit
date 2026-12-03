@@ -412,3 +412,26 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - Saved with two points on the table 0.51 m apart. The line said "Punto 2 · Mesa: otra, a 50 cm o más".
   - The person exited 31 s after the step said so. In the new session no table plane appeared within the 30 s left. The pair tapped was 1.25 m apart and was refused, and the test ended.
   - The plan's fixed times were too short for two sessions: the return was **not tested**. The next plan gives the table time to appear before returning.
+
+## FN-027 · The person's questions about "Guardar lugar": what it keeps, which points, and why saving was refused
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone. **Method:** the person's written questions after FN-021 to FN-026. **Label:** reported by the person, with causes from the code (verified by reading it) and from FN-021, FN-025 and FN-026 (measured).
+- **The questions:**
+  - What does "Guardar lugar" do, and what should happen when returning?
+  - Must the two points be on the floor, and is that what "esquinas de la mesa" meant?
+  - Can several places be saved?
+  - With a place saved, a new session would not let the person save, even after placing the cube and marks again.
+  - Returning always ended in "Los puntos no coinciden".
+- **Causes in the viewer:**
+  - Nothing said that a place keeps the marks only, not the app's content (the cube).
+  - With a place saved and not returned to, "Guardar lugar" was hidden, to avoid overwriting by mistake. Only "Olvidar lugar" got it back, and nothing said so.
+  - The match tolerance, max(5 cm, 5 %), was below what aiming at a corner achieves. FN-025 measured 7 cm on the same points.
+  - In a new session the table may not be detected yet, and nothing told the person to wait for it (FN-026).
+  - hello-ar has one place; the kit allows several, one per `id`, but offers no list.
+- **Changes:**
+  - The level's line says "Guarda tus marcas para verlas otro día".
+  - "Guardar lugar" is always offered, and asks before replacing a saved place.
+  - Returning, the line says whether the ring is on the kind of surface the point lay on.
+  - The tolerance is max(8 cm, 6 %). Up to 20 cm the viewer says "Casi coinciden" and offers "Usar igual" first.
+  - All of this is verified on desktop (`marks.spec.ts`), and **not verified** on the phone.
+- **Explained to the person:** the two points are any two fixed corners the person can find again within 1 to 2 cm, on any surface, in the same order. On this floor the table is a better choice than the floor, because the floor plane's height changed by 10 to 30 cm (FN-025).

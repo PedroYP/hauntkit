@@ -17,40 +17,41 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 
 ## Summary
 
-| ID    | Rule                                                                    | Verified by                                          |
-| ----- | ----------------------------------------------------------------------- | ---------------------------------------------------- |
-| UI-01 | The bottom bar is the only control surface                              | `layout.spec.ts`                                     |
-| UI-02 | Levels replace each other; back is always in the same place             | P1, P3 in `ui-logic.test.ts`; `layout.spec.ts`       |
-| UI-03 | One row that scrolls; items never wrap or shrink                        | `layout.spec.ts`                                     |
-| UI-04 | Every text fits one line within its length budget                       | `i18n:check`; `layout.spec.ts`                       |
-| UI-05 | Notices and status are one line in the flow                             | `layout.spec.ts`                                     |
-| UI-06 | Confirm only what cannot be undone                                      | P2 in `ui-logic.test.ts`; `layout.spec.ts`           |
-| UI-07 | Targets of 44 × 44 px with a name; state not by colour                  | `config.test.ts`; `layout.spec.ts`                   |
-| UI-08 | Without tracking, app controls step aside                               | P4 in `ui-logic.test.ts`                             |
-| UI-09 | Content out of view gets an arrow on the screen edge                    | P5 in `ui-logic.test.ts`; `layout.spec.ts`           |
-| UI-10 | A touch on a control never places content                               | P2 and guard test in `placement.test.ts`             |
-| TR-01 | A surface is used only once stable, and forgotten when gone             | S1, S2 in `surfaces.test.ts`                         |
-| TR-02 | Surface geometry changes only beyond a threshold                        | S3, S4 in `surfaces.test.ts`                         |
-| TR-03 | Surfaces are shown with their type and their doubt                      | S5; `surfaces.spec.ts`                               |
-| TR-04 | The person's correction outranks detection                              | S4, S5, S7; `surfaces.spec.ts`                       |
-| TR-05 | Reflections and impossible floors are ignored                           | S5, S6, S7 in `surfaces.test.ts`                     |
-| TR-06 | The candidate survives short dropouts; no reticle shake                 | S8, S9 in `surfaces.test.ts`                         |
-| TR-07 | Content sits at the surface's height                                    | S10; `surfaces.spec.ts`                              |
-| TR-18 | Surfaces can be reviewed and corrected at any stage                     | S13 in `levels.test.ts`; `surfaces.spec.ts`          |
-| TR-08 | A short loss passes quietly; a longer one gets the strip                | R1, R3, R5 in `tracking.test.ts`; `recovery.spec.ts` |
-| TR-09 | Content is never drawn without a trusted pose                           | R2, R4; `recovery.spec.ts`                           |
-| TR-10 | Nothing moves in silence                                                | R6; `recovery.spec.ts`                               |
-| TR-11 | Virtual light follows the room, never too dark to see                   | R7 in `tracking.test.ts`                             |
-| TR-12 | Quality steps down fast and up slowly                                   | R8 in `tracking.test.ts`                             |
-| TR-13 | The screen stays on; an unused session ends                             | R9; `recovery.spec.ts`                               |
-| TR-14 | Real things in front hide content, with a bias                          | D1, D4 in `depth.test.ts`; `depth.spec.ts`           |
-| TR-15 | The floor and the support never cut the content's base                  | D2 in `depth.test.ts`                                |
-| TR-16 | Old depth hides nothing; queries refuse to guess                        | D3, D5, D6 in `depth.test.ts`                        |
-| TR-17 | Depth runs only while something uses it                                 | `depth.test.ts`                                      |
-| TR-19 | Content sits on the real surface depth sees under it                    | D7, D8 in `depth.test.ts`; S16; `depth.spec.ts`      |
-| PL-01 | Far placement says how far and how sure, never behind a wall            | F1 to F3 in `places.test.ts`; `marks.spec.ts`        |
-| PL-02 | Marks come from the bar, at the reticle; undo is always there           | M1; `marks.spec.ts`                                  |
-| PL-03 | A space comes back from the same two points, checked and with its error | A1 to A5; `marks.spec.ts`                            |
+| ID    | Rule                                                                                         | Verified by                                          |
+| ----- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| UI-01 | The bottom bar is the only control surface                                                   | `layout.spec.ts`                                     |
+| UI-02 | Levels replace each other; back is always in the same place                                  | P1, P3 in `ui-logic.test.ts`; `layout.spec.ts`       |
+| UI-03 | One row that scrolls; items never wrap or shrink                                             | `layout.spec.ts`                                     |
+| UI-04 | Every text fits one line within its length budget                                            | `i18n:check`; `layout.spec.ts`                       |
+| UI-05 | Notices and status are one line in the flow                                                  | `layout.spec.ts`                                     |
+| UI-06 | Confirm only what cannot be undone                                                           | P2 in `ui-logic.test.ts`; `layout.spec.ts`           |
+| UI-07 | Targets of 44 × 44 px with a name; state not by colour                                       | `config.test.ts`; `layout.spec.ts`                   |
+| UI-08 | Without tracking, app controls step aside                                                    | P4 in `ui-logic.test.ts`                             |
+| UI-09 | Content out of view gets an arrow on the screen edge                                         | P5 in `ui-logic.test.ts`; `layout.spec.ts`           |
+| UI-10 | A touch on a control never places content                                                    | P2 and guard test in `placement.test.ts`             |
+| UI-11 | Viewer settings that act at once are pinned; the dimmer never hides the room when it matters | P6 in `ui-logic.test.ts`; `stages.spec.ts`           |
+| TR-01 | A surface is used only once stable, and forgotten when gone                                  | S1, S2 in `surfaces.test.ts`                         |
+| TR-02 | Surface geometry changes only beyond a threshold                                             | S3, S4 in `surfaces.test.ts`                         |
+| TR-03 | Surfaces are shown with their type and their doubt                                           | S5; `surfaces.spec.ts`                               |
+| TR-04 | The person's correction outranks detection                                                   | S4, S5, S7; `surfaces.spec.ts`                       |
+| TR-05 | Reflections and impossible floors are ignored                                                | S5, S6, S7 in `surfaces.test.ts`                     |
+| TR-06 | The candidate survives short dropouts; no reticle shake                                      | S8, S9 in `surfaces.test.ts`                         |
+| TR-07 | Content sits at the surface's height                                                         | S10; `surfaces.spec.ts`                              |
+| TR-18 | Surfaces can be reviewed and corrected at any stage                                          | S13 in `levels.test.ts`; `surfaces.spec.ts`          |
+| TR-08 | A short loss passes quietly; a longer one gets the strip                                     | R1, R3, R5 in `tracking.test.ts`; `recovery.spec.ts` |
+| TR-09 | Content is never drawn without a trusted pose                                                | R2, R4; `recovery.spec.ts`                           |
+| TR-10 | Nothing moves in silence                                                                     | R6; `recovery.spec.ts`                               |
+| TR-11 | Virtual light follows the room, never too dark to see                                        | R7 in `tracking.test.ts`                             |
+| TR-12 | Quality steps down fast and up slowly                                                        | R8 in `tracking.test.ts`                             |
+| TR-13 | The screen stays on; an unused session ends                                                  | R9; `recovery.spec.ts`                               |
+| TR-14 | Real things in front hide content, with a bias                                               | D1, D4 in `depth.test.ts`; `depth.spec.ts`           |
+| TR-15 | The floor and the support never cut the content's base                                       | D2 in `depth.test.ts`                                |
+| TR-16 | Old depth hides nothing; queries refuse to guess                                             | D3, D5, D6 in `depth.test.ts`                        |
+| TR-17 | Depth runs only while something uses it                                                      | `depth.test.ts`                                      |
+| TR-19 | Content sits on the real surface depth sees under it                                         | D7, D8 in `depth.test.ts`; S16; `depth.spec.ts`      |
+| PL-01 | Far placement says how far and how sure, never behind a wall                                 | F1 to F3 in `places.test.ts`; `marks.spec.ts`        |
+| PL-02 | Marks come from the bar, at the reticle; undo is always there                                | M1; `marks.spec.ts`                                  |
+| PL-03 | A space comes back from the same two points, checked and with its error                      | A1 to A5; `marks.spec.ts`                            |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -135,6 +136,18 @@ Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/u
 - **Enforced by:** `onBeforeSelect` and `onPointerDown` in `ui/bar.ts`; the `controlTouch` and `capture` inputs of the placement reducer in [`placement.ts`](../packages/viewer/src/placement.ts), with `onDepthChange` in `app.ts` capturing taps while a level is open.
 - **Verified by:** `placement.test.ts`, property P2 ("never requests while captured, guarded, without a candidate or outside scanning") and "ignores a select that arrives within the control guard". **Verified.**
 - **Derby Dozen:** User Interaction.
+
+### UI-11 · Viewer settings that act at once are pinned; the dimmer never hides the room when it matters
+
+- **Rule:** a viewer setting that changes how the scene looks with one tap, such as the camera dimmer, is a pinned control. It sits at the right end of the bar's row, outside the scroll, so it never scrolls away and stays in place at the root and in levels. Its label shows its value, for example `"◐ 65 %"`: the share of the camera still visible. Each tap of the dimmer steps through 100 %, 65 % and 35 %, then back to 100 % (the app's manifest sets the steps, at most 70 % hidden, or removes it). The dimmer darkens only the camera image: a full-screen quad drawn first, under every piece of content. It applies only in the experience stage with a pose. While scanning, while tracking is lost and in the 3D view, the room shows in full and the control is not offered. The person's choice comes back when the experience resumes. Settings that need choosing among many values, or that the person changes rarely (Surfaces, occlusion), stay in the app's settings level.
+- **Why:**
+  - UI-01 keeps every control in the bar. Floating buttons in a top corner, and a settings bubble with a vertical stack, were both rejected. Top corners are the hardest part of the screen to reach with one hand. In Hoober's 1,333 observations, 49 % of the people touching the screen used one hand, 67 % of those with the right thumb and 33 % with the left (https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php, read 2026-12-03). A floating bubble would also be a second control surface over the scene, and its stack a panel on top of the scene instead of a level that replaces the row (UI-02).
+  - One tap with the value in the label is an accelerator (Nielsen's heuristic 7, flexibility and efficiency of use) that also shows its state (heuristic 1, visibility of system status; UI-07: not by colour alone), https://www.nngroup.com/articles/ten-usability-heuristics/.
+  - A darker background raises the contrast of virtual content against busy or bright real backgrounds, the legibility problem Gabbard et al. (2007, pp. 35–42) measured for text.
+  - The room is never dimmed while the person scans, walks or recovers. The product's safety principle applies, and people look at the screen most of the time (Rovira et al. 2020, p. 10: 86 ± 7.8 %).
+- **Enforced by:** `dimLevels`, `nextDimLevel`, `dimAlpha` and `createDimmer` in [`ui/dimmer.ts`](../packages/viewer/src/ui/dimmer.ts); `pin` in `ui/bar.ts`; the manifest's `dimmer` in `config.ts`.
+- **Verified by:** P6 in `ui-logic.test.ts`; `stages.spec.ts`, "the camera dimmer…" (not offered while scanning, 44 px at the row's right end, 100 → 65 → 35 → 100 %, kept in levels, lifted by placing again and restored after). **Verified** on desktop; how it looks on the phone and its cost are **not verified** yet.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; User Interaction.
 
 ## Surfaces and tracking (TR)
 
@@ -322,7 +335,7 @@ Phone WebXR has no persistent anchors and hit-test reaches only a few metres. Th
 
 ### PL-03 · A space comes back from the same two points, checked, with its error
 
-- **Rule:** to save a place, the person aims at two fixed points and presses "Here" for each; they must be at least 50 cm apart on the floor plane. By default the points are any two fixed corners (of a table, a tile, a door frame) on any surface: the line first says so, then names the point, the surface under the reticle and what to pick ("Point 1 · Floor: a fixed corner"). An app that knows the place may name specific points, but never a surface the person may not have (FN-022). The saved space records what each point lay on. Returning, the line says it ("Point 1: it was on Table, 79 cm up"); after point 1, a pin marks it and a ring at the saved distance (at point 2's saved height) shows where point 2 must be. Marks are saved in the frame they define (origin at the first point, x towards the second), in local storage, validated by `spaceSchema`. To return, the person aims at the same two points. When their distance differs from the saved one by more than max(5 cm, 5 %), the bar says the points do not match and offers to tap again or to use them anyway. After returning, the line states the expected error at the farthest mark: e · (1 + 2r / d), with e = 2 cm per tap.
+- **Rule:** to save a place, the person aims at two fixed points and presses "Here" for each; they must be at least 50 cm apart on the floor plane. By default the points are any two fixed corners (of a table, a tile, a door frame) on any surface: the line first says so, then names the point, the surface under the reticle and what to pick ("Point 1 · Floor: a fixed corner"). An app that knows the place may name specific points, but never a surface the person may not have (FN-022). The saved space records what each point lay on. Returning, the line says it ("Point 1: it was on Table, 79 cm up"); after point 1, a pin marks it and a ring at the saved distance (at point 2's saved height) shows where point 2 must be. Marks are saved in the frame they define (origin at the first point, x towards the second), in local storage, validated by `spaceSchema`. To return, the person aims at the same two points. When their distance differs from the saved one by more than max(8 cm, 6 %), the bar says so. Up to 20 cm it says "Casi coinciden" with the difference and offers "Usar igual" first; beyond that it says the points do not match and offers to tap again first (FN-027; 5 cm and 5 % until then). Returning, while the ring is on a surface, the line says whether it is the kind the point lay on ("Punto 1 · Mesa: el mismo de antes" or "Punto 1 estaba en Mesa: apunta ahí"). The level's line says what a place is for ("Guarda tus marcas para verlas otro día"): only marks are saved, not the app's content. "Guardar lugar" is always offered; with a place saved, it asks before replacing it (UI-06). After returning, the line states the expected error at the farthest mark: e · (1 + 2r / d), with e = 2 cm per tap.
 - **Why:** phone WebXR keeps no anchors between sessions (ux-synthesis, limits). Two points fix position and heading on the floor plane; the distance between them is the only check the viewer can make, and the error grows with the distance from the first point. The thresholds and the 2 cm tap error are ours; FN-014 measured hit-to-plane offsets of 0 to 0.1 cm, and aiming adds more.
 - **Enforced by:** `frameFromPoints`, `pairMatches` and `expectedErrorM` in [`places/align.ts`](../packages/viewer/src/places/align.ts) (`ALIGN`); [`places/space-schema.ts`](../packages/viewer/src/places/space-schema.ts); `createSpacesModule` in [`places/spaces-module.ts`](../packages/viewer/src/places/spaces-module.ts).
 - **Verified by:** A1 (exact taps bring every point back, distances kept), A2 (round trip), A3 (mismatch threshold), A4 (minimum separation), A5 (error estimate); `marks.spec.ts` (a space saved from two points with the generic wording and the surfaces recorded, the page reloaded, "it was on Floor", the ring shown, the same two points aimed again: the mark returns within 3 cm). **Verified** on desktop; on the phone, see FN-021; the FN-022 wording and ring are **not verified** on the phone yet.

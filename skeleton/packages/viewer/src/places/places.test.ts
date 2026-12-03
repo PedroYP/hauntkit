@@ -7,6 +7,7 @@ import {
   expectedErrorM,
   frameFromPoints,
   fromWorldFrame,
+  nearMiss,
   pairMatches,
   separationM,
   toWorldFrame,
@@ -219,13 +220,14 @@ describe('two-point alignment (A1 to A5)', () => {
     );
   });
 
-  it('A3: a new pair matches exactly within max(5 cm, 5 %)', () => {
+  it('A3: a new pair matches exactly within max(8 cm, 6 %) (FN-027)', () => {
     fc.assert(
       fc.property(
         fc.double({ min: 0.5, max: 30, noNaN: true }),
         fc.double({ min: -3, max: 3, noNaN: true }),
         (d, delta) => {
-          const tol = Math.max(0.05, 0.05 * d);
+          const tol = Math.max(ALIGN.mismatchAbsM, ALIGN.mismatchRel * d);
+          expect(tol).toBeGreaterThanOrEqual(0.08);
           expect(pairMatches(d, d + delta)).toBe(Math.abs(delta) <= tol);
         },
       ),
@@ -284,5 +286,21 @@ describe('space schema', () => {
     expect(
       parseSpace({ ...ok, marks: [{ ...ok.marks[0], p: [1, Number.NaN, 2] }] }),
     ).toBeUndefined();
+  });
+});
+
+describe('a near miss (FN-027)', () => {
+  it('is any difference up to 20 cm, and every match is one', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.5, max: 10, noNaN: true }),
+        fc.double({ min: -0.5, max: 0.5, noNaN: true }),
+        (d, delta) => {
+          expect(nearMiss(d, d + delta)).toBe(Math.abs(delta) <= ALIGN.nearMissM);
+          if (pairMatches(d, d + delta) && ALIGN.mismatchRel * d <= ALIGN.nearMissM)
+            expect(nearMiss(d, d + delta)).toBe(true);
+        },
+      ),
+    );
   });
 });

@@ -250,6 +250,33 @@ body[data-platform='emulated'] .hk-overlay {
 
 /* One row, scrollable, never wrapping; a fade shows there is more (UI-03). */
 /* No scroll snapping: on the phone it left the row a few pixels in, which lit the left fade at rest. */
+/* The scrolling row and, at its right end, the pinned controls (UI-11). */
+.hk-rows {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.hk-rows__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hk-pin {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 2px;
+}
+.hk-pin[hidden] {
+  display: none;
+}
+.hk-button--pin {
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
 .hk-row {
   display: flex;
   gap: 6px;
