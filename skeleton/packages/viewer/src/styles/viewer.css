@@ -423,6 +423,59 @@ body[data-stage='scanning'] .hk-app-hud {
   right: 42px;
 }
 
+/* Surface chips while scanning: labels in the scene, never controls (TR-03, UI-01). */
+.hk-chips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hk-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border-left: 3px solid var(--hk-text-2);
+  background: var(--hk-panel);
+  color: var(--hk-text);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.hk-chip[hidden] {
+  display: none;
+}
+
+.hk-chip[data-kind='floor'] {
+  border-left-color: var(--hk-accent);
+}
+
+.hk-chip[data-kind='table'] {
+  border-left-color: #ffd166;
+}
+
+.hk-chip[data-kind='wall'] {
+  border-left-color: #82b1ff;
+}
+
+.hk-chip[data-kind='side'] {
+  border-left-color: #b39ddb;
+}
+
+.hk-chip--doubt {
+  border-left-style: dashed;
+  color: var(--hk-text-2);
+}
+
+body[data-tracking='lost'] .hk-chips {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hk-button,
   .hk-edge {

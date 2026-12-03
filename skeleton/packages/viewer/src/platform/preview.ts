@@ -15,17 +15,44 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { previewCapabilities, type Capabilities } from '../capabilities.ts';
+import { observePlane, type PlaneObservation } from '../surfaces/observation.ts';
 import type { AdapterHost, PlatformAdapter, Pose } from './adapter.ts';
 
 /** Table top height in metres (a common desk height). */
 export const PREVIEW_TABLE_HEIGHT_M = 0.75;
 const TABLE_SIZE_M: readonly [number, number] = [1.2, 0.7];
+const FLOOR_SIZE_M = 8;
+
+function rectangle(w: number, d: number): [number, number][] {
+  return [
+    [-w / 2, -d / 2],
+    [w / 2, -d / 2],
+    [w / 2, d / 2],
+    [-w / 2, d / 2],
+  ];
+}
+
+/** The simulated surfaces, reported like detected planes so the same rules apply. */
+export const PREVIEW_PLANES: readonly PlaneObservation[] = [
+  observePlane({
+    id: 'preview-floor',
+    orientation: 'horizontal',
+    pose: { position: [0, 0, 0], orientation: [0, 0, 0, 1] },
+    polygon: rectangle(FLOOR_SIZE_M, FLOOR_SIZE_M),
+  }),
+  observePlane({
+    id: 'preview-table',
+    orientation: 'horizontal',
+    pose: { position: [0, PREVIEW_TABLE_HEIGHT_M, 0], orientation: [0, 0, 0, 1] },
+    polygon: rectangle(TABLE_SIZE_M[0], TABLE_SIZE_M[1]),
+  }),
+];
 
 export function buildPreviewEnvironment(): Group {
   const env = new Group();
   env.name = 'hk-preview-environment';
 
-  const grid = new GridHelper(8, 80, 0x5a5a72, 0x2a2a3a);
+  const grid = new GridHelper(FLOOR_SIZE_M, 80, 0x5a5a72, 0x2a2a3a);
   grid.name = 'hk-preview-floor-grid';
   env.add(grid);
 
@@ -126,7 +153,14 @@ export class PreviewAdapter implements PlatformAdapter {
         anchored: true,
       });
     }
-    host.onFrame({ timeMs, deltaMs, loopCostMs: this.lastCostMs, tracking: 'tracking', viewer });
+    host.onFrame({
+      timeMs,
+      deltaMs,
+      loopCostMs: this.lastCostMs,
+      tracking: 'tracking',
+      viewer,
+      planes: PREVIEW_PLANES,
+    });
     host.renderer.render(host.scene, host.camera);
     this.lastCostMs = performance.now() - started;
   }

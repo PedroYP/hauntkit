@@ -11,7 +11,7 @@ Each rule has:
 - **Verified by**: the test or measurement that checks it, with its status: **verified** (an automated test or a session we ran), **measured** (with the number) or **not verified**.
 - **Derby Dozen**: the heuristic of the Derby Dozen checklist the rule belongs to (Derby, Aros, Chaparro 2025, https://doi.org/10.3389/frvir.2025.1700915; the 11 categories of the 2022 checklist on p. 2, plus Privacy, added on p. 3). The evaluation in task 30 uses these categories.
 
-Prefixes: `UI-` interface, `TR-` tracking and recovery (from task 7), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
+Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
 
 To add a rule: give it the next free ID, a source, the code that enforces it and a test that verifies it. A rule without a verification is a proposal, not a rule; list it under [Planned](#planned).
 
@@ -29,6 +29,13 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | UI-08 | Without tracking, app controls step aside                   | P4 in `ui-logic.test.ts`                       |
 | UI-09 | Content out of view gets an arrow on the screen edge        | P5 in `ui-logic.test.ts`; `layout.spec.ts`     |
 | UI-10 | A touch on a control never places content                   | P2 and guard test in `placement.test.ts`       |
+| TR-01 | A surface is used only once stable, and forgotten when gone | S1, S2 in `surfaces.test.ts`                   |
+| TR-02 | Surface geometry changes only beyond a threshold            | S3, S4 in `surfaces.test.ts`                   |
+| TR-03 | Surfaces are shown with their type and their doubt          | S5; `surfaces.spec.ts`                         |
+| TR-04 | The person's correction outranks detection                  | S4, S5, S7; `surfaces.spec.ts`                 |
+| TR-05 | Reflections and impossible floors are ignored               | S5, S6, S7 in `surfaces.test.ts`               |
+| TR-06 | The candidate survives short dropouts; no reticle shake     | S8, S9 in `surfaces.test.ts`                   |
+| TR-07 | Content sits at the surface's height                        | S10; `surfaces.spec.ts`                        |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -114,9 +121,69 @@ Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/u
 - **Verified by:** `placement.test.ts`, property P2 ("never requests while captured, guarded, without a candidate or outside scanning") and "ignores a select that arrives within the control guard". **Verified.**
 - **Derby Dozen:** User Interaction.
 
+## Surfaces and tracking (TR)
+
+Phone WebXR reports planes and hit-test results without labels. These rules turn them into surfaces people can see, trust and correct. Code lives in `packages/viewer/src/surfaces/` (pure) and `ui/surface-overlay.ts`, `ui/surface-chips.ts` (drawing). Properties S1 to S10 are in [`surfaces/surfaces.test.ts`](../packages/viewer/src/surfaces/surfaces.test.ts); the emulated room test is [`examples/hello-ar/e2e/surfaces.spec.ts`](../examples/hello-ar/e2e/surfaces.spec.ts).
+
+### TR-01 · A surface is used only once stable, and forgotten when gone
+
+- **Rule:** a surface is drawn, classified and used for snapping only after at least 5 updates and 1 s. A surface unseen for 2 s is forgotten, unless content rests on it or the person corrected it.
+- **Why:** Nuernberger et al. (2016), p. 3: constraints were used only after being seen in at least five frames and removed after one second unseen, unless in use. The 1 s minimum age and the 2 s timeout are our adaptation to phones, where planes drop out for longer (not verified by a source).
+- **Enforced by:** `trackSurfaces` in [`surfaces/tracker.ts`](../packages/viewer/src/surfaces/tracker.ts) (`STABLE_MIN_UPDATES`, `STABLE_MIN_AGE_MS`, `FORGET_AFTER_MS`).
+- **Verified by:** properties S1 and S2 (random schedules of observations). **Verified.**
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### TR-02 · Surface geometry changes only beyond a threshold
+
+- **Rule:** the geometry the viewer uses for a surface changes only when the platform's report moves more than 1 cm, tilts more than 1.5° or grows more than 2 cm. When the platform renames a plane with matching geometry, the surface keeps its key, its stability and the person's correction.
+- **Why:** jittering heights and outlines make chips and content shake, and a correction that disappears when the platform merges planes teaches people that correcting is useless. The thresholds are ours (not verified by a source).
+- **Enforced by:** `differsBeyondHysteresis` and `sameGeometry` in `surfaces/tracker.ts`.
+- **Verified by:** properties S3 and S4. **Verified.**
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; Consistency & Standards.
+
+### TR-03 · Surfaces are shown with their type and their doubt
+
+- **Rule:** while scanning, stable surfaces are drawn faintly in their type's colour, with a one-line chip: "Floor", "Table · 74 cm", "Wall", "Side". Without a known floor, a horizontal surface that is not a floor is shown as "Table?", and the chip is dashed. At most 6 chips show, nearest first. Chips are labels, not controls.
+- **Why:** Nuernberger et al. (2016), p. 3 and pp. 8–9: showing which structure content will snap to, and snapping to it, cut the time to position content from 11.36 s to 4.45 s. Showing doubt is our rule: a guess presented as a fact is the silent error Mulloni et al. (2012, p. 2) describe.
+- **Enforced by:** `classifySurfaces` in [`surfaces/classify.ts`](../packages/viewer/src/surfaces/classify.ts) (floor: at least 1.0 m below the highest camera point, or at least 1.2 m² and 0.3 m below it; wall ≥ 0.3 m²; no chip under 0.15 m²); [`ui/surface-overlay.ts`](../packages/viewer/src/ui/surface-overlay.ts); [`ui/surface-chips.ts`](../packages/viewer/src/ui/surface-chips.ts) (`MAX_CHIPS`, `pointer-events: none`).
+- **Verified by:** property S5; `surfaces.spec.ts` (chips shown in the emulated room, at most 6, none after placement). **Verified** on desktop; on the phone, see the T06 field note.
+- **Derby Dozen:** Feedback; Integration of Physical & Virtual Worlds.
+
+### TR-04 · The person's correction outranks detection
+
+- **Rule:** while scanning, the bar names the surface under the reticle; pressing it opens a level to mark it as floor, table, wall or not a surface. The answer outranks every detection rule, is announced with a notice, and keeps the surface from being forgotten. A floor marked by the person is never changed by detection.
+- **Why:** Nielsen's heuristic 3 (user control and freedom), https://www.nngroup.com/articles/ten-usability-heuristics/. Phones give no semantic labels, so the person is the only reliable source (ADR-005 applies the same idea to hazards).
+- **Enforced by:** `correctSurfaceKind` in [`surfaces/system.ts`](../packages/viewer/src/surfaces/system.ts); `setUserFloor` in [`surfaces/floor.ts`](../packages/viewer/src/surfaces/floor.ts); the `hk-surface` bar button in `app.ts`.
+- **Verified by:** properties S4, S5 and S7; `surfaces.spec.ts` (correction through the bar, notice, user floor). **Verified.**
+- **Derby Dozen:** User Interaction.
+
+### TR-05 · Reflections and impossible floors are ignored
+
+- **Rule:** a horizontal surface is ignored when at least 60 % of it lies under planes of at least 1.0 m² that are at least 12 cm above it (measured on a 5 cm grid), when it is more than 2.2 m below the highest camera point, or when it is more than 8 cm below a floor the person marked. The floor memory lowers only with at least 0.5 m². It rises only when no surface holds the current floor (within 8 cm) and a surface of at least 1.0 m² has stayed above it for 10 s. A large low table can pass the floor height rule (FN-012), so a held floor never gives way to it.
+- **Why:** glossy floors can make the platform report a mirror image of the room below the real floor; a wrong floor would make every height wrong. The thresholds are ours and **not verified** on site yet.
+- **Enforced by:** `classifySurfaces` (`REFLECTION`, `FLOOR_RULES`) and `updateFloor` (`FLOOR_MEMORY`).
+- **Verified by:** properties S5, S6 and S7. **Verified** as logic; on a glossy floor, **not verified**.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### TR-06 · The candidate survives short dropouts and the reticle does not shake
+
+- **Rule:** a hit-test candidate stays for 300 ms after the last hit, and a tap in that time still places content at that pose. The reticle's position is smoothed with a 1€ filter, which never overshoots.
+- **Why:** FN-006: on the phone the candidate came and went 14 times in about 130 s because hit-test results drop for one or two frames. The 1€ filter (Casiez, Roussel, Vogel 2012, CHI '12, pp. 2527–2530, https://doi.org/10.1145/2207676.2208639) smooths slow movement without lagging fast movement. The grace period and the filter parameters are ours.
+- **Enforced by:** `graceCandidate` in [`surfaces/candidate.ts`](../packages/viewer/src/surfaces/candidate.ts); [`filters/one-euro.ts`](../packages/viewer/src/filters/one-euro.ts); `placeFree` in `platform/webxr.ts` (anchors at the target pose when no live hit is near it).
+- **Verified by:** properties S8 and S9. **Verified** as logic; candidate changes per minute on the phone: see the T06 field note.
+- **Derby Dozen:** Feedback.
+
+### TR-07 · Content sits at the surface's height
+
+- **Rule:** a horizontal candidate that lies on a stable surface within 5 cm of its height is moved onto it, changing only the height. The anchor stays on the hit, so it can follow the plane, and the content is offset inside it. The placement reports the surface type (`floor`, `table`, `wall`).
+- **Why:** content floating above or sinking into a table is the first thing people notice. Snapping to visible structure is the core of SnapToReality (Nuernberger et al. 2016, pp. 8–9). The 5 cm limit is ours.
+- **Enforced by:** `snapCandidate` in `surfaces/candidate.ts`; `onPlace` in `app.ts` (`localOffset`).
+- **Verified by:** property S10; `surfaces.spec.ts` (placement on the floor reports `floor` and a snap of at most 5 cm). **Verified** on desktop; the hit-to-plane offset on the phone: see the T06 field note.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
 ## Planned
 
 Proposals that become rules when their task adds the enforcement and the test:
 
-- **Tracking and recovery (tasks 6 to 8, prefix `TR-`):** surfaces shown with their doubt ("Table?") and corrected by a tap; a recovery strip with cause and action after 0.9 s of loss; nothing moves in silence (a correction above 5 cm is announced with its size); never draw content without a pose. Sources: Nuernberger et al. (2016), p. 3; Mulloni et al. (2012), p. 3; Scargill et al. (2022), pp. 2 and 4.
+- **Tracking and recovery (tasks 7 and 8, prefix `TR-`):** a recovery strip with cause and action after 0.9 s of loss; nothing moves in silence (a correction above 5 cm is announced with its size); never draw content without a pose. Sources: Mulloni et al. (2012), p. 3; Scargill et al. (2022), pp. 2 and 4.
 - **Safety in physical spaces (tasks 20 to 26, prefix `SF-`):** no instructions to walk backwards; no AR while crossing a street; street mode by stops (ADR-006); drills described as practice aids. Source: Rovira et al. (2020), p. 10 (participants looked at the screen 86 ± 7.8 % of the time).

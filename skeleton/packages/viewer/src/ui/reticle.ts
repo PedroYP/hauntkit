@@ -1,7 +1,7 @@
 /**
  * Placement reticle: a ring lying on the candidate surface (the hit pose's
- * local +Y is the surface normal). Coloured by orientation so people can see
- * which surface was captured.
+ * local +Y is the surface normal). Coloured by the type of surface it
+ * captured (floor, table, wall), or by orientation when the surface is unknown.
  */
 import {
   CircleGeometry,
@@ -12,12 +12,24 @@ import {
   MeshBasicMaterial,
   RingGeometry,
 } from 'three';
+import type { Vec3 } from '../geometry.ts';
 import type { Candidate } from '../platform/adapter.ts';
+import { SURFACE_COLOURS, type VisibleKind } from './surface-overlay.ts';
 
 export interface Reticle {
   readonly object: Group;
-  update(candidate: Candidate | undefined, visible: boolean): void;
+  /**
+   * `kind`: the surface the candidate lies on, which sets the colour (4.4).
+   * `position`: a smoothed position to draw at (the 1€ filter, 4.2).
+   */
+  update(
+    candidate: Candidate | undefined,
+    visible: boolean,
+    kind?: VisibleKind,
+    position?: Vec3,
+  ): void;
   setColors(horizontal: string, vertical: string): void;
+  setKindColours(colours: Partial<Record<VisibleKind, string>>): void;
 }
 
 export function createReticle(): Reticle {
@@ -47,24 +59,37 @@ export function createReticle(): Reticle {
   group.add(ring, dot);
 
   const colors = { horizontal: new Color(0xff7a1a), vertical: new Color(0x82b1ff) };
+  const kinds: Record<VisibleKind, Color> = {
+    floor: new Color(SURFACE_COLOURS.floor),
+    table: new Color(SURFACE_COLOURS.table),
+    wall: new Color(SURFACE_COLOURS.wall),
+    side: new Color(SURFACE_COLOURS.side),
+  };
 
   return {
     object: group,
-    update(candidate, visible) {
+    update(candidate, visible, kind, position) {
       group.visible = visible && candidate !== undefined;
       if (!candidate || !group.visible) return;
-      const [x, y, z] = candidate.pose.position;
+      const [x, y, z] = position ?? candidate.pose.position;
       const [qx, qy, qz, qw] = candidate.pose.orientation;
       group.position.set(x, y, z);
       group.quaternion.set(qx, qy, qz, qw);
       group.updateMatrix();
       ringMaterial.color.copy(
-        candidate.orientation === 'vertical' ? colors.vertical : colors.horizontal,
+        kind
+          ? kinds[kind]
+          : candidate.orientation === 'vertical'
+            ? colors.vertical
+            : colors.horizontal,
       );
     },
     setColors(horizontal, vertical) {
       colors.horizontal.set(horizontal);
       colors.vertical.set(vertical);
+    },
+    setKindColours(next) {
+      for (const [k, hex] of Object.entries(next) as [VisibleKind, string][]) kinds[k].set(hex);
     },
   };
 }

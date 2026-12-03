@@ -118,3 +118,21 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - Contact sheet: no arrow in the 9 tiles with the cube in view; exactly one arrow, pointing at the cube, in the 4 tiles with the cube out of view (left, top and bottom edges).
 - **Seen and accepted:** at 42.0 s the cube was half visible at the left edge and its arrow was drawn over it. The arrow appears as soon as the cube's centre leaves the inner rectangle, 28 px from the screen edge, not when the cube leaves the screen. The team reviewed this and kept the current behaviour (2026-12-02).
 - **Rule** (added to the `device-test-session` skill): a scripted check undoes every change it makes to the live page, by calling the function `track` returns or by reloading the page, before the phone goes back to the person. The viewer itself had no bug here.
+
+## FN-012 · The emulated room found a floor-memory flaw before the phone did
+
+- **Date:** 2026-12-02. **Setup:** Edge driven by Playwright, IWER 2.9.2 with the `@iwer/sem` room `sunlit_living_room`, hello-ar in `?emulate` mode. The viewer's surfaces were read with `window.__hk.surfaces()` about 3 s after the first surface appeared. **Label:** verified.
+- **What the room reports:** 15 planes, all stable within a few seconds. One floor of 29 m² at y = −1.60 m, one ceiling, 9 walls (0.5 to 15.7 m²) and 4 horizontal furniture tops (0.36 to 1.25 m²). The camera stood at y = −0.15 m, 1.45 m above the floor.
+- **Classification:** floor → Floor; ceiling → ignored (its normal points down); every vertical plane → Wall; the furniture tops → Table, at 42, 45, 54 and 74 cm above the floor.
+- **Flaw found:** the floor memory was about to rise to the largest low table. That table has 1.25 m² and lies 1.0 m below the camera, so it passes the floor height rule. The raise rule only asked for 1.0 m² seen for 10 s, and the table had been "rising" for 8.6 s when it was read. Ten seconds in, every height would have been measured from the table top. **Fix:** the floor rises only when no surface holds the current floor within 8 cm. A unit test reproduces the room, and property S7 now checks the new condition.
+- **Why the bar's surface button never appeared in the first e2e run:** in the default emulated view (35° down), the hit landed at y = −1.47 m. That is 13 cm above the floor and 29 cm below the table top above it, so it lay on no reported plane and nothing could be named. The synthetic room's hit test probably uses its meshes as well as its planes (**not verified**). The e2e test now points the emulated device 80° down, at open floor, as a person aiming at the floor would.
+
+## FN-013 · A long AR session left on made the phone too hot to test
+
+- **Date:** 2026-12-02. **Device:** FN-001 phone, on USB power and charging. **Label:** measured.
+- **What happened:** the person's hello-ar AR session from the FN-011 check was still in the experience stage when the agent last read it (20:34). Whether it stayed open, with the camera on, until the T06 attempt at 21:22 is **not verified**; the heat suggests it did. Before the T06 recording, `battery_thermal` read skin 54.8 °C, CPU and GPU 67.5 °C and battery 41.3 °C. Android still reported thermal status "none". Two minutes later, after the stopped script had briefly opened a new session, skin read 56.3 °C. For comparison, FN-008 started at skin 40.9 °C.
+- **Action:** the agent stopped its T06 script before the recording started, ended the AR session, and deleted the partial video the recorder had left on the phone (only files named `hk-*.mp4`). No T06 phone measurement was taken in these conditions, because frame rate, tracking and plane detection are not comparable on a phone this hot.
+- **Rules:**
+  - The `device-test-session` skill already says to wait when skin temperature is above about 43 °C. Scripts must check `battery_thermal` first and stop on their own, not only report it.
+  - Android's thermal status is not enough: it said "none" at 56 °C skin.
+  - After a test, the agent ends AR sessions it started. Task 7 adds a Wake Lock and battery-aware quality, and should also end or pause a session that nobody has touched for a long time.

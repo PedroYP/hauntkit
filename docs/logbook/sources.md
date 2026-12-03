@@ -88,7 +88,14 @@ _RealityCheck: A Tool to Evaluate Spatial Inconsistency in Augmented Reality._ I
 _SnapToReality: Aligning Augmented Reality to the Real World._ CHI 2016, pp. 1233–1244. https://doi.org/10.1145/2858036.2858250
 
 - Constraints are used only after being seen in at least five frames (p. 3) and are removed after one second unseen, unless currently in use (p. 3). Snapping cut the time to position and orient content from 11.36 s to 4.45 s on average (pp. 8–9). Virtual objects were rendered about 5 cm towards the viewer to avoid occlusion artefacts (p. 5).
-- **Applied:** surface states (candidate, stable, fixed, forgotten) with hysteresis; the reticle shows which plane it captured; occlusion bias towards the camera.
+- **Applied:** surfaces become usable after five updates and are forgotten when unseen unless in use (TR-01); the reticle and the bar show which surface was captured, and content snaps to its height (TR-03, TR-07); occlusion bias towards the camera (T08).
+
+### Casiez, Roussel, Vogel (2012)
+
+_1€ Filter: A Simple Speed-based Low-pass Filter for Noisy Input in Interactive Systems._ CHI '12, pp. 2527–2530. https://doi.org/10.1145/2207676.2208639 (DOI checked against Crossref on 2026-12-02; the full text was not read here, so the algorithm is implemented as commonly described and the parameter values are ours: **not verified** against the paper's pages).
+
+- A first-order low-pass filter whose cutoff frequency grows with the estimated speed: little jitter at rest, little lag in motion.
+- **Applied:** the reticle position (TR-06), in `skeleton/packages/viewer/src/filters/one-euro.ts`, with property S9 (no overshoot).
 
 ### Du, Turner, Dzitsiuk, et al. (2020)
 
@@ -110,6 +117,7 @@ _DepthLab: Real-time 3D Interaction with Depth Maps for Mobile Augmented Reality
 - Apple Human Interface Guidelines, Augmented reality: https://developer.apple.com/design/human-interface-guidelines/augmented-reality
 - W3C, XR Accessibility User Requirements (XAUR): https://www.w3.org/TR/xaur/
 - W3C, WCAG 2.2: https://www.w3.org/TR/WCAG22/ (read 2026-12-02). Success criteria 2.5.5 Target Size (Enhanced), 1.4.1 Use of Color and 2.3.3 Animation from Interactions in UI-07; 4.1.3 Status Messages in UI-05.
+- WebXR Plane Detection Module (Immersive Web editor's draft): https://immersive-web.github.io/plane-detection/ (read 2026-12-02). The plane space's origin tracks the plane's centre, its Y axis is the normal, the polygon lies on y = 0, and `orientation` is `horizontal`, `vertical` or null. **Applied:** `PlaneObservation` in `skeleton/packages/viewer/src/surfaces/observation.ts` and the WebXR adapter (T06).
 - W3C, WebXR DOM Overlays Module Level 1: https://www.w3.org/TR/webxr-dom-overlays-1/ (read 2026-12-02). Section 2.1: cancelling `beforexrselect` suppresses `selectstart`, `selectend` and `select`; DOM events such as `pointerdown` can arrive before or after it. **Applied:** UI-10 cancels the event and adds a 700 ms guard for the other order.
 - Nielsen Norman Group, AR UX guidelines: https://www.nngroup.com/articles/ar-ux-guidelines/
 

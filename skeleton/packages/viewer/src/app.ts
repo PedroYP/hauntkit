@@ -32,7 +32,16 @@ import {
   type ThemeInput,
 } from './config.ts';
 import { createEventLog, type EventLog } from './events.ts';
-import { acceptsSurface, faceUserYaw, yawQuat } from './geometry.ts';
+import { createVec3Filter, RETICLE_FILTER } from './filters/one-euro.ts';
+import {
+  acceptsSurface,
+  faceUserYaw,
+  quatConjugate,
+  rotate,
+  yawQuat,
+  type Quat,
+  type Vec3,
+} from './geometry.ts';
 import enStrings from './i18n/locales/en.json';
 import esStrings from './i18n/locales/es.json';
 import {
@@ -54,7 +63,6 @@ import {
 } from './placement.ts';
 import type {
   AdapterHost,
-  Candidate,
   FrameInfo,
   PlacementEvent,
   PlatformAdapter,
@@ -69,10 +77,26 @@ import {
 } from './platform/select.ts';
 import { WebXRAdapter } from './platform/webxr.ts';
 import { createFrameStats } from './stats.ts';
+import { EMPTY_GRACE, graceCandidate, snapCandidate, type Snapped } from './surfaces/candidate.ts';
+import type { ClassifiedSurface } from './surfaces/classify.ts';
+import { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
+import {
+  classifiedByKey,
+  correctSurfaceKind,
+  EMPTY_SURFACES,
+  shiftSurfaceFloor,
+  snapTargets,
+  stepSurfaces,
+  surfaceCounts,
+  type SurfaceSystem,
+} from './surfaces/system.ts';
+import type { Correction } from './surfaces/tracker.ts';
 import { applyTheme } from './theme.ts';
 import { createBar, type Bar } from './ui/bar.ts';
 import { createEdgeIndicators, type EdgeTarget } from './ui/edge-indicators.ts';
 import { createReticle } from './ui/reticle.ts';
+import { createSurfaceChips, type ChipItem } from './ui/surface-chips.ts';
+import { createSurfaceOverlay, type OverlayItem, type VisibleKind } from './ui/surface-overlay.ts';
 import { renderErrorScreen, renderStartScreen } from './ui/start-screen.ts';
 
 export const VIEWER_STRINGS: Dictionaries = { en: enStrings, es: esStrings };
@@ -294,7 +318,11 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
 
   const reticle = createReticle();
   reticle.setColors(theme.accent, '#82b1ff');
+  reticle.setKindColours({ floor: theme.accent });
   scene.add(reticle.object);
+  const surfaceOverlay = createSurfaceOverlay();
+  surfaceOverlay.setColours({ floor: theme.accent });
+  scene.add(surfaceOverlay.object);
 
   const overlay = document.createElement('div');
   overlay.className = 'hk-overlay';
@@ -303,8 +331,19 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let placement: PlacementState = INITIAL_PLACEMENT;
   let anchored = false;
   let switching = false;
-  let lastCandidate: Candidate | undefined;
+  let lastPresent = false;
   let lastTracking: FrameInfo['tracking'] = 'initializing';
+  // Surfaces (T06): tracked planes, the effective candidate and what it lies on.
+  let surfaces: SurfaceSystem = EMPTY_SURFACES;
+  let grace = EMPTY_GRACE;
+  const reticleFilter = createVec3Filter(RETICLE_FILTER);
+  let effective: Snapped | undefined;
+  /** Surface the requested placement lies on, and the one the content rests on. */
+  let requestedSurfaceKey: string | undefined;
+  let placedSurfaceKey: string | undefined;
+  /** Surface under the reticle, named on the bar's surface button. */
+  let reticleSurface: { key: string; text: string } | undefined;
+  let floorShiftM = 0;
   const frameStats = createFrameStats();
   document.body.dataset.stage = placement.stage;
   document.body.dataset.platform = choice.platform;
@@ -323,9 +362,57 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     onEvent: (type, data) => events.push(type, data),
   });
   const edges = createEdgeIndicators(overlay, i18n);
-  new ResizeObserver(() =>
-    edges.setBottomInset(bar.root.querySelector('.hk-dock')?.getBoundingClientRect().height ?? 120),
-  ).observe(bar.root);
+  const chips = createSurfaceChips(overlay);
+  new ResizeObserver(() => {
+    const dock = bar.root.querySelector('.hk-dock')?.getBoundingClientRect().height ?? 120;
+    edges.setBottomInset(dock);
+    chips.setBottomInset(dock);
+  }).observe(bar.root);
+
+  /** "Floor", "Table?", "Table · 74 cm", "Wall", "Side". */
+  const surfaceName = (c: ClassifiedSurface): string => {
+    const key =
+      c.doubt && (c.kind === 'table' || c.kind === 'floor')
+        ? `viewer.surface.${c.kind}Doubt.label`
+        : `viewer.surface.${c.kind}.label`;
+    const name = i18n.t(key);
+    if (c.kind !== 'table' || c.heightAboveFloorM === undefined) return name;
+    return i18n.t('viewer.surface.height.label', {
+      name,
+      height: Math.round(c.heightAboveFloorM * 100),
+    });
+  };
+  const visibleKind = (c: ClassifiedSurface | undefined): VisibleKind | undefined =>
+    c && c.kind !== 'ignored' ? c.kind : undefined;
+
+  /** The person tells the viewer what a surface is (requirements 2.7 and 5.2). */
+  const openSurfaceLevel = (key: string): void => {
+    const LEVEL_ID = 'hk-surface-fix';
+    const options: Correction[] = ['floor', 'table', 'wall', 'ignored'];
+    bar.menu.open({
+      id: LEVEL_ID,
+      title: 'viewer.surface.title',
+      legend: 'viewer.surface.legend',
+      items: () => [
+        {
+          type: 'options',
+          label: 'viewer.surface.title',
+          value: () => classifiedByKey(surfaces, key)?.kind ?? '',
+          choices: options.map((k) => ({ value: k, label: `viewer.surface.${k}.label` })),
+          onChoose: (value) => {
+            const kind = options.find((k) => k === value);
+            if (!kind) return;
+            surfaces = correctSurfaceKind(surfaces, key, kind);
+            events.push('surface-corrected', { key, kind });
+            bar.menu.close(LEVEL_ID);
+            bar.notice('viewer.surface.marked.toast', {
+              name: i18n.t(`viewer.surface.${kind}.label`),
+            });
+          },
+        },
+      ],
+    });
+  };
 
   // Exit is always available; it asks first only when something would be lost (UI-06).
   bar.button({
@@ -368,6 +455,31 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         });
     },
   });
+  // While scanning, the surface under the reticle can be corrected (5.2).
+  bar.button({
+    id: 'hk-surface',
+    icon: '◇',
+    label: () => reticleSurface?.text ?? '',
+    help: 'viewer.surface.fix.hint',
+    phase: 'scanning',
+    hidden: () => reticleSurface === undefined,
+    onPress: () => {
+      if (reticleSurface) openSurfaceLevel(reticleSurface.key);
+    },
+  });
+
+  /** A new session starts with no surfaces and no candidate. */
+  function resetSurfaces(): void {
+    surfaces = EMPTY_SURFACES;
+    grace = EMPTY_GRACE;
+    effective = undefined;
+    reticleFilter.reset();
+    reticleSurface = undefined;
+    requestedSurfaceKey = undefined;
+    placedSurfaceKey = undefined;
+    lastPresent = false;
+    floorShiftM = 0;
+  }
 
   function dispatchPlacement(input: PlacementInput): void {
     const before = placement.stage;
@@ -376,7 +488,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     for (const effect of result.effects) {
       if (effect === 'requestPlacement') {
         events.push('place-request');
-        adapter.requestPlacement();
+        // Place what the person saw under the reticle (grace + snap), not a newer hit.
+        requestedSurfaceKey = effective?.surfaceKey;
+        adapter.requestPlacement(effective?.candidate);
       } else {
         adapter.clearPlacement();
       }
@@ -409,25 +523,91 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       }
       lastTracking = frame.tracking;
       bar.setContext({ stage: placement.stage, tracking: frame.tracking });
-      const present = frame.candidate !== undefined;
-      if (present !== (lastCandidate !== undefined)) {
-        events.push('candidate', { present, orientation: frame.candidate?.orientation ?? null });
+
+      // Surfaces: track, classify, remember the floor (requirements 1 to 3).
+      const step = stepSurfaces(surfaces, {
+        ...(frame.planes ? { observations: frame.planes } : {}),
+        ...(frame.viewer ? { cameraY: frame.viewer.position[1] } : {}),
+        nowMs: frame.timeMs,
+        inUse: placedSurfaceKey ? new Set([placedSurfaceKey]) : new Set(),
+      });
+      surfaces = step.state;
+      for (const e of step.events) {
+        const { type, ...data } = e;
+        events.push(type, data);
+      }
+
+      // The effective candidate: grace period, then snapped onto its surface (4.1, 4.3).
+      const g = graceCandidate(grace, frame.candidate, frame.timeMs);
+      grace = g.state;
+      effective = g.candidate ? snapCandidate(g.candidate, snapTargets(surfaces)) : undefined;
+      const present = effective !== undefined;
+      if (present !== lastPresent) {
+        events.push('candidate', {
+          present,
+          orientation: effective?.candidate.orientation ?? null,
+        });
         dispatchPlacement({ type: 'candidate', present });
       }
-      lastCandidate = frame.candidate;
+      lastPresent = present;
+
       const scanning = placement.stage === 'scanning';
       const posed = frame.tracking === 'tracking' || frame.tracking === 'limited';
-      reticle.update(frame.candidate, scanning && posed);
+      const under = effective?.surfaceKey
+        ? classifiedByKey(surfaces, effective.surfaceKey)
+        : undefined;
+      const smoothed = effective
+        ? reticleFilter.filter(effective.candidate.pose.position, frame.timeMs)
+        : (reticleFilter.reset(), undefined);
+      reticle.update(effective?.candidate, scanning && posed, visibleKind(under), smoothed);
+
+      const nextReticleSurface =
+        scanning && posed && under && under.kind !== 'ignored'
+          ? { key: under.key, text: surfaceName(under) }
+          : undefined;
+      if (
+        nextReticleSurface?.key !== reticleSurface?.key ||
+        nextReticleSurface?.text !== reticleSurface?.text
+      ) {
+        reticleSurface = nextReticleSurface;
+        bar.menu.refresh();
+      }
+
+      // What was understood, drawn faintly with one-line chips (5.1).
+      const showSurfaces = scanning && posed;
+      if (showSurfaces) {
+        const byKey = new Map(surfaces.tracker.surfaces.map((s) => [s.key, s]));
+        const items: OverlayItem[] = [];
+        const chipItems: ChipItem[] = [];
+        for (const c of surfaces.classified) {
+          const s = byKey.get(c.key);
+          const kind = visibleKind(c);
+          if (!s || !kind) continue;
+          items.push({ key: c.key, kind, doubt: c.doubt, plane: s.published, version: s.version });
+          if (c.chip)
+            chipItems.push({
+              key: c.key,
+              kind,
+              doubt: c.doubt,
+              text: surfaceName(c),
+              world: s.published.centre,
+            });
+        }
+        surfaceOverlay.update(items, true);
+        chips.update(camera, chipItems, true);
+      } else {
+        surfaceOverlay.update([], false);
+        chips.update(camera, [], false);
+      }
+
       if (scanning) {
-        if (frame.tracking === 'initializing') bar.status('viewer.scan.starting.hint');
-        else if (frame.tracking === 'lost') bar.status('viewer.tracking.lost.hint');
-        else if (present) bar.status('viewer.scan.tap.hint');
-        else
-          bar.status(
-            manifest.placement.surface === 'vertical'
-              ? 'viewer.scan.needVertical.hint'
-              : 'viewer.scan.move.hint',
-          );
+        const hint = scanHint({
+          tracking: frame.tracking,
+          candidate: present,
+          need: manifest.placement.surface,
+          surfaces: surfaces.classified,
+        });
+        bar.status(SCAN_HINT_KEYS[hint]);
       } else if (frame.tracking === 'lost') {
         bar.status('viewer.tracking.lost.hint');
       } else {
@@ -454,8 +634,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     },
     onPlace: (event) => {
       setPose(event.pose);
+      // The content goes to the target (snapped to the surface), inside the anchor (4.3).
+      const target: Vec3 = event.target?.position ?? event.pose.position;
+      const offset = localOffset(event.pose, target);
+      content.position.set(offset[0], offset[1], offset[2]);
       // Face the user: yaw only, expressed in the anchor's frame so it follows the anchor.
-      const yaw = event.viewer ? faceUserYaw(event.pose.position, event.viewer.position) : 0;
+      const yaw = event.viewer ? faceUserYaw(target, event.viewer.position) : 0;
       const [yx, yy, yz, yw] = yawQuat(yaw);
       content.quaternion.copy(
         anchorRoot.quaternion
@@ -465,19 +649,37 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       );
       anchorRoot.visible = true;
       anchored = event.anchored;
+      // Name the surface from the classifier when the placement lies on a known one.
+      const on = requestedSurfaceKey ? classifiedByKey(surfaces, requestedSurfaceKey) : undefined;
+      const surface: PlacementEvent['surface'] =
+        on && (on.kind === 'floor' || on.kind === 'table' || on.kind === 'wall')
+          ? on.kind
+          : event.surface;
+      placedSurfaceKey = on ? requestedSurfaceKey : undefined;
+      floorShiftM = 0;
       events.push('placed', {
-        surface: event.surface,
+        surface,
         simulated: event.simulated,
         anchored: event.anchored,
+        snapM: Math.round(offset[1] * 1000) / 1000,
+        ...(placedSurfaceKey ? { surfaceKey: placedSurfaceKey } : {}),
       });
       dispatchPlacement({ type: 'placed' });
-      dispatcher.call('onPlace', ctx, event);
+      dispatcher.call('onPlace', ctx, { ...event, surface });
     },
     onPlaceFailed: (reason) => {
       events.push('place-failed', { reason });
       dispatchPlacement({ type: 'placeFailed' });
     },
-    onAnchorPose: (pose) => setPose(pose),
+    onAnchorPose: (pose) => {
+      // The floor is kept relative to the content (3.1); small moves are batched.
+      floorShiftM += pose.position[1] - anchorRoot.position.y;
+      setPose(pose);
+      if (Math.abs(floorShiftM) >= 0.005) {
+        surfaces = shiftSurfaceFloor(surfaces, floorShiftM);
+        floorShiftM = 0;
+      }
+    },
     onSessionEnd: (reason) => {
       events.push('session-end', { reason });
       if (switching) return;
@@ -489,6 +691,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     dispatchPlacement({ type: 'exit' });
     anchorRoot.visible = false;
     reticle.update(undefined, false);
+    surfaceOverlay.update([], false);
+    chips.update(camera, [], false);
+    resetSurfaces();
     bar.menu.closeAll();
     bar.status(undefined);
     bar.hide();
@@ -508,6 +713,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     document.body.dataset.platform = 'preview';
     capabilities = adapter.capabilities();
     requirements = evaluateRequirements(capabilities, manifest.capabilities, manifest.fallback);
+    resetSurfaces();
     await adapter.start(host);
     bar.show();
     if (reason === 'missing') {
@@ -551,6 +757,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     async start() {
       if (requirements.mode === 'unsupported') return;
       const ar = adapter.kind !== 'preview';
+      resetSurfaces();
       try {
         // No await before adapter.start(): WebXR needs the user gesture.
         await adapter.start(host);
@@ -584,6 +791,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     reset() {
       anchorRoot.visible = false;
       anchored = false;
+      content.position.set(0, 0, 0);
+      placedSurfaceKey = undefined;
+      requestedSurfaceKey = undefined;
       events.push('reset');
       dispatchPlacement({ type: 'reset' });
       if (adapter.kind === 'preview') adapter.requestPlacement();
@@ -664,6 +874,35 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         lang: i18n.lang,
         events: events.count(),
         lastError: dispatcher.lastError()?.message ?? null,
+        surfaces: surfaceCounts(surfaces),
+        floorY: surfaces.floor.y === undefined ? null : Math.round(surfaces.floor.y * 1000) / 1000,
+        reticleOn: reticleSurface?.text ?? null,
+      }),
+      /** Classified surfaces with their names, for tests and phone sessions. */
+      surfaces: () => ({
+        floor: surfaces.floor,
+        cameraMaxY: surfaces.cameraMaxY ?? null,
+        list: surfaces.classified.map((c) => ({ ...c, name: surfaceName(c) })),
+        /** Raw hit (before snapping) and the effective candidate: the hit-to-plane offset. */
+        hit: grace.last ? grace.last.pose.position : null,
+        candidate: effective
+          ? {
+              position: effective.candidate.pose.position,
+              orientation: effective.candidate.orientation,
+              surfaceKey: effective.surfaceKey ?? null,
+              offsetM: effective.offsetM,
+            }
+          : null,
+        planes: surfaces.tracker.surfaces.map((s) => ({
+          key: s.key,
+          platformId: s.platformId,
+          stable: s.stable,
+          orientation: s.published.orientation,
+          centre: s.published.centre,
+          normal: s.published.normal,
+          areaM2: s.published.areaM2,
+          extentM: s.published.extentM,
+        })),
       }),
       /** Same as a tap in the scene (useful over CDP, where taps cannot be sent). */
       place: () => host.onSelect(performance.now()),
@@ -673,4 +912,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   }
 
   return ctx;
+}
+
+/** A world point in the anchor's local frame (content offsets inside the anchor). */
+function localOffset(anchor: Pose, world: Vec3): Vec3 {
+  const d: Vec3 = [
+    world[0] - anchor.position[0],
+    world[1] - anchor.position[1],
+    world[2] - anchor.position[2],
+  ];
+  return rotate(quatConjugate(anchor.orientation as Quat), d);
 }

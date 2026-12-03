@@ -93,3 +93,50 @@ export type { LevelEntry, LevelStack } from './ui/level-stack.ts';
 export { isPhaseVisible } from './ui/phase.ts';
 export type { Phase } from './ui/phase.ts';
 export { createFrameStats, percentile } from './stats.ts';
+export { createVec3Filter, OneEuroFilter, RETICLE_FILTER } from './filters/one-euro.ts';
+export type { OneEuroOptions, Vec3Filter } from './filters/one-euro.ts';
+export {
+  CANDIDATE_GRACE_MS,
+  graceCandidate,
+  SNAP_MAX_M,
+  snapCandidate,
+} from './surfaces/candidate.ts';
+export type { GraceState, Snapped, SnapTarget } from './surfaces/candidate.ts';
+export {
+  CHIP_MIN_AREA_M2,
+  classifySurfaces,
+  FLOOR_RULES,
+  isFloorCandidate,
+  REFLECTION,
+  WALL_MIN_AREA_M2,
+} from './surfaces/classify.ts';
+export type {
+  ClassifiedSurface,
+  ClassifyContext,
+  FloorRef,
+  SurfaceKind,
+} from './surfaces/classify.ts';
+export { FLOOR_MEMORY, setUserFloor, shiftFloor, updateFloor } from './surfaces/floor.ts';
+export type { FloorMemory } from './surfaces/floor.ts';
+export { scanHint, SCAN_HINT_KEYS } from './surfaces/guidance.ts';
+export type { ScanHint } from './surfaces/guidance.ts';
+export { observePlane } from './surfaces/observation.ts';
+export type { PlaneObservation, PlaneOrientation } from './surfaces/observation.ts';
+export { coverage, pointInPolygon, polygonArea, polygonCentroid } from './surfaces/polygon.ts';
+export {
+  correctSurfaceKind,
+  EMPTY_SURFACES,
+  stepSurfaces,
+  surfaceCounts,
+} from './surfaces/system.ts';
+export type { SurfaceEvent, SurfaceSystem } from './surfaces/system.ts';
+export {
+  FORGET_AFTER_MS,
+  HYSTERESIS,
+  STABLE_MIN_AGE_MS,
+  STABLE_MIN_UPDATES,
+  trackSurfaces,
+} from './surfaces/tracker.ts';
+export type { Correction, Surface, TrackerState } from './surfaces/tracker.ts';
+export { SURFACE_COLOURS } from './ui/surface-overlay.ts';
+export { PREVIEW_PLANES } from './platform/preview.ts';

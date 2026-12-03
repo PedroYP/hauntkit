@@ -202,3 +202,31 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (FN-010: layout in the phone's DOM before and after the fixes, telemetry, test counts; FN-011: arrows sampled over CDP and in a 70 s recording) and verified (e2e in Edge at three widths and two languages; emulated AR flow; lint, typecheck and format).
 
 **Next.** T06: surfaces and scanning (stabilisation, classification with doubt, reflections, corrections), starting with the hit-test candidate grace period from FN-006.
+
+## 2026-12-02 · T06 · Surfaces people can see and correct (in progress)
+
+**What was done.**
+
+- Spec `viewer-surfaces/`: requirements for stabilisation, classification with doubt, floor memory, the candidate and reticle, visible surfaces with corrections, and guidance; properties S1 to S10.
+- Pure modules in `skeleton/packages/viewer/src/surfaces/`, each with property tests:
+  - `tracker.ts`: a surface is used after 5 updates and 1 s, forgotten after 2 s unseen unless in use, changes only beyond 1 cm, 1.5° or 2 cm, and keeps its key and correction when the platform renames the plane;
+  - `classify.ts`: floor, table, wall, side or ignored, with doubt ("Table?" while no floor is known), heights above the floor, ceilings, reflections (coverage on a grid, `polygon.ts`) and impossible floors;
+  - `floor.ts`: the floor memory, which never overrides the person;
+  - `candidate.ts`: a 300 ms grace period for hit-test dropouts and snapping onto the surface's height;
+  - `system.ts` (one step per frame) and `guidance.ts` (what the scanning line says);
+  - `filters/one-euro.ts`: the 1€ filter for the reticle.
+- The WebXR adapter reads `frame.detectedPlanes` and places at the candidate the person saw: on the hit when a live one is near (the anchor can follow the plane), otherwise with a free anchor. The preview reports its simulated floor and table as planes.
+- While scanning, surfaces are drawn faintly in their type's colour with one-line chips ("Suelo", "Mesa · 45 cm"); the bar names the surface under the reticle and opens a level to correct it, announced with a notice.
+- Design rules TR-01 to TR-07 in `skeleton/docs/design-rules.md`.
+
+**Findings.**
+
+- The emulated room found a floor-memory flaw: a 1.25 m² low table 1.0 m below the camera passes the floor height rule, and after 10 s the floor would have moved onto it. The floor now rises only when nothing holds the current floor (FN-012).
+- Chips of planes 2 cm apart (a picture on a wall) stacked on top of each other; a chip that would overlap a nearer one is now skipped.
+- The phone session was postponed: the phone read 54.8 °C on the skin, with Android still reporting thermal status "none". The agent stopped its script before recording and ended the AR session (FN-013).
+
+**Numbers.** 117 unit and property tests (19 new for surfaces) and 14 e2e tests (1 new in the emulated room), all passing.
+
+**Evidence:** verified (property tests; e2e in the emulated room: floor found, chips shown, correction through the bar, placement reported on the floor with a snap of at most 5 cm); measured (FN-013 temperatures). The phone measurements of T06 are **not verified** yet.
+
+**Next.** When the phone is cool: the T06 phone session (candidate changes per minute against FN-006, hit-to-plane offset, floor and table classification), then the T06 closing entry and commit.

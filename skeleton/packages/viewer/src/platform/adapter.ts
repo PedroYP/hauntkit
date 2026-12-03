@@ -6,6 +6,7 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Capabilities, Platform } from '../capabilities.ts';
 import type { SurfaceOrientation } from '../geometry.ts';
+import type { PlaneObservation } from '../surfaces/observation.ts';
 
 export interface Pose {
   /** Position in metres, world space. */
@@ -41,11 +42,22 @@ export interface FrameInfo {
   viewer?: Pose;
   /** Accepted hit under the screen centre, if any. */
   candidate?: Candidate;
+  /**
+   * Planes the platform reports this frame. Undefined when the platform has no
+   * plane detection (then surfaces are not tracked at all, not "all gone").
+   */
+  planes?: readonly PlaneObservation[];
 }
 
 export interface PlacementEvent {
   /** Pose of the anchor the content root is attached to. */
   pose: Pose;
+  /**
+   * Where the content should sit, when it differs from the anchor (for example
+   * snapped to the surface's height while the anchor stays on the hit, so it
+   * can follow the plane). The viewer offsets the content inside the anchor.
+   */
+  target?: Pose;
   /** Viewer pose at placement time, used to face the content to the user. */
   viewer?: Pose;
   /** Kind of surface the content was placed on. */
@@ -80,8 +92,11 @@ export interface PlatformAdapter {
   capabilities(): Capabilities;
   start(host: AdapterHost): Promise<void>;
   stop(): Promise<void>;
-  /** Place at the current candidate on the next frame. */
-  requestPlacement(): void;
+  /**
+   * Place on the next frame. `target` is the candidate the person saw (after
+   * the grace period and snapping); without it, the adapter uses its own hit.
+   */
+  requestPlacement(target?: Candidate): void;
   /** Forget the current anchor. */
   clearPlacement(): void;
 }

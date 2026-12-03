@@ -38,5 +38,18 @@
   "viewer.confirm.exit.title": "Exit AR?",
   "viewer.confirm.exit.legend": "What you placed will be lost.",
   "viewer.confirm.reset.title": "Place it again?",
-  "viewer.confirm.reset.legend": "Back to scanning; this placement is lost."
+  "viewer.confirm.reset.legend": "Back to scanning; this placement is lost.",
+  "viewer.scan.aim.hint": "Point where you want to place it",
+  "viewer.surface.floor.label": "Floor",
+  "viewer.surface.floorDoubt.label": "Floor?",
+  "viewer.surface.table.label": "Table",
+  "viewer.surface.tableDoubt.label": "Table?",
+  "viewer.surface.wall.label": "Wall",
+  "viewer.surface.side.label": "Side",
+  "viewer.surface.ignored.label": "Not a surface",
+  "viewer.surface.height.label": "{name} · {height} cm",
+  "viewer.surface.title": "This surface",
+  "viewer.surface.legend": "What is it? Your answer wins.",
+  "viewer.surface.fix.hint": "Tell the app what this surface is",
+  "viewer.surface.marked.toast": "Surface marked: {name}"
 }

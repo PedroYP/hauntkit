@@ -14,10 +14,29 @@ import {
   type CapabilityRequest,
 } from '../capabilities.ts';
 import { distance, surfaceOrientation, type Quat, type Vec3 } from '../geometry.ts';
+import { observePlane, type PlaneObservation } from '../surfaces/observation.ts';
 import type { AdapterHost, Candidate, PlatformAdapter, Pose, TrackingState } from './adapter.ts';
 
 type DepthUsage = 'cpu-optimized' | 'gpu-optimized';
 type SessionExtras = XRSession & { enabledFeatures?: readonly string[]; depthUsage?: DepthUsage };
+
+/**
+ * The parts of WebXR plane detection we use (https://immersive-web.github.io/plane-detection/,
+ * read 2026-12-02): the plane space's origin tracks the plane's centre, its Y axis is the
+ * normal, and the polygon lies on y = 0 of that space.
+ */
+interface PlaneLike {
+  readonly planeSpace: XRSpace;
+  readonly polygon: readonly DOMPointReadOnly[];
+  readonly orientation?: string;
+}
+type FrameExtras = XRFrame & {
+  detectedPlanes?: Iterable<PlaneLike>;
+  createAnchor?: (pose: XRRigidTransform, space: XRSpace) => Promise<XRAnchor>;
+};
+
+/** A live hit this close to the target anchors to the hit (it can follow the plane). */
+const HIT_REUSE_M = 0.1;
 
 function toPose(t: XRRigidTransform): Pose {
   return {
@@ -42,7 +61,10 @@ export class WebXRAdapter implements PlatformAdapter {
   private hitSource: XRHitTestSource | undefined;
   private caps: Capabilities | undefined;
   private placeRequested = false;
+  private placeTarget: Candidate | undefined;
   private anchor: XRAnchor | undefined;
+  private readonly planeIds = new WeakMap<object, string>();
+  private planeCounter = 0;
   private lastTimeMs = 0;
   private lastCostMs = 0;
   private ending = false;
@@ -149,14 +171,45 @@ export class WebXRAdapter implements PlatformAdapter {
     renderer.setAnimationLoop((time: number, frame?: XRFrame) => this.frame(time, frame));
   }
 
-  requestPlacement(): void {
+  requestPlacement(target?: Candidate): void {
     this.placeRequested = true;
+    this.placeTarget = target;
   }
 
   clearPlacement(): void {
     this.placeRequested = false;
+    this.placeTarget = undefined;
     this.anchor?.delete();
     this.anchor = undefined;
+  }
+
+  /** Planes for the surface tracker; undefined when plane detection was not granted. */
+  private readPlanes(frame: FrameExtras): PlaneObservation[] | undefined {
+    if (!this.caps?.planes || !this.refSpace) return undefined;
+    const planes = frame.detectedPlanes;
+    if (!planes) return [];
+    const out: PlaneObservation[] = [];
+    for (const plane of planes) {
+      const p = frame.getPose(plane.planeSpace, this.refSpace);
+      if (!p) continue;
+      let id = this.planeIds.get(plane);
+      if (!id) {
+        this.planeCounter += 1;
+        id = `xr${this.planeCounter}`;
+        this.planeIds.set(plane, id);
+      }
+      out.push(
+        observePlane({
+          id,
+          ...(plane.orientation === 'horizontal' || plane.orientation === 'vertical'
+            ? { orientation: plane.orientation }
+            : {}),
+          pose: toPose(p.transform),
+          polygon: plane.polygon.map((pt) => [pt.x, pt.z] as const),
+        }),
+      );
+    }
+    return out;
   }
 
   private bestHit(
@@ -196,11 +249,17 @@ export class WebXRAdapter implements PlatformAdapter {
         : 'tracking';
     const viewer = viewerPose ? toPose(viewerPose.transform) : undefined;
     const hit = viewerPose ? this.bestHit(frame, viewer?.position) : undefined;
+    const planes = viewerPose ? this.readPlanes(frame) : undefined;
 
     if (this.placeRequested) {
       this.placeRequested = false;
-      if (!hit) host.onPlaceFailed('no-candidate');
-      else this.place(hit.result, hit.candidate, viewer);
+      const target = this.placeTarget;
+      this.placeTarget = undefined;
+      const near =
+        hit && target && distance(hit.candidate.pose.position, target.pose.position) <= HIT_REUSE_M;
+      if (hit && (!target || near)) this.place(hit.result, hit.candidate, target, viewer);
+      else if (target) this.placeFree(frame, target, viewer);
+      else host.onPlaceFailed('no-candidate');
     }
 
     if (this.anchor && viewerPose) {
@@ -216,20 +275,30 @@ export class WebXRAdapter implements PlatformAdapter {
       tracking,
       ...(viewer ? { viewer } : {}),
       ...(hit ? { candidate: hit.candidate } : {}),
+      ...(planes ? { planes } : {}),
     });
     // Never draw the scene without a pose: content would stick to the screen.
     if (viewerPose) host.renderer.render(host.scene, host.camera);
     this.lastCostMs = performance.now() - started;
   }
 
-  /** Called inside the frame callback, with that frame's hit result. */
-  private place(result: XRHitTestResult, candidate: Candidate, viewer: Pose | undefined): void {
+  /**
+   * Called inside the frame callback, with that frame's hit result. The anchor
+   * sits on the hit (so it can follow the plane); the content goes to `target`.
+   */
+  private place(
+    result: XRHitTestResult,
+    candidate: Candidate,
+    target: Candidate | undefined,
+    viewer: Pose | undefined,
+  ): void {
     const host = this.host;
     if (!host) return;
     const surface = candidate.orientation === 'vertical' ? 'vertical' : 'horizontal';
     const placeAt = (anchored: boolean): void =>
       host.onPlace({
         pose: candidate.pose,
+        ...(target ? { target: target.pose } : {}),
         ...(viewer ? { viewer } : {}),
         surface,
         simulated: this.kind === 'emulated',
@@ -249,6 +318,41 @@ export class WebXRAdapter implements PlatformAdapter {
     } else {
       placeAt(false);
     }
+  }
+
+  /**
+   * No live hit near the target (the candidate came from the grace period):
+   * anchor freely at the target pose, or keep it session-relative.
+   */
+  private placeFree(frame: FrameExtras, target: Candidate, viewer: Pose | undefined): void {
+    const host = this.host;
+    if (!host || !this.refSpace) return;
+    const surface = target.orientation === 'vertical' ? 'vertical' : 'horizontal';
+    const placeAt = (anchored: boolean): void =>
+      host.onPlace({
+        pose: target.pose,
+        ...(viewer ? { viewer } : {}),
+        surface,
+        simulated: this.kind === 'emulated',
+        anchored,
+      });
+    const create = frame.createAnchor;
+    if (!this.caps?.anchors || !create) {
+      placeAt(false);
+      return;
+    }
+    const [x, y, z] = target.pose.position;
+    const [qx, qy, qz, qw] = target.pose.orientation;
+    create
+      .call(frame, new XRRigidTransform({ x, y, z }, { x: qx, y: qy, z: qz, w: qw }), this.refSpace)
+      .then(
+        (anchor) => {
+          this.anchor?.delete();
+          this.anchor = anchor;
+          placeAt(true);
+        },
+        () => placeAt(false),
+      );
   }
 
   private cleanup(): void {

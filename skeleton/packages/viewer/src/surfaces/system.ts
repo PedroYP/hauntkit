@@ -1,0 +1,204 @@
+/**
+ * One step per frame: track → classify → floor memory. Pure; app.ts keeps the
+ * state and turns the events into the event log.
+ */
+import {
+  classifySurfaces,
+  isFloorCandidate,
+  type ClassifiedSurface,
+  type FloorRef,
+  type SurfaceKind,
+} from './classify.ts';
+import { EMPTY_FLOOR, setUserFloor, shiftFloor, updateFloor, type FloorMemory } from './floor.ts';
+import type { PlaneObservation } from './observation.ts';
+import type { SnapTarget } from './candidate.ts';
+import {
+  correctSurface,
+  EMPTY_TRACKER,
+  trackSurfaces,
+  type Correction,
+  type Surface,
+  type TrackerEvent,
+  type TrackerState,
+} from './tracker.ts';
+
+export interface SurfaceSystem {
+  readonly tracker: TrackerState;
+  readonly floor: FloorMemory;
+  /** Key of the surface the person marked as the floor. */
+  readonly userFloorKey?: string;
+  readonly cameraMaxY?: number;
+  readonly classified: readonly ClassifiedSurface[];
+  /** Inputs of the last classification (classification is skipped when unchanged). */
+  readonly signature: string;
+}
+
+export const EMPTY_SURFACES: SurfaceSystem = {
+  tracker: EMPTY_TRACKER,
+  floor: EMPTY_FLOOR,
+  classified: [],
+  signature: '',
+};
+
+export type SurfaceEvent =
+  | TrackerEvent
+  | {
+      type: 'surface-kind';
+      key: string;
+      kind: SurfaceKind;
+      doubt: boolean;
+      reason?: string;
+      areaM2: number;
+      heightM: number;
+    }
+  | { type: 'floor'; y: number; source: 'user' | 'detected' };
+
+function floorRef(mem: FloorMemory): FloorRef | undefined {
+  return mem.y === undefined || mem.source === undefined
+    ? undefined
+    : { y: mem.y, source: mem.source };
+}
+
+function signatureOf(sys: {
+  tracker: TrackerState;
+  floor: FloorMemory;
+  cameraMaxY?: number;
+}): string {
+  const parts = sys.tracker.surfaces
+    .filter((s) => s.stable)
+    .map((s) => `${s.key}:${s.version}:${s.correction ?? ''}`);
+  const cam = sys.cameraMaxY === undefined ? '' : Math.round(sys.cameraMaxY * 50); // 2 cm steps
+  const floor = sys.floor.y === undefined ? '' : `${sys.floor.y.toFixed(3)}${sys.floor.source}`;
+  return `${parts.join(',')}|${cam}|${floor}`;
+}
+
+export function stepSurfaces(
+  state: SurfaceSystem,
+  input: {
+    observations?: readonly PlaneObservation[];
+    cameraY?: number;
+    nowMs: number;
+    inUse?: ReadonlySet<string>;
+  },
+): { state: SurfaceSystem; events: SurfaceEvent[] } {
+  const events: SurfaceEvent[] = [];
+  const cameraMaxY =
+    input.cameraY === undefined
+      ? state.cameraMaxY
+      : Math.max(state.cameraMaxY ?? -Infinity, input.cameraY);
+
+  let tracker = state.tracker;
+  if (input.observations) {
+    const r = trackSurfaces(tracker, input.observations, input.nowMs, input.inUse);
+    tracker = r.state;
+    events.push(...r.events);
+  }
+
+  const partial = {
+    tracker,
+    floor: state.floor,
+    ...(cameraMaxY !== undefined ? { cameraMaxY } : {}),
+  };
+  const signature = signatureOf(partial);
+  const classified =
+    signature === state.signature
+      ? state.classified
+      : classifySurfaces(tracker.surfaces, { cameraMaxY, floor: floorRef(state.floor) });
+
+  if (classified !== state.classified) {
+    const before = new Map(state.classified.map((c) => [c.key, c]));
+    for (const c of classified) {
+      const b = before.get(c.key);
+      if (b && b.kind === c.kind && b.doubt === c.doubt) continue;
+      events.push({
+        type: 'surface-kind',
+        key: c.key,
+        kind: c.kind,
+        doubt: c.doubt,
+        ...(c.reason ? { reason: c.reason } : {}),
+        areaM2: Math.round(c.areaM2 * 100) / 100,
+        heightM: Math.round(c.heightM * 1000) / 1000,
+      });
+    }
+  }
+
+  const evidence = classified
+    .filter(
+      (c) =>
+        c.orientation === 'horizontal' &&
+        c.kind !== 'ignored' &&
+        c.reason !== 'user' &&
+        isFloorCandidate(c.heightM, c.areaM2, cameraMaxY),
+    )
+    .map((c) => ({ y: c.heightM, areaM2: c.areaM2 }));
+  const floor = updateFloor(state.floor, evidence, input.nowMs);
+  if (floor.y !== undefined && floor.y !== state.floor.y && floor.source)
+    events.push({ type: 'floor', y: Math.round(floor.y * 1000) / 1000, source: floor.source });
+
+  return {
+    state: {
+      ...partial,
+      floor,
+      classified,
+      signature,
+      ...(state.userFloorKey !== undefined ? { userFloorKey: state.userFloorKey } : {}),
+    },
+    events,
+  };
+}
+
+/** The person's answer for one surface (requirement 2.7). */
+export function correctSurfaceKind(
+  state: SurfaceSystem,
+  key: string,
+  correction: Correction,
+): SurfaceSystem {
+  const surface = state.tracker.surfaces.find((s) => s.key === key);
+  if (!surface) return state;
+  const tracker = correctSurface(state.tracker, key, correction);
+  let floor = state.floor;
+  let userFloorKey = state.userFloorKey;
+  if (correction === 'floor') {
+    floor = setUserFloor(surface.published.centre[1]);
+    userFloorKey = key;
+  } else if (userFloorKey === key) {
+    floor = EMPTY_FLOOR;
+    userFloorKey = undefined;
+  }
+  const next: SurfaceSystem = {
+    tracker,
+    floor,
+    classified: state.classified,
+    signature: '',
+    ...(state.cameraMaxY !== undefined ? { cameraMaxY: state.cameraMaxY } : {}),
+    ...(userFloorKey !== undefined ? { userFloorKey } : {}),
+  };
+  return next;
+}
+
+export function shiftSurfaceFloor(state: SurfaceSystem, dy: number): SurfaceSystem {
+  const floor = shiftFloor(state.floor, dy);
+  return floor === state.floor ? state : { ...state, floor };
+}
+
+export function surfaceByKey(state: SurfaceSystem, key: string): Surface | undefined {
+  return state.tracker.surfaces.find((s) => s.key === key);
+}
+
+export function classifiedByKey(state: SurfaceSystem, key: string): ClassifiedSurface | undefined {
+  return state.classified.find((c) => c.key === key);
+}
+
+/** Stable surfaces that content may snap to (not ignored). */
+export function snapTargets(state: SurfaceSystem): SnapTarget[] {
+  const usable = new Set(state.classified.filter((c) => c.kind !== 'ignored').map((c) => c.key));
+  return state.tracker.surfaces
+    .filter((s) => s.stable && usable.has(s.key))
+    .map((s) => ({ key: s.key, plane: s.published }));
+}
+
+export function surfaceCounts(state: SurfaceSystem): Record<SurfaceKind, number> {
+  const counts: Record<SurfaceKind, number> = { floor: 0, table: 0, wall: 0, side: 0, ignored: 0 };
+  for (const c of state.classified) counts[c.kind] += 1;
+  return counts;
+}

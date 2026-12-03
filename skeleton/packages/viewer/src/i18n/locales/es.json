@@ -38,5 +38,18 @@
   "viewer.confirm.exit.title": "¿Salir de la AR?",
   "viewer.confirm.exit.legend": "Se pierde lo que colocaste.",
   "viewer.confirm.reset.title": "¿Colocar de nuevo?",
-  "viewer.confirm.reset.legend": "Vuelve al escaneo; se pierde esta colocación."
+  "viewer.confirm.reset.legend": "Vuelve al escaneo; se pierde esta colocación.",
+  "viewer.scan.aim.hint": "Apunta adonde quieres colocarlo",
+  "viewer.surface.floor.label": "Suelo",
+  "viewer.surface.floorDoubt.label": "¿Suelo?",
+  "viewer.surface.table.label": "Mesa",
+  "viewer.surface.tableDoubt.label": "¿Mesa?",
+  "viewer.surface.wall.label": "Pared",
+  "viewer.surface.side.label": "Lateral",
+  "viewer.surface.ignored.label": "No es superficie",
+  "viewer.surface.height.label": "{name} · {height} cm",
+  "viewer.surface.title": "Esta superficie",
+  "viewer.surface.legend": "¿Qué es? Tu respuesta manda.",
+  "viewer.surface.fix.hint": "Dile a la app qué es esta superficie",
+  "viewer.surface.marked.toast": "Superficie marcada: {name}"
 }
