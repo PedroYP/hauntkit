@@ -345,6 +345,7 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 - The edge arrow stayed above the dock in every sample, with and without a level open.
 - Steps reached the phone within 0.6 s of their time, against 4 to 6 s late before connections were reused.
 - New: the floor's fill and its label were drawn over the table top, because the floor plane extends under the table and nothing hid it. Tables now write a depth-only copy of their outline, which hides fills under them, and labels skip points under a table top. A property test covers the label rule; on the phone it is **not verified** yet.
+- CI: the recovery e2e test failed on the runner four times in a row while passing locally. Every recovery timer counts frames, and the runner renders WebGL in software, so frames are far apart. First the 3 s wait for the strip was too short. Then the first and last lost frames of a 9.5 s forced loss were less than 9 s apart, so the "Is it where it was?" question never came. The test now waits longer and forces a 12 s loss; CI passed on `7e24076`.
 
 **Decisions.** None new. The heat was recorded (42.7 to 49.5 °C) and the test went on (ADR-018).
 
