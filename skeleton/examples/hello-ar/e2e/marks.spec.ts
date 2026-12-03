@@ -69,7 +69,9 @@ async function startAr(page: Page): Promise<void> {
 test('marks are added and undone; a saved space brings them back in a new session', async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  // Two sessions, nine aims and a refused pair: with software WebGL (CI) the page runs at
+  // about 10 frames per second, and the test took more than 3 minutes there.
+  test.setTimeout(300_000);
   await page.goto('/?emulate&lang=en');
   await page.evaluate(() => window.localStorage.removeItem('hk.space.hello-ar.room'));
   await startAr(page);
