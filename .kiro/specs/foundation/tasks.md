@@ -14,5 +14,5 @@
   - _Requirements: 4.1_
 - [x] 7. check:refs and logbook:check with tests
   - _Requirements: 4.2, 4.3, 5.1, 5.2_
-- [ ] 8. `.kiroignore` (blocked for the agent by a permission rule; to be added by a person, content in the T01 journal entry)
+- [x] 8. `.kiroignore` (blocked for the agent by a permission rule; added by a person on 2026-12-03 from `docs/kiroignore.example`; verified: reading a file under `node_modules/` is blocked with `.kiroignore` named as the source)
   - _Requirements: none (hygiene)_

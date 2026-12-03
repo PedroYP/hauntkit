@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "hauntkit-device": {
+      "command": "node",
+      "args": ["--disable-warning=ExperimentalWarning", "skeleton/tools/device-mcp/src/cli.ts"],
+      "disabled": false,
+      "autoApprove": ["list_devices", "viewer_state", "battery_thermal", "logcat", "contact_sheet"]
+    },
+    "context7": {
+      "url": "https://mcp.context7.com/mcp",
+      "disabled": false,
+      "autoApprove": ["resolve-library-id", "query-docs"]
+    }
+  }
+}
