@@ -51,6 +51,68 @@ export function floorBandM(residualsM: readonly number[]): number | undefined {
   return Math.min(DEPTH.bandMaxM, Math.max(DEPTH.bandMinM, band));
 }
 
+/**
+ * The support check (TR-19): depth measures the real surface around placed content.
+ * On a sunlit glossy floor the platform's floor plane moved by 10 to 30 cm while depth
+ * stayed with the real floor: content that followed the plane, or stayed at the plane's
+ * first height, was hidden by depth inside the floor (FN-024, FN-025). The values are ours.
+ */
+export const SUPPORT_CHECK = {
+  everyMs: 500,
+  /** Depth samples across the view (columns, rows). */
+  grid: [12, 16],
+  /** Points within this horizontal distance of the content's base... */
+  radiusM: 0.6,
+  /** ...and within this height of it count as its support. */
+  windowM: 0.2,
+  minPoints: 12,
+  /** The content moves only when its support lies at least this far from its base... */
+  minOffsetM: 0.03,
+  /** ...in `needed` measurements in a row that agree within `agreeM`. */
+  needed: 3,
+  agreeM: 0.02,
+  /** Resting on the floor, the floor memory follows depth when it is this far off. */
+  floorOffM: 0.04,
+} as const;
+
+/**
+ * Height of the real surface under content whose base is at `base` (world points from
+ * depth): the median height of points near the base, or undefined with too few.
+ */
+export function supportHeightM(
+  points: readonly (readonly number[])[],
+  base: readonly number[],
+): number | undefined {
+  const [bx = 0, by = 0, bz = 0] = base;
+  const ys = points
+    .filter(
+      ([x = Number.NaN, y = Number.NaN, z = Number.NaN]) =>
+        Number.isFinite(x) &&
+        Number.isFinite(y) &&
+        Number.isFinite(z) &&
+        Math.hypot(x - bx, z - bz) <= SUPPORT_CHECK.radiusM &&
+        Math.abs(y - by) <= SUPPORT_CHECK.windowM,
+    )
+    .map((p) => p[1] ?? 0);
+  if (ys.length < SUPPORT_CHECK.minPoints) return undefined;
+  return percentile(ys, 0.5);
+}
+
+/**
+ * One measurement into the check. A missing measurement starts it over; `needed`
+ * measurements in a row within `agreeM` of each other confirm their median.
+ */
+export function stepSupportCheck(
+  heights: readonly number[],
+  measured: number | undefined,
+): { heights: number[]; confirmedY?: number } {
+  if (measured === undefined) return { heights: [] };
+  const next = [...heights, measured].slice(-SUPPORT_CHECK.needed);
+  if (next.length < SUPPORT_CHECK.needed) return { heights: next };
+  if (Math.max(...next) - Math.min(...next) > SUPPORT_CHECK.agreeM) return { heights: next };
+  return { heights: [], confirmedY: percentile(next, 0.5) };
+}
+
 /** A frame is fresh when it is at most `maxAgeMs` old (and not from the future). */
 export function isFresh(frameTimeMs: number | undefined, nowMs: number, maxAgeMs: number): boolean {
   if (frameTimeMs === undefined) return false;

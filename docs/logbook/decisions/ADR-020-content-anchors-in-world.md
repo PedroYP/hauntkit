@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. 2026-12-03. Tasks: T09 follow-up. Changes the anchor choice of T03 and TR-07.
+Accepted in part. 2026-12-03. Tasks: T09 follow-up. Changes the anchor choice of T03 and TR-07. The second part, stable surfaces that do not sink, was withdrawn the same day and superseded by ADR-021 (FN-025); the anchor choice stands.
 
 ## Context
 

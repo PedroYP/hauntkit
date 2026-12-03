@@ -7,6 +7,7 @@
 import type { Vec3 } from '../geometry.ts';
 import { toLocal, toWorld, type PlaneObservation } from './observation.ts';
 import { coverage, pointInPolygon, polygonCentroid, type P2 } from './polygon.ts';
+import type { FloorSource } from './floor.ts';
 import type { Surface } from './tracker.ts';
 
 /** `unknown`: horizontal, and the viewer cannot tell floor from table yet ("Floor or table?"). */
@@ -94,7 +95,7 @@ export const SEMANTIC_KINDS: Readonly<
 
 export interface FloorRef {
   readonly y: number;
-  readonly source: 'user' | 'detected';
+  readonly source: FloorSource;
 }
 
 /** Where the camera was when a surface became stable, and the surface as it was then. */
@@ -216,7 +217,12 @@ export function classifySurfaces(
     const p = s.published;
     const heightM = p.centre[1];
     let why: IgnoreReason | undefined;
-    if (ctx.floor?.source === 'user' && heightM < ctx.floor.y - FLOOR_RULES.sameLevelM)
+    // Below a floor the person marked or depth measured: a mirror image (FN-024).
+    if (
+      ctx.floor !== undefined &&
+      ctx.floor.source !== 'detected' &&
+      heightM < ctx.floor.y - FLOOR_RULES.sameLevelM
+    )
       why = 'reflection';
     else if (ctx.cameraMaxY !== undefined && ctx.cameraMaxY - heightM > FLOOR_RULES.maxDropM)
       why = 'too-low';

@@ -9,3 +9,5 @@
 - [x] 7. Design rules TR-14 to TR-17
 - [x] 8. Phone sessions (FN-019): AR failed on a pause outside the XR frame; depth idle at the low tier; occlusion by the table edge, not by a moving hand; fixes for the support band, table tops after placement, the band width, the low tier, step timing
 - [x] 9. Phone re-checks (FN-020): the base stays whole; from below, hidden at first and then cut along the edge (support band only from above, phone check carried into T09); a still hand never enters the depth map on this phone, so occlusion is documented as for still things
+- [x] 10. The support check (3.4, TR-19, FN-025): `supportHeightM`, `stepSupportCheck`, `ctx.confirmSupport`, the floor measured by depth; D7, D8, S16; `depth.spec.ts` with an injected floor
+- [ ] 11. Phone session: the cube on the sunlit glossy floor for 60 s, with the support check

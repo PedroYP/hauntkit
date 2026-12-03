@@ -174,3 +174,65 @@ test('depth: a real wall in front hides the cube, one behind it does not', async
   const again = await cubePixel(page, null);
   expect(distance(again.rgb, none.rgb)).toBeLessThan(12);
 });
+
+test('depth puts the cube on the real surface it sees, and leaves it when depth agrees (TR-19, FN-025)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  type Hk = {
+    __hk: {
+      state(): { placed: boolean };
+      module(id: string): { injectFloor(y: number | undefined): void };
+      simulate: { tier(t: string): void };
+      events(): { type: string; data: Record<string, unknown> }[];
+      ctx: {
+        content: {
+          updateWorldMatrix(p: boolean, c: boolean): void;
+          matrixWorld: { elements: number[] };
+        };
+      };
+    };
+  };
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as Hk).__hk.state().placed))
+    .toBe(true);
+  const baseY = (): Promise<number> =>
+    page.evaluate(() => {
+      const c = (window as unknown as Hk).__hk.ctx.content;
+      c.updateWorldMatrix(true, false);
+      return c.matrixWorld.elements[13] ?? Number.NaN;
+    });
+  const start = await baseY();
+
+  // Depth sees the surface 8 cm above the cube's base: after three agreeing measurements
+  // (about 1.5 s) the cube moves onto it, and the line says so.
+  await page.evaluate((y) => {
+    const hk = (window as unknown as Hk).__hk;
+    hk.simulate.tier('high');
+    hk.module('depth').injectFloor(y);
+  }, start + 0.08);
+  await expect(page.locator('.hk-line')).toHaveText(/^It moved [789] cm to match the room$/, {
+    timeout: 10_000,
+  });
+  expect(Math.abs((await baseY()) - (start + 0.08))).toBeLessThan(0.015);
+
+  // Depth now agrees with the base: nothing moves any more.
+  await page.waitForTimeout(2500);
+  const settled = await baseY();
+  expect(Math.abs(settled - (start + 0.08))).toBeLessThan(0.015);
+  const confirmations = await page.evaluate(() =>
+    (window as unknown as Hk).__hk.events().filter((e) => e.type === 'support-confirmed'),
+  );
+  expect(confirmations.filter((e) => e.data.moved === true)).toHaveLength(1);
+
+  // A surface farther than the 20 cm window is not the support: the cube stays.
+  await page.evaluate(
+    (y) => (window as unknown as Hk).__hk.module('depth').injectFloor(y),
+    settled - 0.3,
+  );
+  await page.waitForTimeout(2500);
+  expect(await baseY()).toBeCloseTo(settled, 3);
+  await page.evaluate(() => (window as unknown as Hk).__hk.module('depth').injectFloor(undefined));
+});

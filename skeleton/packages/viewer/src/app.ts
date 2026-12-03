@@ -13,6 +13,7 @@ import {
   PerspectiveCamera,
   Quaternion,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import {
@@ -80,6 +81,7 @@ import { WebXRAdapter } from './platform/webxr.ts';
 import { farHit, farWords, type FarHit } from './places/far.ts';
 export { farWords } from './places/far.ts';
 import { createDeviceSignals, createMotionProbe, sensorSupport } from './platform/device.ts';
+import { SUPPORT_CHECK } from './depth/rules.ts';
 import {
   initialQuality,
   PREVIEW_PIXEL_RATIO_BY_TIER,
@@ -103,6 +105,7 @@ import { pointsNotUnder, polygonCentroid } from './surfaces/polygon.ts';
 import { correctionDoubt, correctionsFor } from './surfaces/plausible.ts';
 import {
   classifiedByKey,
+  confirmFloorByDepth,
   correctSurfaceKind,
   EMPTY_SURFACES,
   forgetSurfaces,
@@ -225,6 +228,12 @@ export interface ARAppContext {
   setAiming(owner: string, on: boolean, surface?: SurfaceWanted): void;
   /** Run or pause the platform's depth sensing (it costs power; modules ask for it). */
   setDepthActive(on: boolean): void;
+  /**
+   * Depth measured the real surface under the placed content at world height `y` (TR-19):
+   * the content moves onto it when it is 3 cm or more away (announced), and when it rests
+   * on the floor the floor memory takes the measured height.
+   */
+  confirmSupport(y: number): void;
   /** The AR interface: bottom bar, levels, confirmations, notices, hints, edge indicators. */
   readonly ui: ViewerUI;
 }
@@ -445,6 +454,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   /** Surface the requested placement lies on, and the one the content rests on. */
   let requestedSurfaceKey: string | undefined;
   let placedSurfaceKey: string | undefined;
+  /** The kind of surface the content was placed on (the support check uses it, TR-19). */
+  let placedOn: PlacementEvent['surface'] | undefined;
   /** Surface under the reticle, named on the bar's surface button. */
   let reticleSurface: { key: string; text: string } | undefined;
   let floorShiftM = 0;
@@ -808,6 +819,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     reticleSurface = undefined;
     requestedSurfaceKey = undefined;
     placedSurfaceKey = undefined;
+    placedOn = undefined;
     lastPresent = false;
     floorShiftM = 0;
     diag.hitChanges = 0;
@@ -1234,6 +1246,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           ? on.kind
           : event.surface;
       placedSurfaceKey = on ? requestedSurfaceKey : undefined;
+      placedOn = surface;
       floorShiftM = 0;
       events.push('placed', {
         surface,
@@ -1427,6 +1440,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       anchored = false;
       content.position.set(0, 0, 0);
       placedSurfaceKey = undefined;
+      placedOn = undefined;
       requestedSurfaceKey = undefined;
       simAnchorOffset = [0, 0, 0];
       lastRawAnchor = undefined;
@@ -1473,6 +1487,42 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     },
     setDepthActive(on) {
       adapter.setDepthActive?.(on);
+    },
+    confirmSupport(y) {
+      if (!placement.placed || !Number.isFinite(y)) return;
+      content.updateWorldMatrix(true, false);
+      const baseY = content.getWorldPosition(new Vector3()).y;
+      const dy = y - baseY;
+      const moved = Math.abs(dy) >= SUPPORT_CHECK.minOffsetM;
+      if (moved) {
+        // A world-vertical move, expressed in the anchor's frame (the content lives in it).
+        content.position.add(
+          new Vector3(0, dy, 0).applyQuaternion(anchorRoot.quaternion.clone().invert()),
+        );
+        bar.notice('viewer.content.moved.toast', { cm: Math.round(Math.abs(dy) * 100) });
+      }
+      const fromY = surfaces.floor.y;
+      const onFloor = placedOn === 'floor';
+      if (
+        onFloor &&
+        (surfaces.floor.source === 'detected' || fromY === undefined || Math.abs(fromY - y) >= 0.01)
+      ) {
+        const next = confirmFloorByDepth(surfaces, y);
+        if (next !== surfaces) {
+          surfaces = next;
+          events.push('floor', {
+            y: Math.round(y * 1000) / 1000,
+            source: surfaces.floor.source ?? 'depth',
+            fromY: fromY === undefined ? null : Math.round(fromY * 1000) / 1000,
+          });
+        }
+      }
+      events.push('support-confirmed', {
+        y: Math.round(y * 1000) / 1000,
+        dyM: Math.round(dy * 1000) / 1000,
+        moved,
+        on: placedOn ?? null,
+      });
     },
     ui: {
       button: (b) => bar.button(b),
@@ -1621,8 +1671,6 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           extentM: s.published.extentM,
           correction: s.correction ?? null,
           label: s.published.label ?? null,
-          /** Metres the platform's plane lay below the kept height (FN-024), when pinned. */
-          sunkM: s.sunkM === undefined ? null : Math.round(s.sunkM * 1000) / 1000,
         })),
       }),
       /** Same as a tap in the scene (useful over CDP, where taps cannot be sent). */

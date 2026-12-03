@@ -598,3 +598,32 @@ The person also asked for a review of every phone sensor the kit could use.
 **Open.** Seated, floor chips showed over parts of the real table, because the table's detected plane was only 0.11 m².
 
 **Next.** The same floor in daylight with the cube placed for 60 s (does it stay on the floor?), then the combined place test, T09's close and T10.
+
+## 2026-12-03 · T09 · Depth checks the height under placed content; the no-sinking rule is withdrawn
+
+**What happened.** The test on the sunlit glossy floor with the FN-024 fixes did not hold (FN-025).
+
+- In the first session the floor plane rose 10 cm after placement, and the cube, held at the first height, stood inside the floor.
+- In the second session the platform reported floor planes over 61 cm of height. The no-sinking rule held some at wrong high reports, so they read "Mesa".
+- The return to the saved place was refused, 7 cm off.
+
+**What was done.**
+
+- **The no-sinking rule was removed.** TR-02 is back to the platform's heights; ADR-020 is marked as accepted in part.
+- **Support check (TR-19, ADR-021):** while content is placed and depth is fresh, the depth module measures the median height of depth points around the content's base. Three agreeing measurements confirm it.
+  - The content moves onto that height when it is 3 cm or more away, and the move is announced.
+  - On the floor, the floor memory becomes a floor measured by depth. Planes do not move it.
+- **Development helper:** `injectFloor(y)` simulates depth of a horizontal floor, used by a new desktop test.
+
+**Decisions.** ADR-021.
+
+**Numbers.**
+
+- First session: floor plane −0.99 → −0.89 m; the cube was hidden from 13 to 22 s.
+- Second session: planes from −0.87 to −1.48 m; held up to 33 cm above their reports.
+- Place: saved 1.24 m, returned 1.17 m.
+- Tests: 2 depth properties (D7, D8), 1 floor-memory property (S16), 1 e2e test.
+
+**Evidence:** measured (FN-025); verified on desktop (D7, D8, S16, `depth.spec.ts`). The support check is **not verified** on the phone.
+
+**Next.** A phone test of the support check on this floor, then the place test again, T09's close and T10.

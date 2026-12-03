@@ -12,6 +12,8 @@
  * as "Table · 80 cm" until the 10 s rise.
  */
 
+export type FloorSource = 'user' | 'detected' | 'depth';
+
 export const FLOOR_MEMORY = {
   /** The first floor needs at least this much area. */
   initialMinAreaM2: 0.25,
@@ -26,7 +28,12 @@ export const FLOOR_MEMORY = {
 
 export interface FloorMemory {
   readonly y?: number;
-  readonly source?: 'user' | 'detected';
+  /**
+   * `depth`: measured by depth around content resting on the floor (TR-19). Like a floor
+   * the person marked, planes do not move it: on a glossy floor they jumped by 10 to
+   * 30 cm both ways while depth stayed with the real floor (FN-024, FN-025).
+   */
+  readonly source?: FloorSource;
   /** A higher floor waiting for its 10 s of evidence. */
   readonly risingY?: number;
   readonly risingSinceMs?: number;
@@ -39,7 +46,7 @@ export interface FloorEvidence {
   readonly areaM2: number;
 }
 
-function settled(y: number, source: 'user' | 'detected'): FloorMemory {
+function settled(y: number, source: FloorSource): FloorMemory {
   return { y, source };
 }
 
@@ -54,7 +61,7 @@ export function updateFloor(
   /** Heights of surfaces ignored as reflections or impossible floors this frame. */
   rejectedY: readonly number[] = [],
 ): FloorMemory {
-  if (memory.source === 'user') return memory;
+  if (memory.source === 'user' || memory.source === 'depth') return memory;
   const t = FLOOR_MEMORY.toleranceM;
   let mem = memory;
   if (mem.y !== undefined) {
@@ -98,6 +105,11 @@ export function updateFloor(
 /** The person said "this is the floor": detection no longer changes it. */
 export function setUserFloor(y: number): FloorMemory {
   return settled(y, 'user');
+}
+
+/** Depth measured the floor under content resting on it (TR-19); a user floor stays. */
+export function setDepthFloor(mem: FloorMemory, y: number): FloorMemory {
+  return mem.source === 'user' ? mem : settled(y, 'depth');
 }
 
 /** Keeps the floor relative to the placed content when the anchor moves (3.1). */

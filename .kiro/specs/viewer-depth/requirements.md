@@ -35,6 +35,8 @@ Task 8 adds an **optional module** that apps switch on: real things in front of 
 3.2 Queries SHALL refuse depth frames older than 800 ms and invalid points, returning nothing rather than a guess.
 3.3 Placement SHALL keep using planes and hit-test: depth maps are point samples, not surfaces (Du et al. 2020, p. 8).
 
+3.4 (After FN-024 and FN-025.) WHILE content is placed, depth is at most 800 ms old AND the camera is at least 5 cm above the content's base, THE module SHALL measure every 500 ms the median height of depth points within 60 cm horizontally and 20 cm vertically of the base, with at least 12 points. Three measurements in a row within 2 cm SHALL confirm a height. WHEN the confirmed height is 3 cm or more from the base THE viewer SHALL move the content onto it vertically and announce it. WHEN the content rests on the floor THE floor memory SHALL take the confirmed height, and planes SHALL NOT move it. Placement itself still uses planes and hit-test (3.3); the check uses many points, not one sample.
+
 ### 4. Cost
 
 4.1 Depth sensing SHALL be paused while nothing uses it: before content is placed, when occlusion is off and no query was made in the last 2 s, and at the `low` quality tier unless the app keeps it there (`lowTier: 'keep'`). It SHALL resume when needed; pause and resume SHALL be called inside an XR animation frame (FN-019). WHEN occlusion pauses for the tier THE line SHALL say so.
@@ -51,4 +53,6 @@ Task 8 adds an **optional module** that apps switch on: real things in front of 
 - D3 Sampling: an invalid or out-of-range point gives nothing; a valid one gives the buffer value times the factor, at the transformed coordinates.
 - D4 Geometry: projecting an unprojected point returns the same view coordinates and depth.
 - D5 Normals: on a synthetic plane the ring normal is within 2° of the plane's normal, has unit length and faces the camera, also with one outlier point.
+- D7 Support height: points of a floor within the window give its height whatever stands outside it; fewer than 12 near points give none.
+- D8 Confirmation: a height is confirmed only after three measurements in a row within 2 cm, and it lies within them; a missing measurement starts over.
 - D6 Freshness: occlusion uses a frame exactly when it is at most 250 ms old; queries exactly when at most 800 ms old.

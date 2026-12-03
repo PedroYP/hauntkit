@@ -93,7 +93,7 @@ The correction choices SHALL fit the surface's orientation and SHALL include "Au
 10.1 Placing again SHALL keep every surface and correction.
 10.2 WHEN the platform stops reporting a stable surface THE viewer SHALL keep it for 60 s, so that a plane with matching geometry takes over its key and correction.
 10.3 The surface clock SHALL run only while the platform tracks and reports planes; an empty report while stable surfaces are known SHALL NOT count.
-10.4 A stable horizontal surface SHALL NOT be published more than 4 cm below the highest height it had while stable. That height SHALL move with the content's anchor and SHALL be released when the person looks for the floor again or forgets all (FN-024).
+10.4 A floor measured by depth (viewer-depth 3.4) SHALL NOT be moved by planes; the person's floor and finding the floor again SHALL replace it; horizontal surfaces more than 8 cm below it SHALL be ignored as reflections. (A rule that kept stable surfaces from sinking, added after FN-024, was withdrawn after FN-025.)
 
 ## Correctness properties
 
@@ -110,5 +110,5 @@ The correction choices SHALL fit the surface's orientation and SHALL include "Au
 - S11 Levels (8.1): without a floor, the higher of two real levels at least 30 cm apart is never a floor, and the lower is "Floor?". A lone small surface 0.6 to 1.0 m under the camera is "Floor or table?". S11b (8.3): a correction asks again exactly when it contradicts the heights.
 - S12 Seen through (8.5): a surface first seen through the floor is a reflection, and the same surface seen from beside it is not. A detected floor held by a reflection is dropped at once; a user floor, or a floor another surface still holds, never is.
 - S13 Section (9.3 to 9.5): "Automatic" removes the correction, and a floor mark with it. Finding the floor again drops every floor mark and keeps other corrections. Forgetting all keeps the camera height and never reuses a key. A correction keeps the camera positions the reflection rules need.
-- S15 No sinking (10.4): for any sequence of reports, the published height of a stable horizontal surface stays within 4 cm of the highest one reported, the outline follows the platform, and the floor memory does not follow a sinking plane beyond the band.
+- S16 Depth floor (10.4): planes never move a floor measured by depth, a floor the person marked is never replaced by it, and a surface 20 cm below it is a reflection.
 - S14 Kept (10.2): a stable surface reported again under a new id within 60 s keeps its key, stability and correction; a surface that was never stable does not come back.

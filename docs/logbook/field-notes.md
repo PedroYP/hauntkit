@@ -376,3 +376,23 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - Frame rate while tracking: 12.5 to 28.2 per second, at the low quality tier from 3 s.
   - `devicemotion`: 44 to 60 events a second.
   - Disk: the whole video was pulled (136 MB).
+
+## FN-025 · The same floor, both ways: planes that rose and jumped, a pin that kept the wrong height, and a place that did not match
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Method:** guided test "Cubo en el suelo brillante y lugar guardado", 140 s, with a 720 × 1600 video (139.4 s) and a page sample every second. It had two AR sessions, the second after "Salir" and "Iniciar AR". The page's event log was read afterwards. Skin 52.5 to 57.8 °C, recorded (ADR-018). Sunny daylight on the glossy laminate floor of FN-024. The viewer included ADR-020: session anchors and the no-sinking rule. **Label:** measured, unless marked.
+- **First session: the plane rose:**
+  - The cube was placed at 13 s on the floor plane at −0.99 m and anchored in the session's world.
+  - The floor plane then rose to −0.96 m (18 s) and −0.89 m (22 s), and stayed between −0.88 and −0.91 m until the end of the session. The cube stayed at −0.99 m.
+  - From 13 to 19 s the cube was not visible where it was placed. It appeared at 22 s, when the floor memory took −0.89 m and the floor band started ignoring the floor's depth points.
+  - The cube's top was at −0.89 m, exactly where depth saw the floor, so depth hid the whole cube. The real floor was at about −0.89 m, and the cube stood 10 cm under it.
+- **Second session: planes everywhere:**
+  - Within 60 s the platform reported floor planes at −0.87, −0.95, −1.01, −1.02, −1.06, −1.09, −1.25, −1.32 and −1.48 m. The viewer ignored −1.48, −1.09 and −1.25 m as reflections.
+  - One plane rose from −1.29 to −1.02 m. The no-sinking rule then held it at −1.02 m while the platform reported it back at −1.15 to −1.34 m, up to 33 cm lower.
+  - That plane read "Mesa", 30 cm above the floor memory. Three more planes were held 27 to 32 cm above their reports and also read "Mesa".
+  - At 139 s the floor memory moved 36 cm, from −1.32 to −0.95 m ("El suelo cambió 36 cm; alturas nuevas").
+- **Marks and place:**
+  - A ⚠ mark was made from the bar, and the place was saved with two points 1.24 m apart, both on the floor. The line said "Punto 2 · Suelo: otra, a 50 cm o más".
+  - Returning, the line said "Punto 1: estaba en Suelo". The person's two points were 1.17 m apart, and the viewer refused them ("Los puntos no coinciden"; the tolerance at 1.24 m is 6.2 cm).
+  - The person chose "Marcar de nuevo", but the test ended first. A pair aimed at planes whose heights are off by up to 30 cm can land several centimetres off along the line of sight. That this caused the mismatch is **not verified**.
+- **Decision (ADR-021):** the no-sinking rule is withdrawn. Depth checks the surface under placed content: the median height of depth points around the base, confirmed by three measurements, moves the content onto it and, on the floor, sets the floor memory. Desktop tests only.
+- **Other:** Chrome stayed open across both sessions. The frame rate while tracking was 15 to 28 per second.

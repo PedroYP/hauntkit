@@ -3,7 +3,17 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../geometry.ts';
 import { depthAtView, IDENTITY_UV, metresBuffer, toBufferUV, type DepthFrame } from './frame.ts';
 import { projectView, ringNormal, transformPoint, unprojectView, windowDepth } from './geometry.ts';
-import { DEPTH, depthStatus, depthWanted, floorBandM, isFresh, occlusionBiasM } from './rules.ts';
+import {
+  DEPTH,
+  depthStatus,
+  depthWanted,
+  floorBandM,
+  isFresh,
+  occlusionBiasM,
+  stepSupportCheck,
+  SUPPORT_CHECK,
+  supportHeightM,
+} from './rules.ts';
 
 /** A phone-like perspective projection (column-major), slightly off-centre. */
 function projection(fovYDeg = 60, aspect = 0.46, near = 0.01, far = 200, cx = 0.01, cy = -0.02) {
@@ -210,6 +220,91 @@ describe('geometry (D4, D5)', () => {
       ),
       // A steep plane with a bad neighbour: one 30° cut left a 5.5° error (job t08-b).
       { examples: [[0.7943913857995, 0.7999999999999836, 0.5, 0.37398084350938776, 0.3, true]] },
+    );
+  });
+});
+
+describe('the support check (D7, D8; TR-19, FN-024, FN-025)', () => {
+  it('D7: points of a real floor at any offset within the window give that floor, whatever stands far away', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -0.19, max: 0.19, noNaN: true }),
+        fc.array(
+          fc.tuple(
+            fc.double({ min: -0.55, max: 0.55, noNaN: true }),
+            fc.double({ min: -0.4, max: 0.4, noNaN: true }),
+          ),
+          {
+            minLength: SUPPORT_CHECK.minPoints,
+            maxLength: 60,
+          },
+        ),
+        fc.array(
+          fc.tuple(
+            fc.double({ min: 1, max: 3, noNaN: true }),
+            fc.double({ min: -1, max: 1, noNaN: true }),
+          ),
+          { maxLength: 20 },
+        ),
+        (offset, near, far) => {
+          const base: Vec3 = [0.3, -0.9, -1.2];
+          // The floor, `offset` from the base, within the radius (|x|, |z| ≤ 0.4 keeps it inside).
+          const floor = near.map(
+            ([dx, dz]) => [base[0] + dx * 0.7, base[1] + offset, base[2] + dz] as Vec3,
+          );
+          // A wall and furniture far away, or far above, never count.
+          const other = far.map(
+            ([dx, dy]) => [base[0] + dx, base[1] + 0.5 + Math.abs(dy), base[2]] as Vec3,
+          );
+          const y = supportHeightM([...floor, ...other], base);
+          expect(y).toBeCloseTo(base[1] + offset, 9);
+        },
+      ),
+    );
+  });
+
+  it('D7: too few points near the base give no height', () => {
+    const base: Vec3 = [0, 0, 0];
+    const few = Array.from(
+      { length: SUPPORT_CHECK.minPoints - 1 },
+      (_, i) => [i * 0.01, 0.05, 0] as Vec3,
+    );
+    expect(supportHeightM(few, base)).toBeUndefined();
+    const outside = Array.from({ length: 40 }, (_, i) => [1 + i * 0.01, 0, 0] as Vec3);
+    expect(supportHeightM(outside, base)).toBeUndefined();
+  });
+
+  it('D8: a height is confirmed only after three agreeing measurements in a row; a gap starts over', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.option(fc.double({ min: -1.1, max: -0.7, noNaN: true }), { nil: undefined }), {
+          maxLength: 40,
+        }),
+        (measurements) => {
+          let heights: number[] = [];
+          const run: (number | undefined)[] = [];
+          for (const m of measurements) {
+            const r = stepSupportCheck(heights, m);
+            heights = r.heights;
+            if (m === undefined) {
+              run.length = 0;
+              expect(r.confirmedY).toBeUndefined();
+              continue;
+            }
+            run.push(m);
+            const last = run.slice(-SUPPORT_CHECK.needed) as number[];
+            if (r.confirmedY !== undefined) {
+              expect(last).toHaveLength(SUPPORT_CHECK.needed);
+              expect(Math.max(...last) - Math.min(...last)).toBeLessThanOrEqual(
+                SUPPORT_CHECK.agreeM,
+              );
+              expect(r.confirmedY).toBeGreaterThanOrEqual(Math.min(...last));
+              expect(r.confirmedY).toBeLessThanOrEqual(Math.max(...last));
+              run.length = 0;
+            }
+          }
+        },
+      ),
     );
   });
 });

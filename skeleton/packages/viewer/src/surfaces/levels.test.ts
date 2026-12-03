@@ -8,10 +8,17 @@ import { describe, expect, it } from 'vitest';
 import { quatMultiply, type Quat, type Vec3 } from '../geometry.ts';
 import type { Pose } from '../platform/adapter.ts';
 import { classifySurfaces, FLOOR_RULES, type ClassifiedSurface } from './classify.ts';
-import { EMPTY_FLOOR, updateFloor, type FloorMemory } from './floor.ts';
+import {
+  EMPTY_FLOOR,
+  setDepthFloor,
+  setUserFloor,
+  updateFloor,
+  type FloorMemory,
+} from './floor.ts';
 import { observePlane, type PlaneObservation } from './observation.ts';
 import { correctionDoubt, correctionsFor } from './plausible.ts';
 import {
+  confirmFloorByDepth,
   correctSurfaceKind,
   EMPTY_SURFACES,
   forgetSurfaces,
@@ -22,11 +29,7 @@ import {
 import {
   EMPTY_TRACKER,
   FORGET_AFTER_MS,
-  HYSTERESIS,
   INHERIT,
-  releaseTrusted,
-  shiftTrusted,
-  SINK,
   trackSurfaces,
   type Surface,
   type TrackerState,
@@ -388,88 +391,51 @@ describe('surfaces come back with their key and correction after a loss (S14)', 
   });
 });
 
-// ---------- S15: stable surfaces do not sink ----------
+// ---------- S16: a floor measured by depth ----------
 
-describe('a stable horizontal surface does not sink (S15, FN-024)', () => {
-  const stableAfter = (obs: PlaneObservation): TrackerState => {
-    let s: TrackerState = EMPTY_TRACKER;
-    for (let t = 0; t <= 1200; t += 100) s = trackSurfaces(s, [obs], t).state;
-    return s;
-  };
-
-  it('never publishes a height more than 4 cm below the highest height reported while stable', () => {
+describe('a floor measured by depth (S16; TR-19, FN-025)', () => {
+  it('planes never move it, the person overrides it, and planes well below it are reflections', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.double({ min: -0.3, max: 0.1, noNaN: true }), { minLength: 1, maxLength: 40 }),
-        (offsets) => {
-          let s = stableAfter(horizontal('f', [0, 0, -1], 3, 3));
-          let highest = 0;
-          let t = 1300;
-          for (const dy of offsets) {
-            t += 100;
-            s = trackSurfaces(s, [horizontal('f', [0, dy, -1], 3, 3)], t).state;
-            highest = Math.max(highest, dy);
-            const pub = s.surfaces[0]?.published.centre[1] ?? Number.NaN;
-            expect(pub).toBeGreaterThanOrEqual(highest - SINK.maxM - 1e-9);
-            // Within the band the platform's height is used as reported (hysteresis aside).
-            if (dy >= highest - SINK.maxM)
-              expect(Math.abs(pub - dy)).toBeLessThanOrEqual(HYSTERESIS.positionM + 1e-9);
-            else expect(s.surfaces[0]?.sunkM).toBeCloseTo(highest - dy, 9);
-          }
+        fc.double({ min: -1.2, max: -0.6, noNaN: true }),
+        fc.array(
+          fc.record({
+            y: fc.double({ min: -1.6, max: -0.3, noNaN: true }),
+            areaM2: fc.double({ min: 0.1, max: 5, noNaN: true }),
+          }),
+          { maxLength: 4 },
+        ),
+        fc.integer({ min: 0, max: 60_000 }),
+        (y, evidence, nowMs) => {
+          const mem = setDepthFloor(EMPTY_FLOOR, y);
+          expect(
+            updateFloor(
+              mem,
+              evidence,
+              nowMs,
+              evidence.map((e) => e.y),
+            ),
+          ).toBe(mem);
+          expect(setDepthFloor(setUserFloor(0), y)).toEqual({ y: 0, source: 'user' });
+          const below = stable('m', horizontal('m', [0, y - 0.2, -1], 1, 1));
+          const [c] = classifySurfaces([below], {
+            cameraMaxY: y + 1.3,
+            floor: { y, source: 'depth' },
+          });
+          expect(c).toMatchObject({ kind: 'ignored', reason: 'reflection' });
         },
       ),
     );
   });
 
-  it('the pin keeps the outline the platform reports, and says so once', () => {
-    let s = stableAfter(horizontal('f', [0, 0, -1], 2, 2));
-    const r = trackSurfaces(s, [horizontal('f', [0.2, -0.2, -1], 3, 2.5)], 1300);
-    s = r.state;
-    const pub = s.surfaces[0]?.published;
-    expect(pub?.centre[1]).toBeCloseTo(0, 9);
-    expect(pub?.areaM2).toBeCloseTo(7.5, 6);
-    expect(r.events.filter((e) => e.type === 'surface-pinned')).toHaveLength(1);
-    const again = trackSurfaces(s, [horizontal('f', [0.2, -0.21, -1], 3, 2.5)], 1400);
-    expect(again.events.filter((e) => e.type === 'surface-pinned')).toHaveLength(0);
-  });
-
-  it('candidates and walls follow the platform; world corrections and "find the floor again" move or release the pin', () => {
-    // Not yet stable: a candidate follows every report.
-    let c = trackSurfaces(EMPTY_TRACKER, [horizontal('c', [0, 0, -1], 1, 1)], 0).state;
-    c = trackSurfaces(c, [horizontal('c', [0, -0.3, -1], 1, 1)], 100).state;
-    expect(c.surfaces[0]?.published.centre[1]).toBeCloseTo(-0.3, 9);
-    // A wall has no trusted height.
-    const w = trackSurfaces(EMPTY_TRACKER, [vertical('w', [0, 1, -2], 2, 2)], 0).state;
-    expect(w.surfaces[0]?.trustedY).toBeUndefined();
-    // A world correction moves the kept height with the content's anchor.
-    let s = stableAfter(horizontal('f', [0, 0, -1], 3, 3));
-    s = shiftTrusted(s, -0.1);
-    s = trackSurfaces(s, [horizontal('f', [0, -0.1, -1], 3, 3)], 1300).state;
-    expect(s.surfaces[0]?.sunkM).toBeUndefined();
-    // Releasing lets the next report set the height again.
-    const sunk = trackSurfaces(s, [horizontal('f', [0, -0.3, -1], 3, 3)], 1400).state;
-    expect(sunk.surfaces[0]?.published.centre[1]).toBeCloseTo(-0.1, 9);
-    const freed = trackSurfaces(releaseTrusted(sunk), [horizontal('f', [0, -0.3, -1], 3, 3)], 1500);
-    expect(freed.state.surfaces[0]?.published.centre[1]).toBeCloseTo(-0.3, 9);
-    expect(freed.state.surfaces[0]?.trustedY).toBeCloseTo(-0.3, 9);
-  });
-
-  it('the floor memory does not follow a floor plane that sinks towards its mirror image', () => {
-    const floor = horizontal('f', [0, -0.8, -1], 3, 3);
-    let sys = { ...EMPTY_SURFACES, tracker: stableAfter(floor) };
-    sys = settle(sys, 0.45, 1300);
-    expect(sys.floor.y).toBeCloseTo(-0.8, 9);
-    for (let i = 1; i <= 20; i += 1) {
-      const sunk = horizontal('f', [0, -0.8 - i * 0.012, -1], 3.2, 3.2);
-      sys = stepSurfaces(sys, { observations: [sunk], cameraY: 0.45, nowMs: 2000 + i * 300 }).state;
-    }
-    // It follows the plane only within the 4 cm band, not 24 cm down to the mirror image.
-    expect(sys.floor.y).toBeGreaterThanOrEqual(-0.8 - SINK.maxM - 1e-9);
-    // Finding the floor again takes the platform's height as it is now.
-    sys = redetectFloor(sys);
-    const now = horizontal('f', [0, -1.04, -1], 3.2, 3.2);
-    for (let i = 0; i < 3; i += 1)
-      sys = stepSurfaces(sys, { observations: [now], cameraY: 0.45, nowMs: 9000 + i * 300 }).state;
-    expect(sys.floor.y).toBeCloseTo(-1.04, 9);
+  it('confirming by depth reclassifies at once; "find the floor again" drops it', () => {
+    const table = stable('t', horizontal('t', [0, -0.01, -1], 1.2, 0.7));
+    const floor = stable('f', horizontal('f', [1, -1.03, -1], 3, 3));
+    let sys = settle(systemWith([table, floor]), 0.3);
+    sys = confirmFloorByDepth(sys, -0.81);
+    expect(sys.floor).toEqual({ y: -0.81, source: 'depth' });
+    sys = settle(sys, 0.3, 20_000);
+    expect(sys.classified.find((c) => c.key === 't')?.heightAboveFloorM).toBeCloseTo(0.8, 9);
+    expect(redetectFloor(sys).floor).toEqual({});
   });
 });

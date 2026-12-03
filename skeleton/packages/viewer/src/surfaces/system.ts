@@ -10,15 +10,21 @@ import {
   type SeenFrom,
   type SurfaceKind,
 } from './classify.ts';
-import { EMPTY_FLOOR, setUserFloor, shiftFloor, updateFloor, type FloorMemory } from './floor.ts';
+import {
+  EMPTY_FLOOR,
+  setDepthFloor,
+  setUserFloor,
+  shiftFloor,
+  updateFloor,
+  type FloorMemory,
+  type FloorSource,
+} from './floor.ts';
 import type { Vec3 } from '../geometry.ts';
 import type { PlaneObservation } from './observation.ts';
 import type { SnapTarget } from './candidate.ts';
 import {
   correctSurface,
   EMPTY_TRACKER,
-  releaseTrusted,
-  shiftTrusted,
   trackSurfaces,
   type Correction,
   type Surface,
@@ -71,7 +77,7 @@ export type SurfaceEvent =
       areaM2: number;
       heightM: number;
     }
-  | { type: 'floor'; y: number; source: 'user' | 'detected'; fromY: number | null }
+  | { type: 'floor'; y: number; source: FloorSource; fromY: number | null }
   /** The floor's surface turned out to be a reflection, and nothing else holds a floor. */
   | { type: 'floor-cleared'; fromY: number };
 
@@ -257,14 +263,12 @@ export function correctSurfaceKind(
 
 /**
  * Looks for the floor again (requirement 9.4): the remembered floor and any floor the
- * person marked are dropped, and pinned heights are released; other corrections stay.
+ * person marked are dropped; other corrections stay.
  */
 export function redetectFloor(state: SurfaceSystem): SurfaceSystem {
-  // Looking again also lets surfaces follow the platform's heights again (FN-024).
-  const released = releaseTrusted(state.tracker);
   const tracker: TrackerState = {
-    ...released,
-    surfaces: released.surfaces.map((s) => {
+    ...state.tracker,
+    surfaces: state.tracker.surfaces.map((s) => {
       if (s.correction !== 'floor') return s;
       const copy: { -readonly [K in keyof Surface]?: Surface[K] } = { ...s };
       delete copy.correction;
@@ -287,14 +291,16 @@ export function forgetSurfaces(state: SurfaceSystem): SurfaceSystem {
   };
 }
 
-/**
- * The content's anchor moved by `dy` (a world correction): the floor and every trusted
- * surface height move with it (requirement 3.1; FN-024).
- */
+/** Depth measured the floor (TR-19): every height is measured from it at once. */
+export function confirmFloorByDepth(state: SurfaceSystem, y: number): SurfaceSystem {
+  const floor = setDepthFloor(state.floor, y);
+  if (floor === state.floor) return state;
+  return { ...state, floor, signature: '', setSignature: '' };
+}
+
 export function shiftSurfaceFloor(state: SurfaceSystem, dy: number): SurfaceSystem {
   const floor = shiftFloor(state.floor, dy);
-  if (floor === state.floor && dy === 0) return state;
-  return { ...state, floor, tracker: shiftTrusted(state.tracker, dy) };
+  return floor === state.floor ? state : { ...state, floor };
 }
 
 export function surfaceByKey(state: SurfaceSystem, key: string): Surface | undefined {

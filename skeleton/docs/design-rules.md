@@ -47,6 +47,7 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | TR-15 | The floor and the support never cut the content's base                  | D2 in `depth.test.ts`                                |
 | TR-16 | Old depth hides nothing; queries refuse to guess                        | D3, D5, D6 in `depth.test.ts`                        |
 | TR-17 | Depth runs only while something uses it                                 | `depth.test.ts`                                      |
+| TR-19 | Content sits on the real surface depth sees under it                    | D7, D8 in `depth.test.ts`; S16; `depth.spec.ts`      |
 | PL-01 | Far placement says how far and how sure, never behind a wall            | F1 to F3 in `places.test.ts`; `marks.spec.ts`        |
 | PL-02 | Marks come from the bar, at the reticle; undo is always there           | M1; `marks.spec.ts`                                  |
 | PL-03 | A space comes back from the same two points, checked and with its error | A1 to A5; `marks.spec.ts`                            |
@@ -149,10 +150,10 @@ Phone WebXR reports planes and hit-test results without labels. These rules turn
 
 ### TR-02 · Surface geometry changes only beyond a threshold
 
-- **Rule:** the geometry the viewer uses for a surface changes only when the platform's report moves more than 1 cm, tilts more than 1.5° or grows more than 2 cm. When the platform renames a plane with matching geometry, the surface keeps its key, its stability and the person's correction. A stable horizontal surface does not sink: a report more than 4 cm below the highest height it had while stable is pinned back to that height, keeping the reported outline. That height moves with the content's anchor (world corrections) and is released when the person looks for the floor again or forgets all (FN-024).
-- **Why:** jittering heights and outlines make chips and content shake, and a correction that disappears when the platform merges planes teaches people that correcting is useless. On a glossy, sunlit floor the platform merged the floor with its mirror image 24 cm below and the merged plane sank 20 cm in 40 s, while the table stayed put (FN-024): floors and tables do not move, so a sinking stable plane is an error of the platform. The thresholds are ours (not verified by a source).
-- **Enforced by:** `differsBeyondHysteresis`, `sameGeometry` and `pinSinking` (`SINK`) in `surfaces/tracker.ts`; `shiftSurfaceFloor` and `redetectFloor` in `surfaces/system.ts`.
-- **Verified by:** properties S3, S4 and S15 (`levels.test.ts`). **Verified** on desktop; on the phone, **not verified** yet.
+- **Rule:** the geometry the viewer uses for a surface changes only when the platform's report moves more than 1 cm, tilts more than 1.5° or grows more than 2 cm. When the platform renames a plane with matching geometry, the surface keeps its key, its stability and the person's correction. Heights follow the platform: a rule that kept stable surfaces from sinking (FN-024) was withdrawn, because on the same floor the platform's planes also jumped up by up to 30 cm and the rule kept the wrong height (FN-025). Depth checks the height under placed content instead (TR-19).
+- **Why:** jittering heights and outlines make chips and content shake, and a correction that disappears when the platform merges planes teaches people that correcting is useless. The thresholds are ours (not verified by a source).
+- **Enforced by:** `differsBeyondHysteresis` and `sameGeometry` in `surfaces/tracker.ts`.
+- **Verified by:** properties S3 and S4. **Verified.**
 - **Derby Dozen:** Integration of Physical & Virtual Worlds; Consistency & Standards.
 
 ### TR-03 · Surfaces are shown with their type and their doubt
@@ -290,6 +291,14 @@ Depth is an optional module: an app adds `createDepthModule()` and lists `depth`
 - **Enforced by:** `depthWanted` and `depthStatus` in `depth/rules.ts`; `setDepthActive` in `platform/webxr.ts`.
 - **Verified by:** the status and activity test in `depth.test.ts`. **Verified** as logic; the power saved on the phone is **not verified**.
 - **Derby Dozen:** Device Maintainability.
+
+### TR-19 · Content sits on the real surface depth sees under it
+
+- **Rule:** while content is placed, depth is fresh and the camera looks down on the content's base, the depth module measures the real surface around the base every 500 ms. It takes the median height of depth points within 60 cm horizontally and 20 cm vertically of the base, from 12 × 16 samples across the view, and needs at least 12 such points. Three measurements in a row within 2 cm of each other confirm a height. If that height lies 3 cm or more from the base, the content moves onto it, vertically only, and the line says so (`"Se movió 8 cm para ajustarse al lugar"`, TR-10). When the content rests on the floor, the floor memory takes the confirmed height as a floor measured by depth. Planes do not move such a floor; the person's floor and `"Buscar el suelo otra vez"` replace it. Horizontal surfaces more than 8 cm below it are reflections (TR-05).
+- **Why:** on a sunlit glossy floor the platform's floor plane moved by 10 to 30 cm, both down and up, within a minute (FN-024, FN-025). Content anchored to the plane sank with it. Content anchored at the plane's first height stayed 10 cm under the real floor when the plane rose. Both times depth was hiding the cube inside the floor, so depth had the real floor. Moving the content to what depth sees also keeps occlusion consistent with the content. The thresholds are ours; that depth from motion stays right on other floors is **not verified**.
+- **Enforced by:** `supportHeightM` and `stepSupportCheck` (`SUPPORT_CHECK`) in [`depth/rules.ts`](../packages/viewer/src/depth/rules.ts); the support check in `depth/module.ts`; `confirmSupport` in `app.ts`; `setDepthFloor` in `surfaces/floor.ts`.
+- **Verified by:** D7 (the median ignores far points and needs 12 near ones) and D8 (three agreeing measurements, a gap starts over) in `depth.test.ts`; S16 in `levels.test.ts` (planes never move a depth floor; reflections below it); `depth.spec.ts` (an injected floor 8 cm above the base moves the cube once, then nothing; a floor 30 cm away moves nothing). **Verified** on desktop; on the phone, **not verified** yet.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; Feedback.
 
 ## Marks, spaces and far placement (PL, task 9)
 

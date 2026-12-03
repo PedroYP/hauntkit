@@ -2,8 +2,9 @@
  * The depth module (Task 8): an optional viewer module that apps add with
  * `modules: [createDepthModule()]` and the `depth` capability in the manifest.
  * It hides virtual content behind real things, keeps the floor from cutting
- * the content's base, answers depth queries, and runs depth sensing only
- * while something uses it.
+ * the content's base, puts the content on the real surface depth sees under
+ * it (TR-19), answers depth queries, and runs depth sensing only while
+ * something uses it.
  */
 import { Vector3 } from 'three';
 import type { ARAppContext, ViewerModule } from '../app.ts';
@@ -18,7 +19,17 @@ import {
 } from './frame.ts';
 import { ringNormal, transformPoint, unprojectView } from './geometry.ts';
 import { createOcclusionPass, type OcclusionPass } from './occlusion-pass.ts';
-import { DEPTH, depthStatus, depthWanted, floorBandM, isFresh, type DepthStatus } from './rules.ts';
+import {
+  DEPTH,
+  depthStatus,
+  depthWanted,
+  floorBandM,
+  isFresh,
+  stepSupportCheck,
+  SUPPORT_CHECK,
+  supportHeightM,
+  type DepthStatus,
+} from './rules.ts';
 
 export interface DepthModuleOptions {
   /** Hide virtual content behind real things (default true). */
@@ -45,11 +56,48 @@ export interface DepthModule extends ViewerModule {
   band(): number;
   /** Development helper: a wall at this distance replaces the platform's depth (undefined: stop). */
   inject(distanceM: number | undefined): void;
+  /** Development helper: a horizontal floor at world height `y` replaces the platform's depth. */
+  injectFloor(y: number | undefined): void;
 }
 
 export const DEPTH_MODULE_ID = 'depth';
 
 const BAND_GRID = 8;
+/** Close to the phone's 160 × 90 buffer, so sampled points lie close to the plane. */
+const INJECTED_SIZE = 128;
+
+/** A depth frame of a horizontal plane at world height `y` seen by the camera (development helper). */
+function floorDepthFrame(
+  y: number,
+  cameraWorld: ArrayLike<number>,
+  projection: ArrayLike<number>,
+  timeMs: number,
+): DepthFrame {
+  const data = new Float32Array(INJECTED_SIZE * INJECTED_SIZE);
+  const c = transformPoint(cameraWorld, [0, 0, 0]);
+  for (let row = 0; row < INJECTED_SIZE; row += 1)
+    for (let col = 0; col < INJECTED_SIZE; col += 1) {
+      // The pixel's ray, at view depth 1: the plane's view depth is the ray's parameter.
+      const q = unprojectView(
+        (col + 0.5) / INJECTED_SIZE,
+        (row + 0.5) / INJECTED_SIZE,
+        1,
+        projection,
+      );
+      const w = transformPoint(cameraWorld, q);
+      const dy = w[1] - c[1];
+      const t = dy < 0 ? (y - c[1]) / dy : -1;
+      data[row * INJECTED_SIZE + col] = t > 0 ? t : 0;
+    }
+  return {
+    width: INJECTED_SIZE,
+    height: INJECTED_SIZE,
+    data,
+    rawValueToMeters: 1,
+    uvTransform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    timeMs,
+  };
+}
 /** The support band applies while the camera is at least this far above the surface. */
 const SUPPORT_ABOVE_M = 0.05;
 
@@ -66,12 +114,18 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   let wanted = false;
   let nowMs = 0;
   let injectedM: number | undefined;
+  let injectedFloorY: number | undefined;
   let status: DepthStatus = 'off';
   const lowTier = options.lowTier ?? 'pause';
   let wasPausedForTier = false;
+  let supportHeights: number[] = [];
+  let lastSupportMs = -Infinity;
+  let lastSupport: { measuredY: number | null; baseY: number } | undefined;
 
   const available = (): boolean =>
-    injectedM !== undefined || (ctx?.capabilities().depth ?? 'none') === 'cpu';
+    injectedM !== undefined ||
+    injectedFloorY !== undefined ||
+    (ctx?.capabilities().depth ?? 'none') === 'cpu';
 
   /** Frame usable for queries (fresher than 800 ms). */
   const queryFrame = (): DepthFrame | undefined => {
@@ -106,6 +160,20 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   };
   const supportWorld = new Vector3();
 
+  /** Real points across the view (world), for the support check. */
+  const gridPoints = (f: DepthFrame): Vec3[] => {
+    if (!ctx) return [];
+    const world = ctx.camera.matrixWorld.elements;
+    const [cols, rows] = SUPPORT_CHECK.grid;
+    const out: Vec3[] = [];
+    for (let i = 0; i < cols; i += 1)
+      for (let j = 0; j < rows; j += 1) {
+        const p = viewPoint(f, (i + 0.5) / cols, (j + 0.5) / rows);
+        if (p) out.push(transformPoint(world, p));
+      }
+    return out;
+  };
+
   const module: DepthModule = {
     id: DEPTH_MODULE_ID,
     setup(c) {
@@ -116,7 +184,16 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
     onFrame(c, frame: FrameInfo) {
       nowMs = frame.timeMs;
       const incoming: DepthFrame | undefined =
-        injectedM !== undefined ? constantDepthFrame(injectedM, frame.timeMs) : frame.depth;
+        injectedM !== undefined
+          ? constantDepthFrame(injectedM, frame.timeMs)
+          : injectedFloorY !== undefined
+            ? floorDepthFrame(
+                injectedFloorY,
+                c.camera.matrixWorld.elements,
+                c.camera.projectionMatrix.elements,
+                frame.timeMs,
+              )
+            : frame.depth;
       if (incoming) {
         latest = incoming;
         metres = metresBuffer(incoming, metres);
@@ -138,6 +215,27 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       }
       pass?.setFloor(floorY, band);
       pass?.setSupport(supportY);
+
+      // The support check (TR-19): seen from above, with fresh depth, is the content on
+      // the real surface? Three agreeing measurements move it there (announced by the viewer).
+      if (
+        restY !== undefined &&
+        supportY !== undefined &&
+        latest &&
+        isFresh(latest.timeMs, nowMs, DEPTH.queryFreshMs) &&
+        nowMs - lastSupportMs >= SUPPORT_CHECK.everyMs
+      ) {
+        lastSupportMs = nowMs;
+        const base: Vec3 = [supportWorld.x, supportWorld.y, supportWorld.z];
+        const measured = supportHeightM(gridPoints(latest), base);
+        lastSupport = { measuredY: measured ?? null, baseY: restY };
+        const step = stepSupportCheck(supportHeights, measured);
+        supportHeights = step.heights;
+        if (step.confirmedY !== undefined) c.confirmSupport(step.confirmedY);
+      } else if (restY === undefined) {
+        supportHeights = [];
+        lastSupport = undefined;
+      }
 
       const tier = lowTier === 'keep' && c.tier() === 'low' ? 'medium' : c.tier();
       const next = depthWanted({
@@ -186,6 +284,11 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
         valid: Math.round(valid * 100) / 100,
         bandCm: Math.round(band * 1000) / 10,
         occlusion: pass?.mesh.visible ?? false,
+        /** Depth's support height minus the content's base, centimetres (TR-19). */
+        supportCm:
+          lastSupport && lastSupport.measuredY !== null
+            ? Math.round((lastSupport.measuredY - lastSupport.baseY) * 1000) / 10
+            : null,
       };
     },
     status: () => status,
@@ -218,6 +321,10 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       // Stopping an injection drops its frame at once (a real frame would age out in 250 ms).
       if (distanceM === undefined && injectedM !== undefined) latest = undefined;
       injectedM = distanceM;
+    },
+    injectFloor(y) {
+      if (y === undefined && injectedFloorY !== undefined) latest = undefined;
+      injectedFloorY = y;
     },
   };
   return module;
