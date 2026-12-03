@@ -53,8 +53,9 @@ test('emulated AR: losses, the recovery strip, an announced move and an idle end
   await expect(page.locator('.hk-line--warning')).toHaveCount(0);
   expect(await contentVisible(page)).toBe(true);
 
-  // A long loss (9.5 s): the strip after 0.9 s, app controls step aside, content hidden (1.2).
-  await page.evaluate(() => (window as unknown as Hk).__hk.simulate.loss(9500));
+  // A long loss (12 s, so that even at a few frames per second the measured loss passes 9 s):
+  // the strip after 0.9 s, app controls step aside, content hidden (1.2).
+  await page.evaluate(() => (window as unknown as Hk).__hk.simulate.loss(12_000));
   const strip = page.locator('.hk-line.hk-line--warning');
   await expect(strip).toHaveText('Lost track: aim at a lit area with some detail', {
     timeout: 20_000,
@@ -67,7 +68,7 @@ test('emulated AR: losses, the recovery strip, an announced move and an idle end
   });
   await expect(page.locator('[data-hk-button="hk-exit"]')).toBeVisible();
 
-  // Tracking returns after 9.5 s: the viewer asks whether the content is where it was (1.5).
+  // Tracking returns after 12 s: the viewer asks whether the content is where it was (1.5).
   await expect(page.locator('.hk-level__path')).toHaveText('Is it where it was?', {
     timeout: 40_000,
   });
