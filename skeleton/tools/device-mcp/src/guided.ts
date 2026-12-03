@@ -3,12 +3,13 @@
  *
  *   node skeleton/tools/device-mcp/src/guided.ts <plan.json>
  *
- * 1. Heat check: the test does not start above the plan's skin limit (FN-013).
+ * 1. Heat reading. With the plan's heat policy `record` (the default, FN-017) it is
+ *    logged and shown in the dialog; with `stop` a hot phone blocks the test (FN-013).
  * 2. A dialog at the computer shows the plan; nothing happens without "yes".
  * 3. The page opens on the phone with the plan as a banner. The person presses
  *    "Start AR" themselves: AR never starts behind their back.
  * 4. The recording runs for the planned time; each step appears on the phone.
- *    It stops early if the phone gets too hot.
+ *    The heat is read every 30 s; only the `stop` policy ends the test early.
  * 5. AR ends, the banner is removed, and summary.json is written next to the
  *    recording, with the plan, the answers, the heat readings and the samples.
  *
@@ -98,25 +99,35 @@ async function pageAnswers(url: string): Promise<boolean> {
 }
 
 try {
-  // Wait for a hot phone to cool (nothing happens on it meanwhile), up to coolWaitS.
   let before = await skinC();
-  const coolUntil = Date.now() + plan.coolWaitS * 1000;
-  while (before !== undefined && before > plan.maxSkinC && Date.now() < coolUntil) {
-    log(`skin ${before} °C, above ${plan.maxSkinC} °C: waiting for the phone to cool`);
-    await sleep(20_000);
-    before = await skinC();
+  if (plan.heat === 'stop') {
+    // Wait for a hot phone to cool (nothing happens on it meanwhile), up to coolWaitS.
+    const coolUntil = Date.now() + plan.coolWaitS * 1000;
+    while (before !== undefined && before > plan.maxSkinC && Date.now() < coolUntil) {
+      log(`skin ${before} °C, above ${plan.maxSkinC} °C: waiting for the phone to cool`);
+      await sleep(20_000);
+      before = await skinC();
+    }
   }
   heat.push({ tS: 0, skinC: before });
-  log(`skin ${before ?? '?'} °C (limit ${plan.maxSkinC} °C)`);
-  if (before === undefined || before > plan.maxSkinC) {
+  log(`skin ${before ?? '?'} °C (mark ${plan.maxSkinC} °C, heat policy: ${plan.heat})`);
+  if (plan.heat === 'stop' && (before === undefined || before > plan.maxSkinC)) {
     summary.outcome = 'too-hot-or-unknown';
     throw new Error(`Not started: skin ${before ?? 'unknown'} °C, limit ${plan.maxSkinC} °C.`);
   }
+  if (before !== undefined && before > plan.maxSkinC)
+    summary.startedHot = `skin ${before} °C above ${plan.maxSkinC} °C; continued (heat policy: record)`;
 
   // Agents never start dev servers: if the page does not answer, the dialog asks the person.
   const serverDown = !(await pageAnswers(plan.url));
   if (serverDown) log(`the page does not answer: ${plan.url}`);
-  const consent = JSON.parse(await call('confirm_test', { plan, serverDown })) as {
+  const consent = JSON.parse(
+    await call('confirm_test', {
+      plan,
+      serverDown,
+      ...(before !== undefined ? { skinC: before } : {}),
+    }),
+  ) as {
     answer: string;
   };
   summary.consent = consent.answer;
@@ -208,9 +219,15 @@ try {
       heat.push({ tS: Math.round(elapsedS), skinC: c });
       log(`skin ${c ?? '?'} °C`);
       if (c !== undefined && c >= plan.stopSkinC) {
-        summary.stoppedEarly = `skin ${c} °C`;
-        log(`stopping early: skin ${c} °C >= ${plan.stopSkinC} °C`);
-        break;
+        if (plan.heat === 'stop') {
+          summary.stoppedEarly = `skin ${c} °C`;
+          log(`stopping early: skin ${c} °C >= ${plan.stopSkinC} °C`);
+          break;
+        }
+        if (summary.heatPassedStopMark === undefined) {
+          summary.heatPassedStopMark = { tS: Math.round(elapsedS), skinC: c };
+          log(`skin ${c} °C >= ${plan.stopSkinC} °C: recorded, continuing (heat policy: record)`);
+        }
       }
     }
     await sleep(500);

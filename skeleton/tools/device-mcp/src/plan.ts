@@ -23,9 +23,15 @@ export const planSchema = z
       .array(z.object({ atS: z.number().min(0), say: z.string().min(3).max(80) }))
       .min(1)
       .max(12),
-    /** Skin temperature (°C) above which the test does not start. */
+    /**
+     * What heat does to a test. `record` (the team's policy since 2026-12-03, FN-017):
+     * temperatures are logged and marked when they pass the limits, and the test goes on.
+     * `stop`: the test does not start above `maxSkinC` and stops early at `stopSkinC`.
+     */
+    heat: z.enum(['record', 'stop']).default('record'),
+    /** Skin temperature (°C) above which the test does not start (`stop`) or is marked (`record`). */
     maxSkinC: z.number().min(30).max(50).default(43),
-    /** Skin temperature (°C) at which a running test stops early. */
+    /** Skin temperature (°C) at which a running test stops early (`stop`) or is marked (`record`). */
     stopSkinC: z.number().min(30).max(55).default(49),
     /** Seconds the person has to press "Start AR" after accepting. */
     startWithinS: z.number().int().min(10).max(600).default(180),
@@ -101,6 +107,8 @@ const WORDS = {
     heading: 'Kiro quiere hacer una prueba en tu celular',
     what: 'Qué se prueba',
     length: 'Duración de la grabación',
+    skin: (c: number) =>
+      `Temperatura del celular ahora: ${c.toFixed(1)} °C (se registra; la prueba no se detiene por calor)`,
     video: 'video de la pantalla',
     stills: (s: number) => `una captura de pantalla cada ${s} s, en lugar de un video`,
     seconds: 's',
@@ -118,6 +126,8 @@ const WORDS = {
     heading: 'Kiro wants to run a test on your phone',
     what: 'What is tested',
     length: 'Recording length',
+    skin: (c: number) =>
+      `Phone temperature now: ${c.toFixed(1)} °C (recorded; the test does not stop for heat)`,
     video: 'screen video',
     stills: (s: number) => `a screenshot every ${s} s, instead of a video`,
     seconds: 's',
@@ -141,10 +151,14 @@ export function words(plan: Pick<TestPlan, 'lang'>): (typeof WORDS)['es' | 'en']
  * The text of the desktop confirmation: every step, the length and the consent rule;
  * with `serverDown`, first the command that starts the dev server.
  */
-export function briefText(plan: TestPlan, extra: { serverDown?: boolean } = {}): string {
+export function briefText(
+  plan: TestPlan,
+  extra: { serverDown?: boolean; skinC?: number } = {},
+): string {
   const w = words(plan);
   const steps = plan.steps.map((s, i) => `${i + 1}. (${Math.round(s.atS)} ${w.seconds}) ${s.say}`);
   const server = extra.serverDown && plan.serverCommand ? [w.server(plan.serverCommand), ''] : [];
+  const skin = plan.heat === 'record' && extra.skinC !== undefined ? [w.skin(extra.skinC)] : [];
   return [
     w.heading,
     '',
@@ -153,6 +167,7 @@ export function briefText(plan: TestPlan, extra: { serverDown?: boolean } = {}):
     `${w.length}: ${plan.recordSeconds} ${w.seconds}, ${
       plan.capture.mode === 'video' ? w.video : w.stills(plan.capture.everyS)
     }`,
+    ...skin,
     '',
     `${w.you}:`,
     ...steps,

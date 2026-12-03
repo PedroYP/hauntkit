@@ -16,7 +16,16 @@ const base = {
 describe('test plans', () => {
   it('fill defaults and reject steps out of order or after the end', () => {
     const p = parsePlan(base);
-    expect(p).toMatchObject({ maxSkinC: 43, stopSkinC: 49, startWithinS: 180, lang: 'es' });
+    expect(p).toMatchObject({
+      heat: 'record',
+      maxSkinC: 43,
+      stopSkinC: 49,
+      startWithinS: 180,
+      lang: 'es',
+    });
+    // Heat is shown to the person, and never stops a test unless the plan asks for it.
+    expect(briefText(p, { skinC: 48.7 })).toContain('48.7 °C (se registra');
+    expect(briefText(parsePlan({ ...base, heat: 'stop' }), { skinC: 48.7 })).not.toContain('48.7');
     expect(() =>
       parsePlan({
         ...base,
