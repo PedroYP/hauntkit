@@ -526,7 +526,8 @@ The person also asked for a review of every phone sensor the kit could use.
 - Phone telemetry: 32 of 117 samples in the two T09 sessions had a table and no floor.
 - Battery read in all 506 samples that carry it; wake lock held in 490.
 - Tests: 191 unit and property tests in 21 files; 21 e2e tests passing.
-- Each new line is at most 44 characters, so it fits a 360 px screen. `layout.spec.ts` caught one that did not.
+- Line width: `layout.spec.ts` caught two Spanish lines too wide for a 360 px screen. A 49-character line overflowed locally. A 40-character line fit locally but overflowed on CI, whose fonts are wider. New Spanish lines are now at most 38 characters.
+- The first CI run also showed a stale state: "Buscar el suelo otra vez" was painted as disabled while no floor was known, and stayed so after the floor came back. That action is now always enabled, and the section's line repaints when the list of surfaces changes.
 
 **Evidence:** verified on desktop (properties S11 to S14; `surfaces.spec.ts`, `marks.spec.ts`, `layout.spec.ts`); measured (FN-022 counts). Every change is **not verified** on the phone yet.
 

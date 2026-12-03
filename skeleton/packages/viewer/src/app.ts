@@ -584,6 +584,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   // without losing the placed content; correct, look for the floor again, or forget all.
   const REVIEW_ID = 'hk-surfaces';
   let reviewing = false;
+  let lastSummary = '';
   const surfacesSummary = (): string => {
     const c = surfaceCounts(surfaces);
     const parts: string[] = [];
@@ -619,7 +620,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           icon: '⌖',
           label: 'viewer.surfaces.floorAgain.label',
           help: 'viewer.surfaces.floorAgain.hint',
-          disabled: () => surfaces.floor.y === undefined,
+          // Always enabled: a state painted once would go stale as the floor comes and goes.
           onPress: () => {
             surfaces = redetectFloor(surfaces);
             events.push('surfaces-floor-again');
@@ -1055,6 +1056,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         farHitNow ? { distanceM: farHitNow.distanceM } : undefined,
       );
 
+      // The section's line lists what was found: repaint it when the list changes.
+      if (reviewing && !reticleSurface) {
+        const summary = surfacesSummary();
+        if (summary !== lastSummary) {
+          lastSummary = summary;
+          bar.menu.refreshLine();
+        }
+      }
       const nextReticleSurface =
         (scanning || reviewing) && posed && under && under.kind !== 'ignored'
           ? { key: under.key, text: surfaceName(under) }

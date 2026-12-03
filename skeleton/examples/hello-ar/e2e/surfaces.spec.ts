@@ -90,7 +90,7 @@ test('emulated room: surfaces are classified, shown, corrected and used for plac
     /Automatic/,
   ]);
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Floor' }).click();
-  await expect(page.locator('.hk-line')).toHaveText('Floor set: heights measured from it');
+  await expect(page.locator('.hk-line')).toHaveText('Floor set: heights from it');
   await expect.poll(async () => (await surfaces(page)).floor.source).toBe('user');
   const corrected = await page.evaluate(() =>
     (window as unknown as Hk).__hk.events().filter((e) => e.type === 'surface-corrected'),
@@ -189,7 +189,7 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Automatic' }).click();
   // Detection takes over at once: it finds the floor again and says so.
   await expect(page.locator('.hk-line')).toHaveText(
-    /Back to automatic detection|Floor found: heights measured from it/,
+    /Back to automatic detection|Floor found: heights from it/,
   );
   await expect.poll(async () => (await surfaces(page)).floor.source).toBe('detected');
   await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
