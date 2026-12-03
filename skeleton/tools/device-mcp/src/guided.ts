@@ -85,6 +85,8 @@ async function skinC(): Promise<number | undefined> {
 const summary: Record<string, unknown> = { plan, startedAt: new Date().toISOString() };
 let sessionDir: string | undefined;
 let arStarted = false;
+/** A capture was started and not yet stopped. */
+let recording = false;
 let bannerShown = false;
 const heat: { tS: number; skinC: number | undefined }[] = [];
 
@@ -158,7 +160,17 @@ try {
   // The person starts AR (a user gesture on the phone); the agent only waits.
   const waitStart = Date.now();
   for (;;) {
-    const stage = await js('window.__hk ? window.__hk.state().stage : "none"');
+    const now = JSON.parse(
+      await js(
+        `JSON.stringify(window.__hk ? { stage: window.__hk.state().stage, platform: window.__hk.state().platform, failed: (window.__hk.events().filter((e) => e.type === 'session-failed').at(-1) || { data: {} }).data.message || null } : { stage: 'none' })`,
+      ),
+    ) as { stage: string; platform?: string; failed?: string | null };
+    // A failed AR start falls back to the 3D view, which also reaches "experience" (FN-019).
+    if (now.platform === 'preview' && now.stage !== 'intro') {
+      summary.outcome = 'ar-failed';
+      throw new Error(`AR did not start; the app fell back to the 3D view: ${now.failed ?? '?'}`);
+    }
+    const stage = now.stage;
     if (stage === 'scanning' || stage === 'experience') break;
     if (Date.now() - waitStart > plan.startWithinS * 1000) {
       summary.outcome = 'not-started-on-phone';
@@ -183,6 +195,7 @@ try {
     stillEveryS: plan.capture.everyS,
   });
   sessionDir = /into (\S+)\./.exec(rec)?.[1];
+  recording = true;
   log(rec);
 
   const recStart = Date.now();
@@ -193,25 +206,35 @@ try {
   for (;;) {
     const elapsedS = (Date.now() - recStart) / 1000;
     if (elapsedS >= plan.recordSeconds) break;
+    // A failed page call is logged and the test goes on: one lost sample must not lose the
+    // whole capture (FN-019).
     for (const i of dueSteps(plan, elapsedS, announced)) {
       announced.add(i);
       const step = plan.steps[i];
       if (!step) continue;
-      await js(
-        `(window.__hk.ctx.ui.notice(() => ${JSON.stringify(step.say)}, {}, ${stepDurationMs(plan, i)}), 'shown')`,
-      );
-      log(`step ${i + 1}: ${step.say}`);
+      try {
+        await js(
+          `(window.__hk.ctx.ui.notice(() => ${JSON.stringify(step.say)}, {}, ${stepDurationMs(plan, i)}), 'shown')`,
+        );
+        log(`step ${i + 1}: ${step.say}`);
+      } catch (err) {
+        log(`step ${i + 1} not shown: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
     if (plan.sample && elapsedS - lastSample >= plan.sample.everyS) {
       lastSample = elapsedS;
-      const value = await js(plan.sample.expression);
-      samples += 1;
-      if (sessionDir)
-        appendFileSync(
-          join(root, sessionDir, 'samples.jsonl'),
-          `${JSON.stringify({ tS: Math.round(elapsedS * 10) / 10, value })}\n`,
-        );
-      log(`sample: ${value.slice(0, 400)}`);
+      try {
+        const value = await js(plan.sample.expression);
+        samples += 1;
+        if (sessionDir)
+          appendFileSync(
+            join(root, sessionDir, 'samples.jsonl'),
+            `${JSON.stringify({ tS: Math.round(elapsedS * 10) / 10, value })}\n`,
+          );
+        log(`sample: ${value.slice(0, 400)}`);
+      } catch (err) {
+        log(`sample failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
     if (Date.now() - lastHeat >= 30_000) {
       lastHeat = Date.now();
@@ -233,12 +256,21 @@ try {
     await sleep(500);
   }
   summary.samples = samples;
+  recording = false;
   log(await call('record_stop', { cols: 6, rows: 4 }));
   summary.outcome = summary.stoppedEarly ? 'stopped-early' : 'completed';
 } catch (err) {
   summary.error = err instanceof Error ? err.message : String(err);
   log(`ERROR ${String(summary.error)}`);
 } finally {
+  // A capture that was started is always finished, so its frames are kept (FN-019).
+  if (recording) {
+    try {
+      log(await call('record_stop', { cols: 6, rows: 4 }));
+    } catch (err) {
+      log(`record_stop: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   // Leave the phone as it was: end AR, remove our banner (FN-011, FN-013).
   try {
     if (arStarted) await js('window.__hk.ctx.exit().then(() => "exit")');

@@ -107,8 +107,12 @@ export class WebXRAdapter implements PlatformAdapter {
   private lastTimeMs = 0;
   private lastCostMs = 0;
   private lightProbe: LightProbeLike | undefined;
-  /** Depth is read only while someone asked for it; it starts paused (it costs power). */
-  private depthActive = false;
+  /**
+   * Depth is read only while someone asked for it. The session starts with depth
+   * sensing running (spec default); it is paused on the first frame.
+   */
+  private depthActive = true;
+  private depthWanted: boolean | undefined;
   private depthFormat: 'uint16' | 'float32' = 'uint16';
   private ending = false;
   private failed = false;
@@ -203,8 +207,9 @@ export class WebXRAdapter implements PlatformAdapter {
       } catch {
         this.depthFormat = 'uint16';
       }
-      this.depthActive = false;
-      ds.pauseDepthSensing?.();
+      // Paused on the first frame (pause is refused outside an animation frame, FN-019).
+      this.depthActive = true;
+      this.depthWanted = false;
     }
 
     // Light estimation needs a probe (Lighting Estimation, section 3.2).
@@ -248,14 +253,25 @@ export class WebXRAdapter implements PlatformAdapter {
   }
 
   setDepthActive(on: boolean): void {
-    if (on === this.depthActive || this.caps?.depth !== 'cpu') return;
-    this.depthActive = on;
+    if (this.caps?.depth !== 'cpu') return;
+    // Chrome accepts pause and resume only inside an XR animation frame (FN-019):
+    // the change is applied at the start of the next frame.
+    this.depthWanted = on;
+  }
+
+  /** Applies a pending pause or resume of depth sensing; called inside the frame callback. */
+  private applyDepthActive(): void {
+    const on = this.depthWanted;
+    if (on === undefined || on === this.depthActive) return;
+    this.depthWanted = undefined;
     const ds = this.session as DepthSession | undefined;
     try {
       if (on) ds?.resumeDepthSensing?.();
       else ds?.pauseDepthSensing?.();
+      this.depthActive = on;
     } catch {
-      // older browsers have no pause; reading stops anyway
+      // Without pause and resume, reading simply stops or starts.
+      this.depthActive = on;
     }
   }
 
@@ -366,6 +382,7 @@ export class WebXRAdapter implements PlatformAdapter {
     const host = this.host;
     if (!host || !frame || !this.refSpace) return;
     const started = performance.now();
+    this.applyDepthActive();
     const deltaMs = this.lastTimeMs === 0 ? 16 : Math.min(100, timeMs - this.lastTimeMs);
     this.lastTimeMs = timeMs;
 
@@ -500,7 +517,8 @@ export class WebXRAdapter implements PlatformAdapter {
     this.hitSource?.cancel();
     this.hitSource = undefined;
     this.lightProbe = undefined;
-    this.depthActive = false;
+    this.depthActive = true;
+    this.depthWanted = undefined;
     this.anchor = undefined;
     this.session = undefined;
     this.refSpace = undefined;
