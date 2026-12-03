@@ -12,7 +12,7 @@ The goal is that the agent can see what the person sees on the phone: live viewe
 1. Run `npm run doctor`. If "Phone over USB" is OK, skip to step 2.
 2. The MCP server `hauntkit-device` must be enabled. If its tools are missing, ask the person to copy `skeleton/tools/device-mcp/mcp.example.json` to `.kiro/settings/mcp.json` (or merge it) and reconnect MCP servers.
 3. Ask the person to turn on **Do Not Disturb** and to **close floating windows** (picture-in-picture videos, chat bubbles). Notifications and floating windows appear in recordings even while Chrome is in front (FN-005, FN-009).
-4. Check battery and heat with `battery_thermal`. Below 20 % battery, or skin temperature above ~43 °C, results are not comparable: suggest charging or a short cool-down first. A script that drives a session must make this check itself and stop before recording, because Android's thermal status can still say "none" at 56 °C skin (FN-013).
+4. Read battery and heat with `battery_thermal` and record them. **Heat never cancels or postpones a test** (the team's policy since 2026-12-03, FN-017): note the skin temperature at the start and every 30 s, say it in the field note next to frame rate and tracking results, and continue. Android's thermal status can say "none" at 56 °C skin (FN-013), so read the SKIN sensor, not the status. A plan may still choose `"heat": "stop"` if its owner asks for it.
 5. End every AR session the agent started once the check is done (`window.__hk.ctx.exit()`), so the camera does not stay on and heat the phone.
 6. Do not edit app or kit source while a phone session runs. The dev server reloads the page on save, which ends the AR session and loses the counters in the page (FN-014). Note the fix and apply it after `record_stop`.
 
@@ -48,10 +48,10 @@ The person may not be looking at the phone or at the chat when a test begins (FN
    - `capture`: `{ "mode": "video" }` (default) or `{ "mode": "stills", "everyS": 3 }`, a raw screenshot every few seconds, which spares the phone the video encoder (whether it heats the phone less is **not verified** yet);
    - `steps`, each with `atS` and `say`, the instruction shown on the phone at that second, in the bar's line; set `stepShowS` (for example 4) when the test watches that line itself, such as the recovery strip, so the instruction does not cover it;
    - optional `sample` (a page expression read every few seconds);
-   - the heat limits `maxSkinC` (default 43) and `stopSkinC` (default 49), and `coolWaitS`: how long to wait, before asking, for a hot phone to cool (nothing happens on the phone meanwhile).
+   - `heat`: `record` (default: temperatures are logged, shown in the dialog and marked in `summary.json` when they pass `maxSkinC` (43) and `stopSkinC` (49), and the test goes on) or `stop` (the old behaviour: refuse above `maxSkinC`, wait up to `coolWaitS`, stop at `stopSkinC`).
 3. Run the guided session as a background job:
    `node scripts/job.ts run <name> -- skeleton/tools/device-mcp/src/guided.ts .kiro/local/plans/<name>.json`
-   It checks the heat, then opens a **dialog on top of every window** at the computer with the plan: what is tested, how long, and each step. Only a "Yes" opens the page on the phone, which shows the steps as a banner. The person presses "Iniciar AR" when ready; the script records for the planned time and shows each step as a notice. It stops early if the phone gets too hot. Then it ends AR, removes the banner and writes `summary.json` next to the recording.
+   It checks the heat, then opens a **dialog on top of every window** at the computer with the plan: what is tested, how long, and each step. Only a "Yes" opens the page on the phone, which shows the steps as a banner. The person presses "Iniciar AR" when ready; the script records for the planned time, shows each step as a notice and reads the heat every 30 s. Then it ends AR, removes the banner and writes `summary.json` next to the recording.
 4. From the Kiro chat, with the `hauntkit-device` server enabled, use the tools in the same order: `confirm_test` (the dialog), `open_url`, `phone_brief`, then wait in `viewer_state` until the person has started AR. Do not press "Iniciar AR" over CDP unless the person asked you to.
 5. Say the same plan in the chat. If a recording does not show what you needed, write a new plan and ask again.
 

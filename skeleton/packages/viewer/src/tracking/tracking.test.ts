@@ -376,6 +376,18 @@ describe('light (R7)', () => {
     expect(s).toEqual({ tint: [1, 1, 1] });
   });
 
+  it('the reference settles within the first seconds, so a dim first sample does not overbrighten (FN-017)', () => {
+    const at = (level: number): LightSample => ({
+      primary: [level, level, level],
+      direction: [0, 1, 0],
+      ambient: [0, 0, 0],
+    });
+    let s = stepLight({ tint: [1, 1, 1] }, at(1.5), 33, true);
+    for (let t = 0; t < 5000; t += 33) s = stepLight(s, at(4), 33, true);
+    expect(lightScale(s)).toBeGreaterThan(0.95);
+    expect(lightScale(s)).toBeLessThan(1.05);
+  });
+
   it('the reference does not follow the light while tracking is not trusted', () => {
     const bright: LightSample = {
       primary: [1, 1, 1],

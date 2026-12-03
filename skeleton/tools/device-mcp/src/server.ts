@@ -82,17 +82,48 @@ async function forwardDevtools(serial: string): Promise<void> {
   await adb(serial, ['forward', `tcp:${DEVTOOLS_PORT}`, DEVTOOLS_SOCKET]);
 }
 
+/**
+ * Open DevTools sessions, reused between calls. Setting one up (adb forward, tab
+ * list, WebSocket) took about 4 s per call (FN-008), which delayed every step of a
+ * guided test by as much (FN-017). A session idle for 30 s is closed.
+ */
+const pages = new Map<string, { session: CdpSession; lastUsedMs: number }>();
+const PAGE_IDLE_MS = 30_000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, p] of pages) {
+    if (now - p.lastUsedMs < PAGE_IDLE_MS) continue;
+    p.session.close();
+    pages.delete(key);
+  }
+}, 10_000).unref();
+
 async function withPage<T>(
   serial: string,
   filter: string,
   fn: (s: CdpSession) => Promise<T>,
 ): Promise<T> {
-  await forwardDevtools(serial);
-  const { session } = await connectToPage(DEVTOOLS_PORT, filter);
+  const key = `${serial}|${filter}`;
+  let page = pages.get(key);
+  if (page && !page.session.isOpen()) {
+    pages.delete(key);
+    page = undefined;
+  }
+  if (!page) {
+    await forwardDevtools(serial);
+    const { session } = await connectToPage(DEVTOOLS_PORT, filter);
+    page = { session, lastUsedMs: Date.now() };
+    pages.set(key, page);
+  }
   try {
-    return await fn(session);
-  } finally {
-    session.close();
+    const value = await fn(page.session);
+    page.lastUsedMs = Date.now();
+    return value;
+  } catch (err) {
+    // A failed call may mean a closed or replaced tab: connect again next time.
+    page.session.close();
+    pages.delete(key);
+    throw err;
   }
 }
 

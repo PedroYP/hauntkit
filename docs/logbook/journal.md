@@ -308,3 +308,28 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** verified (properties R1 to R9; `recovery.spec.ts`: a 0.4 s loss shows nothing, a 9.5 s loss shows the strip, removes the app's button, offers "Place again" and asks "Is it where it was?", a forced 12 cm move is announced as 12 cm, forced idle time warns and then ends the session with a note). On the phone, the causes, the light, the wake lock and the still capture are **not verified** yet.
 
 **Next.** The T07 phone session (task 12 of the spec): covered camera, a fast turn, the cube on the table, the mirror and the labels at the top edge, with stills instead of video, 60 s at most.
+
+## 2026-12-03 · T07 · The phone session: recovery works, a false floor, and heat stops nothing
+
+**What happened.**
+
+- The first guided attempt lost its dialog to the MCP client's 60 s request timeout while the person started the dev server. The dialog now says which command starts the server when the page does not answer, and the runner waits for it; request timeouts are longer.
+- The second attempt was stopped by the heat rule at 48.7 °C, about 30 s into the recording. The person then set a new policy: **tests are never cancelled or postponed because the phone is hot; the heat is recorded** (ADR-018). Plans default to `"heat": "record"`, and the dialog shows the temperature.
+- The third attempt ran to the end, from 50.3 °C to 53.6 °C (FN-017).
+
+**Findings** (FN-017).
+
+- Recovery on a real loss: with the camera covered, the strip appeared at 924 ms with the cause "dark". "Reubicar" came at 5 s. After 15.2 s the content returned 515 ms after tracking did, with "Seguimiento recuperado" and "¿Está donde estaba?". A later 6 cm anchor correction was announced. The person's own session after the test showed a 49.5 s loss ending the same way, and a quality drop from medium to low.
+- The light estimate fell to a tenth of the room's level while the camera was covered, before the pose was lost. That is why the cause was right.
+- A large plane 9 cm below the table top became the floor, through the rule that let any 1.2 m² surface 0.3 m below the camera be a floor. Its label sat by the leaning mirror, so it was probably the table's reflection. The rule is gone, and a surface first seen through a wall is now a reflection.
+- Three smaller faults: surfaces were forgotten during the loss; the light started at its 150 % ceiling; the edge arrow sat on top of an open level. Each is fixed, and the arrow has an e2e test that fails before the fix.
+- Steps reached the phone 4 to 6 s late, because each page call opened a new DevTools connection; connections are now reused.
+- With a screenshot every 3 s instead of a video, the phone drew 26.6 to 30 fps, against 22 with video in FN-014. The conditions differ, so this is an indication only.
+
+**Decisions.** ADR-018 (heat is recorded, never a reason to stop a test).
+
+**Numbers.** 152 unit and property tests (2 new for surfaces, 1 for light, 1 for plans) and 16 e2e tests (1 new), all passing locally (job `t07-c`). One 72 s guided session with 24 stills, 31 telemetry samples and 8 page samples.
+
+**Evidence:** measured (FN-017: strip delay, cause, resume time, light levels, frame rate, skin temperatures); verified (the new e2e test fails with the old dock inset and passes with the fix; property tests for the floor and through-a-wall rules). The fixes are **not verified** on the phone yet.
+
+**Next.** A short phone re-check of the fixes (spec task 13), then T08.

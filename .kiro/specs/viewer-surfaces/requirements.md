@@ -30,13 +30,14 @@ Phone WebXR reports planes (`frame.detectedPlanes`) and hit-test results, but no
 
 ### 2. Classification with doubt
 
-2.1 A horizontal surface SHALL be a floor candidate when it is at least 1.0 m below the highest camera point, or when it has at least 1.2 m² and is at least 0.3 m below it.
+2.1 A horizontal surface SHALL be a floor candidate when it is at least 1.0 m below the highest camera point. (Until T07, a surface of at least 1.2 m² and 0.3 m below also counted; on the phone that made a large table, or its reflection, the floor: FN-017.)
 2.2 A floor candidate more than 2.2 m below the highest camera point SHALL be ignored.
 2.3 WITHOUT a known floor, every horizontal surface that is not a floor SHALL be shown as "Table?" (a table, with doubt). WITH a known floor, a horizontal surface more than 25 cm above it SHALL be a table, with its height above the floor; one between 8 and 25 cm above it SHALL be "Floor?" (floor, with doubt), because on the phone such planes were floor reported at the wrong height (FN-014).
 2.4 A vertical surface of at least 0.3 m² SHALL be a wall; a smaller one SHALL be a side; one under 0.15 m² SHALL have no chip.
 2.5 A horizontal surface covered at least 60 % by the union of large planes at least 12 cm above it SHALL be ignored as a reflection. Coverage SHALL be measured on a grid.
 2.6 WHEN the person marked the floor THEN any horizontal surface more than 8 cm below it SHALL be ignored as a reflection.
 2.7 The person's correction (floor, table, wall, not a surface) SHALL outrank every detection rule.
+2.8 WHEN, from where the camera was when a horizontal surface became stable, the surface lies at least 10 cm behind a stable vertical surface of at least 0.3 m² (the line of sight crosses it) THE surface SHALL be ignored as a reflection (a mirror or a window; FN-016, FN-017).
 
 ### 3. Floor memory
 
@@ -71,7 +72,7 @@ Phone WebXR reports planes (`frame.detectedPlanes`) and hit-test results, but no
 - S2 Forgetting: a surface in use is never forgotten; a surface unseen for more than 2 s and not in use is never reported.
 - S3 Hysteresis: observations within the thresholds never change the published geometry; one beyond a threshold always does.
 - S4 Identity: keys are unique, and a correction survives any platform id change with matching geometry.
-- S5 Classification: every stable surface gets exactly one class; reflections and floors more than 2.2 m below the highest camera point are never floor or table; the person's correction always wins; without a known floor every non-floor horizontal surface is a table with doubt.
+- S5 Classification: every stable surface gets exactly one class; reflections and floors more than 2.2 m below the highest camera point are never floor or table; the person's correction always wins; without a known floor every non-floor horizontal surface is a table with doubt, and a surface less than 1.0 m below the highest camera point is never a floor, whatever its size; a surface first seen through a wall is a reflection.
 - S6 Coverage: coverage is in [0, 1], is 1 for a polygon covered by itself, 0 for a disjoint one, and never falls when a coverer is added.
 - S7 Floor memory: a user floor never changes by detection; detection never lowers it with less than 0.5 m², never raises it while a surface holds the current floor, and never raises it without 10 s of 1.0 m² evidence.
 - S8 Grace: a candidate is reported only if a hit was seen in the last 300 ms.

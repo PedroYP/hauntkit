@@ -70,7 +70,7 @@ interface ClassifiedSurface {
 | Stable                | ≥ 5 updates and ≥ 1 s                                                                  | Nuernberger et al. 2016, p. 3 (five frames); the 1 s age is ours                                     |
 | Forget                | 2 s unseen, not used                                                                   | Nuernberger et al. 2016, p. 3 (one second); doubled for phones (ours)                                |
 | Hysteresis            | 1 cm, 1.5°, 2 cm                                                                       | ours                                                                                                 |
-| Floor candidate       | ≥ 1.0 m below, or ≥ 1.2 m² and ≥ 0.3 m below                                           | ours (people hold phones at 1.0 to 1.6 m)                                                            |
+| Floor candidate       | ≥ 1.0 m below (the 1.2 m² / 0.3 m shortcut was removed in T07, FN-017)                 | ours (people hold phones at 1.0 to 1.6 m)                                                            |
 | Impossible floor      | > 2.2 m below                                                                          | ours                                                                                                 |
 | Table vs floor        | 8 cm                                                                                   | ours                                                                                                 |
 | Wall / side / no chip | 0.3 / 0.15 m²                                                                          | ours                                                                                                 |

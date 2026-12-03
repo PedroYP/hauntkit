@@ -10,6 +10,7 @@ import {
   type SurfaceKind,
 } from './classify.ts';
 import { EMPTY_FLOOR, setUserFloor, shiftFloor, updateFloor, type FloorMemory } from './floor.ts';
+import type { Vec3 } from '../geometry.ts';
 import type { PlaneObservation } from './observation.ts';
 import type { SnapTarget } from './candidate.ts';
 import {
@@ -34,6 +35,8 @@ export interface SurfaceSystem {
   /** The part of the signature that is not geometry: which surfaces, corrections, floor. */
   readonly setSignature: string;
   readonly classifiedAtMs: number;
+  /** Where the camera was when each surface became stable (for the through-a-wall rule). */
+  readonly eyes?: ReadonlyMap<string, Vec3>;
 }
 
 /**
@@ -90,6 +93,8 @@ export function stepSurfaces(
   input: {
     observations?: readonly PlaneObservation[];
     cameraY?: number;
+    /** Camera position this frame (world); recorded when a surface becomes stable. */
+    camera?: Vec3;
     nowMs: number;
     inUse?: ReadonlySet<string>;
   },
@@ -101,16 +106,29 @@ export function stepSurfaces(
       : Math.max(state.cameraMaxY ?? -Infinity, input.cameraY);
 
   let tracker = state.tracker;
+  let eyes = state.eyes;
   if (input.observations) {
     const r = trackSurfaces(tracker, input.observations, input.nowMs, input.inUse);
     tracker = r.state;
     events.push(...r.events);
+    for (const e of r.events) {
+      if (e.type === 'surface-stable' && input.camera) {
+        const next = new Map(eyes);
+        next.set(e.key, input.camera);
+        eyes = next;
+      } else if (e.type === 'surface-forgotten' && eyes?.has(e.key)) {
+        const next = new Map(eyes);
+        next.delete(e.key);
+        eyes = next;
+      }
+    }
   }
 
   const partial = {
     tracker,
     floor: state.floor,
     ...(cameraMaxY !== undefined ? { cameraMaxY } : {}),
+    ...(eyes ? { eyes } : {}),
   };
   const sig = signaturesOf(partial);
   const changed = sig.full !== state.signature;
@@ -118,7 +136,11 @@ export function stepSurfaces(
   const due = input.nowMs - state.classifiedAtMs >= CLASSIFY_MIN_INTERVAL_MS;
   const reclassify = changed && (urgent || due);
   const classified = reclassify
-    ? classifySurfaces(tracker.surfaces, { cameraMaxY, floor: floorRef(state.floor) })
+    ? classifySurfaces(tracker.surfaces, {
+        cameraMaxY,
+        floor: floorRef(state.floor),
+        ...(eyes ? { eyes } : {}),
+      })
     : state.classified;
   // A deferred change keeps the old signature, so it is picked up when due.
   const signature = reclassify ? sig.full : state.signature;

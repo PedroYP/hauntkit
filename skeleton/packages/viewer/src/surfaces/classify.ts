@@ -3,18 +3,21 @@
  * WebXR on phones gives no labels, so the type comes from geometry, from the
  * highest point the camera has been at, and from the person's corrections.
  */
+import type { Vec3 } from '../geometry.ts';
+import { toLocal, type PlaneObservation } from './observation.ts';
+import { coverage, pointInPolygon, type P2 } from './polygon.ts';
 import type { Surface } from './tracker.ts';
-import { coverage } from './polygon.ts';
 
 export type SurfaceKind = 'floor' | 'table' | 'wall' | 'side' | 'ignored';
 export type IgnoreReason = 'reflection' | 'too-low' | 'below-floor' | 'ceiling' | 'user';
 
 export const FLOOR_RULES = {
-  /** A floor is at least this far below the highest camera point… */
+  /**
+   * A floor is at least this far below the highest camera point. Until T07 a surface
+   * of 1.2 m² only 0.3 m below also counted; on the phone a large table seen from a
+   * chair became the floor that way (FN-017), so area no longer makes a floor.
+   */
   minDropM: 1.0,
-  /** …or this large and at least `largeMinDropM` below it. */
-  largeAreaM2: 1.2,
-  largeMinDropM: 0.3,
   /** Deeper than this below the highest camera point: not a real floor. */
   maxDropM: 2.2,
   /** Within this of the floor, a horizontal surface is floor; above it, a table. */
@@ -36,6 +39,12 @@ export const REFLECTION = {
   minGapM: 0.12,
   coverMinAreaM2: 1.0,
   cellM: 0.05,
+  /**
+   * A horizontal surface first seen through a wall at least this large, and at least
+   * `behindMinM` behind it, was seen in a mirror or a window: nobody sees through walls.
+   */
+  wallMinAreaM2: 0.3,
+  behindMinM: 0.1,
 } as const;
 
 export interface FloorRef {
@@ -47,6 +56,8 @@ export interface ClassifyContext {
   /** Highest camera height seen in this session (world y). */
   readonly cameraMaxY: number | undefined;
   readonly floor: FloorRef | undefined;
+  /** Where the camera was when a surface became stable (world), by surface key. */
+  readonly eyes?: ReadonlyMap<string, Vec3>;
 }
 
 export interface ClassifiedSurface {
@@ -63,18 +74,28 @@ export interface ClassifiedSurface {
   readonly reason?: IgnoreReason;
 }
 
+/** Whether a horizontal surface at height `y` may be a floor (area no longer matters, FN-017). */
 export function isFloorCandidate(
   y: number,
-  areaM2: number,
+  _areaM2: number,
   cameraMaxY: number | undefined,
 ): boolean {
   if (cameraMaxY === undefined) return false;
   const drop = cameraMaxY - y;
-  if (drop > FLOOR_RULES.maxDropM) return false;
-  return (
-    drop >= FLOOR_RULES.minDropM ||
-    (areaM2 >= FLOOR_RULES.largeAreaM2 && drop >= FLOOR_RULES.largeMinDropM)
-  );
+  return drop >= FLOOR_RULES.minDropM && drop <= FLOOR_RULES.maxDropM;
+}
+
+/**
+ * Whether the line from `eye` to `point` passes through the wall's polygon, with the
+ * point at least `REFLECTION.behindMinM` behind the wall's plane.
+ */
+export function seenThroughWall(eye: Vec3, point: Vec3, wall: PlaneObservation): boolean {
+  const e = toLocal(wall.pose, eye);
+  const p = toLocal(wall.pose, point);
+  if (e[1] * p[1] >= 0 || Math.abs(p[1]) < REFLECTION.behindMinM) return false;
+  const t = e[1] / (e[1] - p[1]);
+  const q: P2 = [e[0] + t * (p[0] - e[0]), e[2] + t * (p[2] - e[2])];
+  return pointInPolygon(q, wall.polygon);
 }
 
 function withFloorHeight(
@@ -96,6 +117,12 @@ export function classifySurfaces(
   );
   const coverers = horizontals.filter(
     (s) => s.published.areaM2 >= REFLECTION.coverMinAreaM2 && s.correction !== 'ignored',
+  );
+  const walls = stable.filter(
+    (s) =>
+      s.published.orientation === 'vertical' &&
+      s.published.areaM2 >= REFLECTION.wallMinAreaM2 &&
+      s.correction !== 'ignored',
   );
 
   return stable.map((s): ClassifiedSurface => {
@@ -141,6 +168,11 @@ export function classifySurfaces(
       .map((c) => c.published.outlineXZ);
     if (above.length > 0 && coverage(p.outlineXZ, above, REFLECTION.cellM) >= REFLECTION.coverage)
       return ignored('reflection');
+    // Judged from where the camera was when the surface appeared: a mirror image is seen
+    // through the mirror (or the wall behind it); a real surface is seen directly.
+    const eye = ctx.eyes?.get(s.key);
+    if (eye && walls.some((w) => w.key !== s.key && seenThroughWall(eye, p.centre, w.published)))
+      return ignored('reflection');
 
     const floor = ctx.floor;
     if (floor) {
@@ -155,10 +187,8 @@ export function classifySurfaces(
         return { ...base, kind: 'floor', doubt: true, chip: true };
       return ignored('below-floor');
     }
-    if (isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY)) {
-      const sure = ctx.cameraMaxY !== undefined && ctx.cameraMaxY - heightM >= FLOOR_RULES.minDropM;
-      return { ...base, kind: 'floor', doubt: !sure, chip: true };
-    }
+    if (isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY))
+      return { ...base, kind: 'floor', doubt: false, chip: true };
     // No floor known yet: any other horizontal surface is a table, with doubt (2.3).
     return { ...base, kind: 'table', doubt: true, chip: true };
   });

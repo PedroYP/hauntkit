@@ -21,6 +21,13 @@ export const LIGHT = {
   tauMs: 600,
   /** Time constant of the session's reference level, milliseconds. */
   referenceTauMs: 20_000,
+  /**
+   * For the first seconds of tracking the reference follows faster: the camera's
+   * exposure is still settling, and a low first sample made content 150 % bright
+   * for about 10 s on the phone (FN-017).
+   */
+  warmupMs: 5000,
+  warmupTauMs: 1000,
   minScale: 0.4,
   maxScale: 1.5,
   /** Share of white mixed into the tint, so colour casts stay mild. */
@@ -34,6 +41,8 @@ export interface LightState {
   readonly level?: number;
   /** Slow reference level, updated only while tracking is trusted. */
   readonly reference?: number;
+  /** Trusted time the reference has been following, milliseconds. */
+  readonly referenceAgeMs?: number;
   readonly tint: Vec3;
   readonly direction?: Vec3;
 }
@@ -78,12 +87,15 @@ export function stepLight(
   const raw = lightLevel(sample);
   if (!Number.isFinite(raw)) return s;
   const level = s.level === undefined ? raw : emaStep(s.level, raw, dtMs, LIGHT.tauMs);
+  const age = s.referenceAgeMs ?? 0;
+  const referenceTau = age < LIGHT.warmupMs ? LIGHT.warmupTauMs : LIGHT.referenceTauMs;
   const reference =
     s.reference === undefined
       ? raw
       : trusted
-        ? emaStep(s.reference, raw, dtMs, LIGHT.referenceTauMs)
+        ? emaStep(s.reference, raw, dtMs, referenceTau)
         : s.reference;
+  const referenceAgeMs = trusted ? age + Math.max(0, dtMs) : age;
   const target = tintOf(sample.primary);
   const tint: Vec3 = [
     emaStep(s.tint[0], target[0], dtMs, LIGHT.tauMs),
@@ -103,7 +115,7 @@ export function stepLight(
         ]) ?? towards)
       : towards;
   }
-  return { raw, level, reference, tint, ...(direction ? { direction } : {}) };
+  return { raw, level, reference, referenceAgeMs, tint, ...(direction ? { direction } : {}) };
 }
 
 /** Intensity scale for the default lights; 1 without an estimate. */

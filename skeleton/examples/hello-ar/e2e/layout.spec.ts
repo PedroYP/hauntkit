@@ -243,6 +243,61 @@ test('edge arrows stay on screen, with the label towards the centre (UI-09)', as
   }
 });
 
+test('an arrow at the bottom edge stays above the dock when a level opens (FN-017)', async ({
+  page,
+}) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __hk: { state(): { placed: boolean } } }).__hk.state().placed,
+      ),
+    )
+    .toBe(true);
+  // A target straight behind the camera: its arrow points down, at the bottom edge.
+  await page.evaluate(() => {
+    interface V3 {
+      applyQuaternion(q: unknown): V3;
+      multiplyScalar(k: number): V3;
+      add(v: V3): V3;
+    }
+    const hk = (
+      window as unknown as {
+        __hk: {
+          ctx: {
+            camera: {
+              position: V3 & { constructor: new (x: number, y: number, z: number) => V3 };
+              quaternion: unknown;
+            };
+            ui: { edge: { track(id: string, t: { label: string; position: () => V3 }): void } };
+          };
+        };
+      }
+    ).__hk;
+    const cam = hk.ctx.camera;
+    const Vector = cam.position.constructor;
+    hk.ctx.ui.edge.track('e2e-behind', {
+      label: 'app.cube.label',
+      position: () =>
+        new Vector(0, 0, 1).applyQuaternion(cam.quaternion).multiplyScalar(5).add(cam.position),
+    });
+  });
+  const arrowBottom = () =>
+    page.evaluate(
+      () =>
+        document.querySelector('.hk-edge:last-child .hk-edge__arrow')?.getBoundingClientRect()
+          .bottom ?? NaN,
+    );
+  const dockTop = () =>
+    page.evaluate(() => document.querySelector('.hk-dock')?.getBoundingClientRect().top ?? NaN);
+  await expect(page.locator('.hk-edge').last()).toBeVisible();
+  expect(await arrowBottom()).toBeLessThanOrEqual(await dockTop());
+  await page.locator('[data-hk-button="hello-settings"]').click();
+  await expect(page.locator('.hk-level')).toBeVisible();
+  await expect.poll(async () => (await arrowBottom()) <= (await dockTop())).toBe(true);
+});
+
 test('exit with content asks first; back cancels', async ({ page }) => {
   await page.goto('/?preview&lang=es');
   await page.locator('.hk-button--primary').click();

@@ -373,6 +373,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let lastTracking: FrameInfo['tracking'] = 'initializing';
   // Surfaces (T06): tracked planes, the effective candidate and what it lies on.
   let surfaces: SurfaceSystem = EMPTY_SURFACES;
+  let surfaceClockMs = 0;
   let grace = EMPTY_GRACE;
   const reticleFilter = createVec3Filter(RETICLE_FILTER);
   let effective: Snapped | undefined;
@@ -422,11 +423,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   });
   const edges = createEdgeIndicators(overlay, i18n);
   const chips = createSurfaceChips(overlay);
+  // The dock grows when a level opens; arrows and chips keep above it. Observe the dock
+  // itself: the bar's root fills the screen and never changes size (FN-017).
+  const dockEl = bar.root.querySelector('.hk-dock') ?? bar.root;
   new ResizeObserver(() => {
-    const dock = bar.root.querySelector('.hk-dock')?.getBoundingClientRect().height ?? 120;
+    const dock = dockEl.getBoundingClientRect().height || 120;
     edges.setBottomInset(dock);
     chips.setBottomInset(dock);
-  }).observe(bar.root);
+  }).observe(dockEl);
 
   /** "Floor", "Table?", "Table · 74 cm", "Wall", "Side". */
   const surfaceName = (c: ClassifiedSurface): string => {
@@ -605,6 +609,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   function resetSurfaces(): void {
     alternateCache.clear();
     surfaces = EMPTY_SURFACES;
+    surfaceClockMs = 0;
     grace = EMPTY_GRACE;
     effective = undefined;
     reticleFilter.reset();
@@ -738,10 +743,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       }
 
       // Surfaces: track, classify, remember the floor (requirements 1 to 3).
+      // The surface clock runs only while planes are reported: during a tracking loss
+      // surfaces are not "unseen", so they are not forgotten (FN-017).
+      if (frame.planes) surfaceClockMs += frame.deltaMs;
       const step = stepSurfaces(surfaces, {
         ...(frame.planes ? { observations: frame.planes } : {}),
-        ...(frame.viewer ? { cameraY: frame.viewer.position[1] } : {}),
-        nowMs: frame.timeMs,
+        ...(frame.viewer
+          ? { cameraY: frame.viewer.position[1], camera: frame.viewer.position }
+          : {}),
+        nowMs: surfaceClockMs,
         inUse: placedSurfaceKey ? new Set([placedSurfaceKey]) : new Set(),
       });
       surfaces = step.state;

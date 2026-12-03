@@ -142,6 +142,10 @@ export class CdpSession {
     this.ws?.close();
     this.ws = undefined;
   }
+
+  isOpen(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
 }
 
 /** Connects to the matching tab, preferring the visible one. */

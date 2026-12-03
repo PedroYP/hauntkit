@@ -364,6 +364,60 @@ describe('classification with doubt (S5)', () => {
     expect(c?.heightAboveFloorM).toBeCloseTo(0.74, 9);
   });
 
+  it('without a floor, a surface less than 1.0 m below the highest camera point is never a floor, however large (FN-017)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: FLOOR_RULES.minDropM - 0.001, noNaN: true }),
+        fc.double({ min: 0.5, max: 3, noNaN: true }),
+        (drop, side) => {
+          const big = stableSurface('big', horizontalPlane('big', [0, 1.2 - drop, 0], side, side));
+          const [c] = classifySurfaces([big], { cameraMaxY: 1.2, floor: undefined });
+          expect(c).toMatchObject({ kind: 'table', doubt: true });
+        },
+      ),
+    );
+  });
+
+  it('a horizontal surface first seen through a wall is a reflection; one seen directly is not', () => {
+    // A 2 × 2 m wall in the plane z = -1, facing the room (+Z), and a "table" behind it.
+    const wall = stableSurface('wall', verticalPlane('w', [0, 1, -1], 2, 2));
+    fc.assert(
+      fc.property(
+        fc.double({ min: -0.6, max: 0.6, noNaN: true }),
+        fc.double({ min: 0.2, max: 1.5, noNaN: true }),
+        fc.double({ min: 0.3, max: 3, noNaN: true }),
+        (x, behind, eyeZ) => {
+          const ghost = stableSurface(
+            'ghost',
+            horizontalPlane('g', [x, 0.8, -1 - behind], 0.5, 0.5),
+          );
+          const eye: readonly [number, number, number] = [0, 1.2, eyeZ];
+          const seen = classifySurfaces([wall, ghost], {
+            cameraMaxY: 1.2,
+            floor: undefined,
+            eyes: new Map([['ghost', eye]]),
+          });
+          expect(seen.find((c) => c.key === 'ghost')).toMatchObject({
+            kind: 'ignored',
+            reason: 'reflection',
+          });
+          // The same surface in front of the wall, or without a recorded eye, stays a surface.
+          const real = stableSurface(
+            'real',
+            horizontalPlane('r', [x, 0.8, -1 + behind / 2], 0.5, 0.5),
+          );
+          const direct = classifySurfaces([wall, real, ghost], {
+            cameraMaxY: 1.2,
+            floor: undefined,
+            eyes: new Map([['real', eye]]),
+          });
+          expect(direct.find((c) => c.key === 'real')?.kind).toBe('table');
+          expect(direct.find((c) => c.key === 'ghost')?.kind).toBe('table');
+        },
+      ),
+    );
+  });
+
   it('a large surface 8 to 25 cm above the floor is "Floor?", not a table (FN-014)', () => {
     fc.assert(
       fc.property(

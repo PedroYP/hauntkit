@@ -18,7 +18,7 @@ Until T06 the agent opened the app on the phone, pressed "Iniciar AR" over the D
    - `confirm_test` shows the plan in a dialog on top of every window.
    - `phone_brief` shows the steps on the phone.
    - The agent waits until the person presses "Iniciar AR".
-   - `guided.ts` runs the whole sequence, with the heat check and the early stop.
+   - `guided.ts` runs the whole sequence, reading the heat. Until ADR-018 it also refused hot phones and stopped early; since then the heat is recorded and the test goes on.
 
 ## Decision
 

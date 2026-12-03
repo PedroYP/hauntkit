@@ -193,3 +193,32 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - Nothing stands near the curtain and the guitar case. The 0.35 m² "Mesa · 34 cm" was a false plane. Its cause (a reflection in the glass door, or the mirror) is **not verified**.
   - With the "Mesa · 12 cm" planes of FN-014 next to the mirror, this is the second false horizontal plane in this room. TR-05 only catches mirror images below a floor, not reflections in vertical glass. Until a rule catches them, the person's correction ("Not a surface", TR-04) is the fallback; depth (task 8) may show whether such planes have real geometry behind them.
 - **Consequences:** the next phone tests start below about 38 °C and record for at most 60 s. A lighter capture mode (screenshots every few seconds instead of continuous video) is worth adding, because video encoding adds load.
+
+## FN-017 · Tracking recovery on the phone, a false floor, and heat recorded instead of stopping
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, on USB power, charging (72 to 74 %). **Method:** guided test "Recuperación: tapar la cámara, girar rápido, mesa" (plan in `.kiro/local/plans/`, git-ignored), 60 s planned, a raw screenshot every 3 s instead of a video (24 stills over 72 s), telemetry every second. **Label:** measured, unless marked.
+- **Heat, and the team's new policy:**
+  - The first attempt was lost before it began: the MCP client gave up on the consent dialog after its default 60 s while the person was starting the dev server. Request timeouts for the dialog and for `record_stop` are now longer.
+  - The second attempt started at 37.5 °C skin and was stopped by the script at 48.7 °C, about 30 s into the recording, under the rule of FN-013.
+  - The person then asked that tests are **never cancelled or postponed because the phone is hot**: the heat is recorded and the test goes on. Plans now default to `"heat": "record"` (ADR-018).
+  - The third attempt, the one reported here, started at 50.3 °C, read 52.7 °C at 23 s and 53.6 °C at 58 s, and 48.4 °C a minute after AR ended. It ran to the end.
+- **Recovery with the camera covered:**
+  - The light estimate fell from about 3.5 (room) to 0.66, 0.53, 0.41 and 0.32 over about 3 s, while the pose was still tracked. Then the pose was lost.
+  - The strip appeared 924 ms after the loss, with the cause "dark": "⚠ Muy oscuro: enciende una luz o apunta a algo claro". Only Exit stayed in the bar; the app's settings button left. "Reubicar" came at 5.0 s and the stale flag at 9.0 s.
+  - The person uncovered the camera after 15.2 s. The content came back 515 ms after the first tracked frame, with "Seguimiento recuperado" and the question "¿Está donde estaba?"; the person answered "Dejarlo aquí" 33 s later, while following the test's steps.
+  - In the person's own session after the test, a 49.5 s covered-camera loss ended the same way, and the quality tier dropped from medium to low after 3 s of slow frames.
+  - During the loss the light value stayed at 0.32: there were no new estimates without a pose.
+- **Moves:** 10.6 s after recovery the line said "Se movió 6 cm para ajustarse al lugar".
+- **Fast turn:** it did not lose tracking, so the cause "fast" was not seen (**not verified**).
+- **Light:** the content was drawn at the 150 % ceiling for the first 10 s, because the first light sample was low and the reference followed it slowly. The reference now settles within the first 5 s.
+- **Frame rate with stills:** 26.6 to 30 fps (frame interval p90 39 to 48 ms; loop p90 1 to 12 ms), against a median of 22 fps with video in FN-014. The scenes and temperatures differ, so this is an indication, not a comparison. Whether stills heat the phone less is **not verified**.
+- **A false floor:**
+  - The person marked the table top as "Mesa" (TR-04) at 15 s. A second large plane 9 cm below it then became the floor, so the table read "Mesa · 9 cm".
+  - At 18 s the floor's fill and its "Suelo" label sat by the blue chair where the mirror stands. A reflection of the table in the leaning mirror is the likely source; **not verified**.
+  - In the person's own session, the floor memory moved from the real floor (about 1 m lower) onto a 1.59 m² plane at the same false height, 10 s after the real floor's plane was forgotten.
+  - Both paths came through the rule that made any surface of at least 1.2 m² a floor when it was only 0.3 m below the highest camera point.
+  - Fixed: area no longer makes a floor; only the 1.0 m rule does. Also, a horizontal surface that, from where the camera was when it appeared, lies behind a wall of at least 0.3 m² is a reflection (TR-05).
+- **Surfaces after a loss:** on the first frame back, three surfaces were "forgotten" because they had not been reported during the 15 s loss, and came back 2.2 s later. The surface clock now stops while no planes are reported.
+- **The edge arrow over an open level:** with "¿Está donde estaba?" open, the arrow to the cube sat over the level's breadcrumbs (stills at 60 to 66 s). The inset came from the bar's full-screen root, which never changes size; it now comes from the dock. A new e2e test fails with the old code and passes with the fix.
+- **Step timing:** each step reached the phone 4 to 6 s late, because every page call opened a new DevTools connection (about 4 s, FN-008). The device server now reuses the connection.
+- **Other:** Chrome's own "to exit full screen, drag from the top" hint covered the bar for the first 3 s (system interface). Pointing at the mirror showed no labels on it in the stills.
