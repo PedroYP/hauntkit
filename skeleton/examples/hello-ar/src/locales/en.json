@@ -11,5 +11,7 @@
   "app.colour.blue.label": "Blue",
   "app.colour.green.label": "Green",
   "app.size.label": "Size",
-  "app.cube.label": "Cube"
+  "app.cube.label": "Cube",
+  "app.occlusion.label": "Behind real things",
+  "app.occlusion.hint": "Real objects in front hide the cube (needs depth)"
 }

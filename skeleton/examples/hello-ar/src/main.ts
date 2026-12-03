@@ -3,7 +3,7 @@
  * (+Z is "FRONT", facing the user) so scale and orientation can be checked,
  * plus a settings level that exercises every kind of bar item.
  */
-import { createARApp } from '@hauntkit/viewer';
+import { createARApp, createDepthModule } from '@hauntkit/viewer';
 import '@hauntkit/viewer/styles.css';
 import {
   BoxGeometry,
@@ -70,6 +70,8 @@ function labelledCube(): { mesh: Mesh; setFrontColour: (hex: string) => void } {
 
 const cube = labelledCube();
 const settings = { spin: false, size: 1, colour: 'orange' };
+// Real things in front hide the cube when the phone gives depth (T08); without depth it does nothing.
+const depth = createDepthModule({ occlusion: true });
 const applySize = (): void => {
   cube.mesh.scale.setScalar(settings.size);
   cube.mesh.position.y = (CUBE_SIZE_M * settings.size) / 2; // pivot at the base: it rests on the surface
@@ -81,11 +83,12 @@ await createARApp({
     version: 1,
     id: 'hello-ar',
     title: 'app.title.title',
-    capabilities: { required: ['hitTest'], optional: ['anchors', 'planes', 'light'] },
+    capabilities: { required: ['hitTest'], optional: ['anchors', 'planes', 'light', 'depth'] },
     fallback: 'preview',
     placement: { surface: 'horizontal', footprintM: [0.2, 0.2] },
   },
   strings: { en, es },
+  modules: [depth],
   build(ctx) {
     ctx.content.add(cube.mesh);
 
@@ -145,6 +148,15 @@ await createARApp({
                 settings.size = v;
                 applySize();
               },
+            },
+            {
+              type: 'toggle',
+              icon: '◐',
+              label: 'app.occlusion.label',
+              help: 'app.occlusion.hint',
+              checked: () => depth.occlusion(),
+              onToggle: (next) => depth.setOcclusion(next),
+              hidden: () => depth.status() === 'unavailable',
             },
           ],
         }),

@@ -123,6 +123,8 @@ export interface ViewerModule extends ModuleDescriptor {
   setup?(ctx: ARAppContext): void | Promise<void>;
   onFrame?(ctx: ARAppContext, frame: FrameInfo): void;
   dispose?(): void;
+  /** A compact state added to the viewer's telemetry under `modules.<id>`. */
+  telemetry?(): Record<string, unknown>;
 }
 
 export interface ARAppHooks {
@@ -182,6 +184,10 @@ export interface ARAppContext {
   exit(): Promise<void>;
   /** A UI mode that owns touches (menus, tools) must capture placement while open. */
   setCapture(owner: string, active: boolean): void;
+  /** World height of the remembered floor, when one is known. */
+  floorY(): number | undefined;
+  /** Run or pause the platform's depth sensing (it costs power; modules ask for it). */
+  setDepthActive(on: boolean): void;
   /** The AR interface: bottom bar, levels, confirmations, notices, hints, edge indicators. */
   readonly ui: ViewerUI;
 }
@@ -1127,6 +1133,10 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     setCapture(owner, active) {
       dispatchPlacement({ type: 'capture', owner, active });
     },
+    floorY: () => surfaces.floor.y,
+    setDepthActive(on) {
+      adapter.setDepthActive?.(on);
+    },
     ui: {
       button: (b) => bar.button(b),
       menu: bar.menu,
@@ -1201,6 +1211,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         battery: signals.battery() ?? null,
         pressure: signals.pressure() ?? null,
         screenHeld: signals.screenHeld(),
+        modules: Object.fromEntries(
+          modules.filter((m) => m.telemetry).map((m) => [m.id, m.telemetry?.() ?? {}]),
+        ),
       }),
       /** Forced conditions for desktop tests of the recovery, move and idle flows (7.2). */
       simulate: {
@@ -1216,7 +1229,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           if (lastRawAnchor) host.onAnchorPose(lastRawAnchor);
         },
         idleFor: (ms: number) => care.idleFor(ms),
+        /** Forces a quality tier (CI runners with 2 cores start at `low`). */
+        tier: (t: DeviceTier) => {
+          tier = t;
+          quality = initialQuality(t);
+          dispatcher.call('onQualityChange', ctx, tier);
+        },
       },
+      /** A registered module by id (for example `depth`), for tests and phone sessions. */
+      module: (id: string) => modules.find((m) => m.id === id),
       /** Field counters while scanning: hit and candidate changes, snap offsets in metres. */
       diagnostics: () => ({
         hitChanges: diag.hitChanges,

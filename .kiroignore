@@ -1,5 +1,3 @@
-# Copy this file to .kiroignore at the repository root (agents cannot create it).
-#
 # What it does: Kiro will not read matching files. Keep it short.
 # - Secrets must never reach the agent.
 # - Raw videos are not readable by the agent anyway; it analyses the contact

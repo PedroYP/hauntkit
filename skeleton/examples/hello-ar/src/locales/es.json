@@ -11,5 +11,7 @@
   "app.colour.blue.label": "Azul",
   "app.colour.green.label": "Verde",
   "app.size.label": "Tamaño",
-  "app.cube.label": "Cubo"
+  "app.cube.label": "Cubo",
+  "app.occlusion.label": "Detrás de lo real",
+  "app.occlusion.hint": "Lo real de delante tapa el cubo (usa profundidad)"
 }

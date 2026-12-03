@@ -1,0 +1,101 @@
+/**
+ * Depth occlusion (T08) on the desktop: the 3D view with an injected depth
+ * frame (a wall facing the camera at a given distance). A wall in front of the
+ * cube hides it; a wall behind it does not; without depth nothing changes.
+ * The pixel under the cube's centre is read right after a render.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+interface PixelResult {
+  rgb: number[];
+  status: string;
+  occlusion: boolean;
+}
+
+/** Injects a wall at `distanceM` (or none), waits two frames, renders and reads the cube's pixel. */
+function cubePixel(page: Page, distanceM: number | null): Promise<PixelResult> {
+  return page.evaluate(async (d) => {
+    interface V3 {
+      project(camera: unknown): V3;
+      x: number;
+      y: number;
+    }
+    const hk = (
+      window as unknown as {
+        __hk: {
+          module(id: string): { inject(m: number | undefined): void; status(): string };
+          telemetry(): { modules: { depth: { occlusion: boolean } } };
+          simulate: { tier(t: string): void };
+          ctx: {
+            renderer: {
+              render(s: unknown, c: unknown): void;
+              getContext(): WebGL2RenderingContext;
+            };
+            scene: unknown;
+            camera: unknown;
+            content: {
+              getObjectByName(n: string): {
+                position: { constructor: new () => V3 };
+                getWorldPosition(v: V3): V3;
+              };
+            };
+          };
+        };
+      }
+    ).__hk;
+    hk.simulate.tier('high');
+    const depth = hk.module('depth');
+    depth.inject(d ?? undefined);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const { renderer, scene, camera, content } = hk.ctx;
+    const cube = content.getObjectByName('hello-cube');
+    const Vector = cube.position.constructor;
+    const p = cube.getWorldPosition(new Vector()).project(camera);
+    renderer.render(scene, camera);
+    const gl = renderer.getContext();
+    const x = Math.round(((p.x + 1) / 2) * gl.drawingBufferWidth);
+    const y = Math.round(((p.y + 1) / 2) * gl.drawingBufferHeight);
+    const buf = new Uint8Array(4);
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    return {
+      rgb: Array.from(buf.slice(0, 3)),
+      status: depth.status(),
+      occlusion: hk.telemetry().modules.depth.occlusion,
+    };
+  }, distanceM);
+}
+
+const distance = (a: number[], b: number[]): number =>
+  Math.hypot(...a.map((v, i) => v - (b[i] ?? 0)));
+
+test('depth: a real wall in front hides the cube, one behind it does not', async ({ page }) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __hk: { state(): { placed: boolean } } }).__hk.state().placed,
+      ),
+    )
+    .toBe(true);
+  // Let the orbit camera settle (it is damped) and the cube appear.
+  await page.waitForTimeout(1500);
+
+  const none = await cubePixel(page, null);
+  expect(none.status).toBe('unavailable'); // the 3D view has no depth
+  expect(none.occlusion).toBe(false);
+
+  // The camera is about 1.6 m from the cube: a wall at 3 m is behind it.
+  const behind = await cubePixel(page, 3);
+  expect(behind.status).toBe('ok');
+  expect(behind.occlusion).toBe(true);
+  expect(distance(behind.rgb, none.rgb)).toBeLessThan(12);
+
+  // A wall at 0.5 m is in front: the cube is hidden, the background shows.
+  const front = await cubePixel(page, 0.5);
+  expect(front.occlusion).toBe(true);
+  expect(distance(front.rgb, none.rgb)).toBeGreaterThan(60);
+  // Back to no depth: the cube returns.
+  const again = await cubePixel(page, null);
+  expect(distance(again.rgb, none.rgb)).toBeLessThan(12);
+});

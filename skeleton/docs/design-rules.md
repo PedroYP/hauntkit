@@ -42,6 +42,10 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | TR-11 | Virtual light follows the room, never too dark to see       | R7 in `tracking.test.ts`                             |
 | TR-12 | Quality steps down fast and up slowly                       | R8 in `tracking.test.ts`                             |
 | TR-13 | The screen stays on; an unused session ends                 | R9; `recovery.spec.ts`                               |
+| TR-14 | Real things in front hide content, with a bias              | D1, D4 in `depth.test.ts`; `depth.spec.ts`           |
+| TR-15 | The floor never cuts the content's base                     | D2 in `depth.test.ts`                                |
+| TR-16 | Old depth hides nothing; queries refuse to guess            | D3, D5, D6 in `depth.test.ts`                        |
+| TR-17 | Depth runs only while something uses it                     | `depth.test.ts`                                      |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -239,9 +243,44 @@ WebXR tells the page only that the viewer pose is missing or estimated. These ru
 - **Verified by:** property R9; `recovery.spec.ts` (forced idle time: the warning, then the end with the note on the start screen). **Verified** on desktop. On the phone the wake lock was held during the session and released at the intro (`screenHeld` in telemetry, FN-017); the idle end on the phone is **not verified**.
 - **Derby Dozen:** Device Maintainability; Comfort.
 
+## Depth and occlusion (TR, task 8)
+
+Depth is an optional module: an app adds `createDepthModule()` and lists `depth` in its manifest. Code lives in `packages/viewer/src/depth/` (pure: `frame.ts`, `geometry.ts`, `rules.ts`; three.js: `occlusion-pass.ts`, `module.ts`). Properties D1 to D6 are in [`depth/depth.test.ts`](../packages/viewer/src/depth/depth.test.ts); the desktop test is [`examples/hello-ar/e2e/depth.spec.ts`](../examples/hello-ar/e2e/depth.spec.ts).
+
+### TR-14 · Real things in front hide virtual content, with a bias towards the camera
+
+- **Rule:** when depth is fresh (at most 250 ms old), virtual content is hidden wherever the real scene is closer. Real depth is pushed back by 2 cm + 2 % of the distance, at most 6 cm, so content resting on a surface is not cut by noise. Invalid depth and depth beyond 6 m hide nothing. The reticle is never hidden.
+- **Why:** SnapToReality drew content about 5 cm towards the viewer to avoid occlusion artefacts (Nuernberger et al. 2016, p. 5). ARCore's depth from motion is most accurate from 0.5 to about 5 m (https://developers.google.com/ar/develop/depth, read 2026-12-03). The 2 cm, 2 %, 6 cm and 6 m values are ours.
+- **Enforced by:** `occlusionBiasM` and `DEPTH` in [`depth/rules.ts`](../packages/viewer/src/depth/rules.ts); the fragment shader in [`depth/occlusion-pass.ts`](../packages/viewer/src/depth/occlusion-pass.ts) (a depth-only full-screen pass drawn first); `depthTest: false` in `ui/reticle.ts`.
+- **Verified by:** D1 (bias within [2, 6] cm, never decreasing), D4 (view geometry round trip) and window depth growing with distance; `depth.spec.ts` (an injected wall at 0.5 m hides the cube, one at 3 m does not, and without depth the cube shows). **Verified** on desktop; on the phone, see the T08 field note.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### TR-15 · The floor never cuts the content's base
+
+- **Rule:** with a known floor, depth points within the floor band never hide content. The band is 1.4 × the 75th percentile of the floor's depth noise + 1 cm, between 2.5 and 20 cm, measured every 0.5 s from at least 12 depth points within 30 cm of the floor; until then, 5 cm.
+- **Why:** depth maps are point samples, not surfaces (Du et al. 2020, p. 8): a noisy floor would bite into the bottom of everything standing on it. The floor is known exactly from its plane (TR-05), so near it the plane wins. The factor and limits are ours.
+- **Enforced by:** `floorBandM` in `depth/rules.ts`; `measureBand` in [`depth/module.ts`](../packages/viewer/src/depth/module.ts); the band test in the shader.
+- **Verified by:** D2 (band within [2.5, 20] cm, equal to the formula, growing with the noise). **Verified** as logic; on the phone, **not verified** yet.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### TR-16 · Old depth hides nothing, and queries refuse to guess
+
+- **Rule:** depth older than 250 ms does not hide anything. Depth queries (distance, world point, normal under a screen point) refuse frames older than 800 ms and invalid points. Normals come from a ring of 8 neighbours with outliers beyond 30° removed. Placement keeps using planes and hit-test, never raw depth.
+- **Why:** occlusion in the wrong place is worse than none: it reads as a bug or an instruction (Mulloni et al. 2012, p. 2). DepthLab estimates normals on a ring neighbourhood with outlier culling (Du et al. 2020, Algorithm 1, p. 6) and warns that depth maps do not represent surfaces (p. 8). The 250 ms, 800 ms, 8 points and 30° values are ours.
+- **Enforced by:** `isFresh` in `depth/rules.ts`; `ringNormal` in [`depth/geometry.ts`](../packages/viewer/src/depth/geometry.ts); the queries of `createDepthModule`.
+- **Verified by:** D3 (sampling: invalid and outside points give nothing), D5 (ring normal within 2° of a plane's normal, unit, facing the camera, also with an outlier) and D6 (freshness limits). **Verified** as logic.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; Feedback.
+
+### TR-17 · Depth runs only while something uses it
+
+- **Rule:** depth sensing starts paused. It runs while occlusion is on and content is placed at a tier above `low`, or for 2 s after a depth query; otherwise the viewer pauses it (`pauseDepthSensing`) and stops reading it. The module reports `off`, `unavailable`, `waiting` (the phone must move first), `ok` or `stale`.
+- **Why:** the team's phone heats by about 10 °C in the first minute of AR (FN-016, FN-017), and depth from motion is extra work for ARCore. WebXR Depth Sensing lets a page pause it (https://immersive-web.github.io/depth-sensing/, read 2026-12-03). ARCore needs motion before depth is valid (https://developers.google.com/ar/develop/depth). The 2 s value is ours.
+- **Enforced by:** `depthWanted` and `depthStatus` in `depth/rules.ts`; `setDepthActive` in `platform/webxr.ts`.
+- **Verified by:** the status and activity test in `depth.test.ts`. **Verified** as logic; the power saved on the phone is **not verified**.
+- **Derby Dozen:** Device Maintainability.
+
 ## Planned
 
 Proposals that become rules when their task adds the enforcement and the test:
 
-- **Depth (task 8, prefix `TR-`):** occlusion biased towards the camera; resting contact on analytic planes, never raw depth. Sources: Nuernberger et al. (2016), p. 5; Du et al. (2020), p. 8.
 - **Safety in physical spaces (tasks 20 to 26, prefix `SF-`):** no instructions to walk backwards; no AR while crossing a street; street mode by stops (ADR-006); drills described as practice aids. Source: Rovira et al. (2020), p. 10 (participants looked at the screen 86 ± 7.8 % of the time).

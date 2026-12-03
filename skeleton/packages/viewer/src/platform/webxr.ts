@@ -14,6 +14,7 @@ import {
   type CapabilityRequest,
 } from '../capabilities.ts';
 import { distance, rotate, surfaceOrientation, type Quat, type Vec3 } from '../geometry.ts';
+import type { DepthFrame } from '../depth/frame.ts';
 import type { LightSample } from '../light/estimate.ts';
 import { observePlane, type PlaneObservation } from '../surfaces/observation.ts';
 import type { AdapterHost, Candidate, PlatformAdapter, Pose, TrackingState } from './adapter.ts';
@@ -52,6 +53,26 @@ type FrameExtras = XRFrame & {
 type LightSession = XRSession & {
   requestLightProbe?: (init?: { reflectionFormat?: string }) => Promise<LightProbeLike>;
 };
+/**
+ * The parts of WebXR Depth Sensing we use (https://immersive-web.github.io/depth-sensing/,
+ * read 2026-12-03): the CPU path, values times `rawValueToMeters`, 0 for invalid, and
+ * pausing depth sensing when nothing needs it.
+ */
+interface CpuDepthLike {
+  readonly width: number;
+  readonly height: number;
+  readonly data: ArrayBuffer;
+  readonly rawValueToMeters: number;
+  readonly normDepthBufferFromNormView: { readonly matrix: Float32Array };
+}
+type DepthFrameExtras = XRFrame & {
+  getDepthInformation?: (view: XRView) => CpuDepthLike | null | undefined;
+};
+type DepthSession = XRSession & {
+  depthDataFormat?: string;
+  pauseDepthSensing?: () => void;
+  resumeDepthSensing?: () => void;
+};
 
 /** A live hit this close to the target anchors to the hit (it can follow the plane). */
 const HIT_REUSE_M = 0.1;
@@ -86,6 +107,9 @@ export class WebXRAdapter implements PlatformAdapter {
   private lastTimeMs = 0;
   private lastCostMs = 0;
   private lightProbe: LightProbeLike | undefined;
+  /** Depth is read only while someone asked for it; it starts paused (it costs power). */
+  private depthActive = false;
+  private depthFormat: 'uint16' | 'float32' = 'uint16';
   private ending = false;
   private failed = false;
   /** A viewer pose has been seen in this session (distinguishes starting from lost). */
@@ -172,6 +196,17 @@ export class WebXRAdapter implements PlatformAdapter {
       }
     }
 
+    if (granted.includes('depth-sensing')) {
+      const ds = session as DepthSession;
+      try {
+        this.depthFormat = ds.depthDataFormat === 'float32' ? 'float32' : 'uint16';
+      } catch {
+        this.depthFormat = 'uint16';
+      }
+      this.depthActive = false;
+      ds.pauseDepthSensing?.();
+    }
+
     // Light estimation needs a probe (Lighting Estimation, section 3.2).
     if (granted.includes('light-estimation')) {
       try {
@@ -210,6 +245,47 @@ export class WebXRAdapter implements PlatformAdapter {
     this.placeTarget = undefined;
     this.anchor?.delete();
     this.anchor = undefined;
+  }
+
+  setDepthActive(on: boolean): void {
+    if (on === this.depthActive || this.caps?.depth !== 'cpu') return;
+    this.depthActive = on;
+    const ds = this.session as DepthSession | undefined;
+    try {
+      if (on) ds?.resumeDepthSensing?.();
+      else ds?.pauseDepthSensing?.();
+    } catch {
+      // older browsers have no pause; reading stops anyway
+    }
+  }
+
+  /** This frame's CPU depth buffer, copied (the platform buffer is valid only now). */
+  private readDepth(
+    frame: DepthFrameExtras,
+    view: XRView | undefined,
+    timeMs: number,
+  ): DepthFrame | undefined {
+    if (!this.depthActive || !view || this.caps?.depth !== 'cpu' || !frame.getDepthInformation)
+      return undefined;
+    let info: CpuDepthLike | null | undefined;
+    try {
+      info = frame.getDepthInformation(view);
+    } catch {
+      return undefined;
+    }
+    if (!info) return undefined;
+    const data =
+      this.depthFormat === 'float32'
+        ? new Float32Array(info.data.slice(0))
+        : new Uint16Array(info.data.slice(0));
+    return {
+      width: info.width,
+      height: info.height,
+      data,
+      rawValueToMeters: info.rawValueToMeters,
+      uvTransform: Float32Array.from(info.normDepthBufferFromNormView.matrix),
+      timeMs,
+    };
   }
 
   /** Planes for the surface tracker; undefined when plane detection was not granted. */
@@ -325,6 +401,7 @@ export class WebXRAdapter implements PlatformAdapter {
     }
     const light = this.readLight(frame);
     const visibility = this.session?.visibilityState;
+    const depth = this.readDepth(frame, viewerPose?.views[0], timeMs);
 
     host.onFrame({
       timeMs,
@@ -337,6 +414,7 @@ export class WebXRAdapter implements PlatformAdapter {
       ...(visibility ? { visibility } : {}),
       ...(light ? { light } : {}),
       ...(anchorTracked !== undefined ? { anchorTracked } : {}),
+      ...(depth ? { depth } : {}),
     });
     // Never draw the scene without a pose: content would stick to the screen.
     if (viewerPose) host.renderer.render(host.scene, host.camera);
@@ -422,6 +500,7 @@ export class WebXRAdapter implements PlatformAdapter {
     this.hitSource?.cancel();
     this.hitSource = undefined;
     this.lightProbe = undefined;
+    this.depthActive = false;
     this.anchor = undefined;
     this.session = undefined;
     this.refSpace = undefined;

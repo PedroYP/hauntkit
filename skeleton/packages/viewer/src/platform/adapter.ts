@@ -6,6 +6,7 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Capabilities, Platform } from '../capabilities.ts';
 import type { SurfaceOrientation } from '../geometry.ts';
+import type { DepthFrame } from '../depth/frame.ts';
 import type { LightSample } from '../light/estimate.ts';
 import type { PlaneObservation } from '../surfaces/observation.ts';
 
@@ -56,6 +57,8 @@ export interface FrameInfo {
   light?: LightSample;
   /** Whether the platform still tracks the placement's anchor (undefined without one). */
   anchorTracked?: boolean;
+  /** This frame's depth buffer (CPU path), when depth sensing runs and has one. */
+  depth?: DepthFrame;
 }
 
 export interface PlacementEvent {
@@ -108,4 +111,6 @@ export interface PlatformAdapter {
   requestPlacement(target?: Candidate): void;
   /** Forget the current anchor. */
   clearPlacement(): void;
+  /** Run or pause depth sensing, when the platform has it. */
+  setDepthActive?(on: boolean): void;
 }

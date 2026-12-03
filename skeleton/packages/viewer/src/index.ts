@@ -165,3 +165,17 @@ export {
 export type { Pressure, QualityChange, QualityState } from './quality/controller.ts';
 export { IDLE, stepIdle } from './session/idle.ts';
 export type { IdleState } from './session/idle.ts';
+export { createDepthModule, DEPTH_MODULE_ID } from './depth/module.ts';
+export type { DepthModule, DepthModuleOptions } from './depth/module.ts';
+export { constantDepthFrame, depthAtView, metresBuffer, toBufferUV } from './depth/frame.ts';
+export type { DepthFrame } from './depth/frame.ts';
+export { projectView, RING, ringNormal, unprojectView, windowDepth } from './depth/geometry.ts';
+export {
+  DEPTH,
+  depthStatus,
+  depthWanted,
+  floorBandM,
+  isFresh,
+  occlusionBiasM,
+} from './depth/rules.ts';
+export type { DepthStatus } from './depth/rules.ts';
