@@ -63,5 +63,6 @@
   "viewer.recovery.check.legend": "Tracking was lost for {s} s; it may have moved.",
   "viewer.recovery.keep.label": "Keep it here",
   "viewer.idle.warn.hint": "AR ends in {s} s unless you move or touch",
-  "viewer.idle.ended.legend": "AR closed after {s} s without use, to save battery"
+  "viewer.idle.ended.legend": "AR closed after {s} s without use, to save battery",
+  "viewer.depth.paused.toast": "Occlusion paused: the phone is busy"
 }

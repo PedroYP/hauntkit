@@ -22,6 +22,12 @@ import { DEPTH, depthStatus, depthWanted, floorBandM, isFresh, type DepthStatus 
 export interface DepthModuleOptions {
   /** Hide virtual content behind real things (default true). */
   occlusion?: boolean;
+  /**
+   * At the `low` quality tier: `pause` depth to spare the phone (default; the person is
+   * told), or `keep` it when occlusion is what the app is about. On the team's phone the
+   * tier was `low` for a whole test at 50 °C, so `pause` meant no occlusion (FN-019).
+   */
+  lowTier?: 'pause' | 'keep';
 }
 
 export interface DepthModule extends ViewerModule {
@@ -58,6 +64,8 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   let nowMs = 0;
   let injectedM: number | undefined;
   let status: DepthStatus = 'off';
+  const lowTier = options.lowTier ?? 'pause';
+  let wasPausedForTier = false;
 
   const available = (): boolean =>
     injectedM !== undefined || (ctx?.capabilities().depth ?? 'none') === 'cpu';
@@ -114,13 +122,18 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       }
       pass?.setFloor(floorY, band);
 
+      const tier = lowTier === 'keep' && c.tier() === 'low' ? 'medium' : c.tier();
       const next = depthWanted({
         occlusion: occlusionOn,
         placed: c.placed(),
-        tier: c.tier(),
+        tier,
         ...(lastQueryMs !== undefined ? { lastQueryMs } : {}),
         nowMs,
       });
+      // Nothing in silence: occlusion that stops because the phone is busy is announced.
+      const pausedForTier = occlusionOn && c.placed() && available() && tier === 'low';
+      if (pausedForTier && !wasPausedForTier) c.ui.notice('viewer.depth.paused.toast');
+      wasPausedForTier = pausedForTier;
       if (next !== wanted) {
         wanted = next;
         c.setDepthActive(wanted);
@@ -139,7 +152,7 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       pass?.setEnabled(
         occlusionOn &&
           c.placed() &&
-          c.tier() !== 'low' &&
+          tier !== 'low' &&
           latest !== undefined &&
           isFresh(latest.timeMs, nowMs, DEPTH.occlusionFreshMs),
       );

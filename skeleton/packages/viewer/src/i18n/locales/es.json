@@ -63,5 +63,6 @@
   "viewer.recovery.check.legend": "Se perdió el seguimiento {s} s; pudo moverse.",
   "viewer.recovery.keep.label": "Dejarlo aquí",
   "viewer.idle.warn.hint": "La AR termina en {s} s si no te mueves ni tocas",
-  "viewer.idle.ended.legend": "AR cerrada tras {s} s sin uso, para ahorrar batería"
+  "viewer.idle.ended.legend": "AR cerrada tras {s} s sin uso, para ahorrar batería",
+  "viewer.depth.paused.toast": "Oclusión en pausa: el celular está ocupado"
 }

@@ -71,7 +71,8 @@ function labelledCube(): { mesh: Mesh; setFrontColour: (hex: string) => void } {
 const cube = labelledCube();
 const settings = { spin: false, size: 1, colour: 'orange' };
 // Real things in front hide the cube when the phone gives depth (T08); without depth it does nothing.
-const depth = createDepthModule({ occlusion: true });
+// hello-ar demonstrates occlusion, so it keeps depth even at the low quality tier.
+const depth = createDepthModule({ occlusion: true, lowTier: 'keep' });
 const applySize = (): void => {
   cube.mesh.scale.setScalar(settings.size);
   cube.mesh.position.y = (CUBE_SIZE_M * settings.size) / 2; // pivot at the base: it rests on the surface
