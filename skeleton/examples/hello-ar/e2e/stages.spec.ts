@@ -47,7 +47,7 @@ test('emulated AR: scan, see a candidate, tap to place, exit', async ({ page }) 
   expect(caps.hitTest).toBe(true);
 
   await expect.poll(async () => (await state(page)).candidate, { timeout: 20_000 }).toBe(true);
-  await expect(page.getByText('Tap to place it here')).toBeVisible();
+  await expect(page.locator('.hk-line')).toHaveText('Tap to place it here');
 
   await page.mouse.click(196, 300);
   await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
@@ -55,7 +55,10 @@ test('emulated AR: scan, see a candidate, tap to place, exit', async ({ page }) 
   expect(placed.stage).toBe('experience');
   expect(placed.lastError).toBeNull();
 
-  await page.getByRole('button', { name: 'Exit' }).click();
+  // Content is placed, so Exit asks first (UI-06).
+  await page.locator('[data-hk-button="hk-exit"]').click();
+  await expect(page.locator('.hk-level__path')).toHaveText('Exit AR?');
+  await page.locator('.hk-level .hk-button--danger').click();
   await expect.poll(async () => (await state(page)).stage, { timeout: 10_000 }).toBe('intro');
   await expect(page.getByRole('button', { name: 'Start AR' })).toBeVisible();
 });

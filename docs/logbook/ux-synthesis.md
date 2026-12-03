@@ -34,6 +34,8 @@ All interface goes through three channels:
 
 Nothing floats over the scene. The bar sits within thumb reach, which addresses the one-handed gap directly (Jibon et al. 2025, p. 5). Mandel's "reduce memory load" becomes: show the current value on the button, and give one line of guidance instead of paragraphs.
 
+T05 turned this principle into rules UI-01 to UI-05 and UI-08 to UI-10 (ADR-015). On the phone the bar took 6.4 % of the screen at rest and at most 17 % with a level open (FN-010). The same session showed why measurements must come from the device: the phone's system font is wider than the desktop's, so a Spanish label that passed on the desktop pushed a button off the row. Arrows for content out of view are the one element allowed outside the bar, because their job is to point into the scene. The same session found one of them off screen at the right edge; it is fixed and now covered by a test.
+
 ### P3. Show what the system understood, and let people correct it
 
 Detected surfaces are visible, labelled with type and height, and correctable with one tap. The reticle shows which plane it captured. Surfaces become usable only after they have been stable for several updates and are retired after they go unseen, unless in use. This follows SnapToReality, where constraints needed five frames and were removed after one unseen second unless in use (Nuernberger et al. 2016, p. 3), and where snapping to visible structure cut placement time from 11.36 s to 4.45 s (pp. 8–9). A person's correction outranks detection.
@@ -52,7 +54,7 @@ The viewer resolves what the device can do once and degrades per capability, tel
 
 ### P7. People stay in control, and only the irreversible is confirmed
 
-Back always cancels without loss, and anything that destroys work asks first. Reversible actions never ask: confirming everything teaches people to accept without reading. Privacy and accessibility are defaults: camera frames stay on the phone, there are captions, controls are at least 44 px with icon and text, and motion can be reduced. These are among the areas Jibon et al. (2025, pp. 1–2) found underrepresented in guidelines and practice.
+Back always cancels without loss, and anything that destroys work asks first. Reversible actions never ask: confirming everything teaches people to accept without reading. In the viewer a confirmation is itself a level of the bar, so it never covers the room (UI-06). Privacy and accessibility are defaults: camera frames stay on the phone, there are captions, controls are at least 44 px with icon and text, and motion can be reduced. These are among the areas Jibon et al. (2025, pp. 1–2) found underrepresented in guidelines and practice.
 
 ## Limits we state up front
 

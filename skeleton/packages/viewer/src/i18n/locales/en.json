@@ -31,5 +31,12 @@
   "viewer.scan.tap.hint": "Tap to place it here",
   "viewer.scan.needVertical.hint": "Point at a wall and move slowly",
   "viewer.tracking.lost.hint": "Lost track: point back where you were",
-  "viewer.scan.starting.hint": "Starting the camera…"
+  "viewer.scan.starting.hint": "Starting the camera…",
+  "viewer.reset.label": "Place again",
+  "viewer.back.label": "Back",
+  "viewer.cancel.label": "Cancel",
+  "viewer.confirm.exit.title": "Exit AR?",
+  "viewer.confirm.exit.legend": "What you placed will be lost.",
+  "viewer.confirm.reset.title": "Place it again?",
+  "viewer.confirm.reset.legend": "Back to scanning; this placement is lost."
 }

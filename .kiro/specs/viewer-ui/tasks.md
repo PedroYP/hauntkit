@@ -1,0 +1,11 @@
+# Tasks: AR interface system (Task 5)
+
+- [x] 1. `ui/level-stack.ts` with properties P1 to P3
+- [x] 2. `ui/phase.ts` (P4) and `ui/edge.ts` (P5)
+- [x] 3. `ui/bar.ts`: root row, level view, item types, confirmations, notices, hints
+- [x] 4. `ui/edge-indicators.ts`
+- [x] 5. Wire `ctx.ui` into `createARApp`; replace the T03 HUD; confirm exit and reset with content
+- [x] 6. hello-ar: a settings level with a submenu, a toggle, a slider and a confirmation; an edge indicator for the cube
+- [x] 7. Playwright layout measurements at 360, 393 and 412 px in en and es
+- [x] 8. `skeleton/docs/design-rules.md` (first rules with ID, source, enforcement, verification)
+- [x] 9. Phone session with recording; fix what the contact sheet shows (FN-010: root row width, edge arrow on the right edge, UI events in the log)

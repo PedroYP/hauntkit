@@ -87,3 +87,34 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The `device-test-session` skill asks people to close floating windows as well as turning on Do Not Disturb.
   - When the agent describes a contact sheet, it describes only the app under test.
   - Contact sheets are not copied out of `sessions/` without the person's consent.
+
+## FN-010 · The AR interface on the phone: what the desktop tests missed
+
+- **Date:** 2026-12-02. **Device:** FN-001 phone, Chrome 151, ARCore 1.57, on USB power (57 %, battery 35.3 °C, skin 40.2 °C, thermal status "none" at the start). **Label:** measured.
+- **Method:** a script drove the device MCP server through an MCP client, the same path Kiro uses (FN-008). It opened hello-ar in Spanish and started AR. It recorded 170 s of screen with telemetry every second (204 samples, 24-tile contact sheet), pressed bar controls over CDP and measured the layout in the phone's own DOM. A person held the phone and also used the bar during the session. The event log did not record UI actions yet, so the session cannot tell their presses from the script's (fixed below).
+- **Layout on the phone** (viewport 392 × 872 CSS px, device pixel ratio 2.75):
+  - Root row 48 px; dock 56 px at rest (6.4 % of the height).
+  - With a level open: 98 to 148 px (11.2 % to 17 %), within the 20 % budget of UI-03.
+  - No row wrapped, no text overflowed and no target was under 44 px (UI-04, UI-07).
+- **What worked, from the contact sheet:**
+  - The settings level showed its breadcrumbs ("Ajustes", then "Ajustes › Color") and its legend line. The person turned on spin, chose Blue and scrolled the row to the size slider; the fade showed more items at the edge (tiles 1:10 to 1:32).
+  - The reset and exit confirmations appeared as bar levels: question in the breadcrumbs, the loss on the line above, Cancel first and the action in red (tiles 2:00, 2:07, 2:21).
+  - When the phone pointed at the ceiling, an arrow at the bottom edge pointed down towards the cube with the label "Cubo" (tile 2:35).
+- **Problems found and fixed:**
+  - The root row did not fit. Exit, "Colocar de nuevo" and Settings needed 385 px in a 377 px row, so "Ajustes" was cut at the right edge. The left fade was also lit at rest because scroll snapping left the row a few pixels in. The desktop tests at 393 px passed because Edge on Windows uses a narrower system font than Chrome on Android. Fix: gaps of 6 px instead of 8, button padding of 12 px instead of 14, no scroll snapping, and the Spanish reset label "Reubicar" (8 characters instead of 16). **Re-measured on the phone:** the three buttons take 78, 112 and 102 px in Spanish and 73, 132 and 107 px in English, and the row no longer scrolls in either language (scroll width 377 = client width 377).
+  - On the right edge only the label "Cubo" was visible; the arrow itself was off screen (tiles 2:00 to 2:21). With the label on the left, the flex row grew rightwards from the anchor point. Fix: the arrow's centre is the anchor and the label is placed beside it, towards the centre of the screen. **Re-measured on the phone** with a target 20 m to the right: arrow at x 346 to 382 px in a 392 px screen, label at 294 to 340 px. With a target 20 m to the left: arrow at 10 to 46 px, label at 52 to 98 px. A new e2e test checks both sides.
+  - UI actions now go to the event log (`ui-press`, `ui-open`, `ui-close`, `ui-confirm`, `ui-notice`), so the next session can tell who did what.
+- **Not ours:** Chrome shows its own fullscreen notice ("Para salir de la pantalla completa, arrastra desde la parte…") over the bottom of the screen for the first seconds of the AR session, covering our status line (tile 0:00). The viewer cannot remove it.
+- **Numbers while recording:** in the experience stage (159 samples), fps p10 / p50 / p90 = 16.9 / 22.3 / 28.1, and the viewer's loop p90 never exceeded 5.5 ms. Each `cdp_eval` took about 6.3 s (FN-008: about 4.3 s), so scripted sessions advance slowly; reusing one DevTools connection across calls would help.
+- **Unexplained:** when the script read the state at the end, the page had been reloaded (page clock under 1 s, one event). Cause **not determined**.
+
+## FN-011 · A test target left by the agent looked like a ghost arrow
+
+- **Date:** 2026-12-02. **Device:** FN-001 phone, Chrome 151. **Label:** verified.
+- **Report:** while testing hello-ar after the FN-010 fixes, the person saw an extra arrow labelled "Cubo" fixed on the left edge, even with the cube in view. Earlier it had appeared on the right edge.
+- **Cause:** the agent's re-check for FN-010 registered a test target 20 m to the right of the camera, then to the left, under the id `recheck`, and never removed it. The target moved with the camera, so its arrow never left the edge, and it kept the cube's label. Edge targets belong to the page, not to the AR session, so the target survived Exit and the next session. Read over CDP on the same page (page clock 585 s): two arrows, the cube's hidden because the cube was on screen (projected x = −0.89, y = 0.47), and the test target's shown at (28 px, 436 px), the middle of the left edge. A screenshot of the phone shows both the cube and the ghost arrow.
+- **Fix:** the test target was replaced by a hidden one on the live page, without interrupting the person's session. Then a 70 s recording (76 telemetry samples, 15-tile contact sheet) ran while the person moved the cube out of view and back, following a notice on the phone. **Measured:**
+  - 9 CDP samples: the test target's arrow stayed hidden in all of them. The cube's arrow showed only in the one sample where the cube was out of view (projected y = −3.36, below the screen), at the bottom edge above the bar.
+  - Contact sheet: no arrow in the 9 tiles with the cube in view; exactly one arrow, pointing at the cube, in the 4 tiles with the cube out of view (left, top and bottom edges).
+- **Seen and accepted:** at 42.0 s the cube was half visible at the left edge and its arrow was drawn over it. The arrow appears as soon as the cube's centre leaves the inner rectangle, 28 px from the screen edge, not when the cube leaves the screen. The team reviewed this and kept the current behaviour (2026-12-02).
+- **Rule** (added to the `device-test-session` skill): a scripted check undoes every change it makes to the live page, by calling the function `track` returns or by reloading the page, before the phone goes back to the person. The viewer itself had no bug here.

@@ -31,5 +31,12 @@
   "viewer.scan.tap.hint": "Toca para colocarlo aquí",
   "viewer.scan.needVertical.hint": "Apunta a una pared y muévete despacio",
   "viewer.tracking.lost.hint": "Se perdió el seguimiento: vuelve a apuntar allí",
-  "viewer.scan.starting.hint": "Iniciando la cámara…"
+  "viewer.scan.starting.hint": "Iniciando la cámara…",
+  "viewer.reset.label": "Reubicar",
+  "viewer.back.label": "Atrás",
+  "viewer.cancel.label": "Cancelar",
+  "viewer.confirm.exit.title": "¿Salir de la AR?",
+  "viewer.confirm.exit.legend": "Se pierde lo que colocaste.",
+  "viewer.confirm.reset.title": "¿Colocar de nuevo?",
+  "viewer.confirm.reset.legend": "Vuelve al escaneo; se pierde esta colocación."
 }

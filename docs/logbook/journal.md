@@ -162,3 +162,43 @@ Newest entries at the bottom. Heading format: `## YYYY-MM-DD · T<NN> · Title` 
 **Evidence:** measured (FN-008 timings and telemetry, test counts) and verified (MCP client to server to phone end to end; e2e in Edge).
 
 **Next.** T05: the AR interface system (level bar, confirmations, hints, edge indicators) and `skeleton/docs/design-rules.md`.
+
+## 2026-12-02 · T05 · The AR interface system and the first design rules
+
+**What was done.**
+
+- Spec `viewer-ui/`: requirements for levels, confirmations, notices and hints, phases, edge indicators, accessibility and measured layout, with correctness properties P1 to P5.
+- Pure modules with property tests (`skeleton/packages/viewer/src/ui/`):
+  - `level-stack.ts`: open, back, close, breadcrumbs, and `once` for confirmations;
+  - `phase.ts`: which root buttons show for each stage and tracking state;
+  - `edge.ts`: where an arrow sits on the screen edge for an off-screen target, and where it points.
+- `ui/bar.ts`, the contextual bar behind `ctx.ui`:
+  - a root row, and levels that replace it, with breadcrumbs, a back control that never moves and one legend line;
+  - item types: button, toggle, options, slider, submenu (shows its value), text and node;
+  - confirmations as levels, notices and a status line in one line above the row, and gesture hints;
+  - UI actions written to the event log (`ui-press`, `ui-open`, `ui-close`, `ui-confirm`, `ui-notice`).
+- `ui/edge-indicators.ts`: arrows with a label for registered targets out of view, inside the safe area and above the bar.
+- `createARApp` builds `ctx.ui` and the T03 HUD is gone. Exit is always visible and asks only when content is placed. "Place again" always asks. An open level captures taps, so no placement happens underneath.
+- hello-ar gained a settings level that uses every item type, and an edge arrow for its cube.
+- `skeleton/docs/design-rules.md` with rules UI-01 to UI-10. Each rule has its source, the code that enforces it, its test and its Derby Dozen heuristic. `sources.md` now links each source to the rules that apply it.
+- End-to-end tests in Edge (`e2e/layout.spec.ts`):
+  - the layout at 360, 393 and 412 px in English and Spanish (one-row bar, dock within 20 % of the height, no overflow, 44 px targets);
+  - both confirmations;
+  - a notice that replaces a level's legend and survives repaints;
+  - edge arrows on both sides of the screen.
+
+**Decisions.** ADR-015: one bottom bar whose levels replace each other, with confirmations as levels.
+
+**Findings** (FN-010).
+
+- On the phone the dock took 6.4 % of the screen at rest and at most 17 % with a level open.
+- The phone's wider system font pushed "Ajustes" off the root row (385 px in 377 px). Smaller gaps and padding, no scroll snapping and the Spanish label "Reubicar" fixed it. Re-measured on the phone, the row fits in both languages.
+- On the right edge, the arrow pointing at the cube was itself off screen. The arrow's centre is now the anchor and the label sits beside it. Re-measured on the phone on both sides, and covered by a new e2e test.
+- A person and the script both used the bar during the recording, and the event log could not tell them apart. UI actions are now logged.
+- A "ghost" arrow that the person reported afterwards was a test target the agent's re-check had left on the live page (FN-011). The viewer had no bug. The `device-test-session` skill now requires every scripted check to undo its page changes before the phone goes back to the person.
+
+**Numbers.** 98 unit and property tests (6 new for the interface logic) and 13 e2e tests (10 new), all passing. A 170 s recording with 204 telemetry samples and a 24-tile contact sheet. fps while recording, in the experience stage: median 22.3, p10 16.9. The viewer's loop p90 was 5.5 ms or less.
+
+**Evidence:** measured (FN-010: layout in the phone's DOM before and after the fixes, telemetry, test counts; FN-011: arrows sampled over CDP and in a 70 s recording) and verified (e2e in Edge at three widths and two languages; emulated AR flow; lint, typecheck and format).
+
+**Next.** T06: surfaces and scanning (stabilisation, classification with doubt, reflections, corrections), starting with the hit-test candidate grace period from FN-006.

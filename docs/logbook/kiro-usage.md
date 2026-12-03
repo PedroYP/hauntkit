@@ -52,7 +52,7 @@ Spec `viewer-core/` (requirements with EARS clauses, design with the module map,
 
 ## Not yet used (planned)
 
-Custom agents (`ar-guide`, `asset-artist`), skills (`device-test-session` and authoring skills), MCP servers (`hauntkit-device`, Context7, optional Blender), a Power, and Stop hooks with `confirmCommand` for milestone phone tests.
+Custom agents (`ar-guide`, `asset-artist`), authoring skills (`new-ar-app`, `model-import`, `drawing-to-3d`, `geo-scenario`, `ar-ux-review`), the optional Blender MCP server and a Power. The device skill, the device and Context7 MCP servers and the milestone Stop hook arrived in T04 (below).
 
 ### Added in T04
 
@@ -64,3 +64,9 @@ Custom agents (`ar-guide`, `asset-artist`), skills (`device-test-session` and au
 | Hook (Stop, with `confirm` + `confirmCommand`) | `.kiro/hooks/phone-test-milestone.json` + `scripts/milestone.ts` | Asks "test on the phone now?" only when a milestone is ready, once per milestone, and hands the route to the agent when the person accepts.                                          |
 
 The hook scripts and the MCP server run on Node's built-in TypeScript support. No build step and no npm shim are needed, which also avoids the PowerShell execution policy problem on Windows.
+
+### Added in T05
+
+- Spec `viewer-ui/`: requirements in EARS form for levels, confirmations, notices, phases, edge indicators, accessibility and measured layout; a design with the pure and DOM layers; nine tasks. Properties P1 to P5 became fast-check tests in `ui/ui-logic.test.ts`.
+- The device MCP server in a real test session. A script used it through an MCP client, the same path Kiro uses, for a 170 s session on the phone. It pressed bar controls over CDP, measured the layout in the phone's own DOM, recorded the screen and built a 24-tile contact sheet. The sheet showed a bug that the desktop tests had missed: on the right edge, the arrow pointing to off-screen content was itself off screen (FN-010). The fix came with a new e2e test.
+- The `structure.md` steering rule "new UI rules go to `skeleton/docs/design-rules.md` with an ID, a source and a verification" now has its file. Each rule there names its source, the code that enforces it, its test and its Derby Dozen heuristic.

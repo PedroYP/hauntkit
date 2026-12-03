@@ -70,7 +70,8 @@ import {
 import { WebXRAdapter } from './platform/webxr.ts';
 import { createFrameStats } from './stats.ts';
 import { applyTheme } from './theme.ts';
-import { createHud } from './ui/hud.ts';
+import { createBar, type Bar } from './ui/bar.ts';
+import { createEdgeIndicators, type EdgeTarget } from './ui/edge-indicators.ts';
 import { createReticle } from './ui/reticle.ts';
 import { renderErrorScreen, renderStartScreen } from './ui/start-screen.ts';
 
@@ -141,6 +142,18 @@ export interface ARAppContext {
   exit(): Promise<void>;
   /** A UI mode that owns touches (menus, tools) must capture placement while open. */
   setCapture(owner: string, active: boolean): void;
+  /** The AR interface: bottom bar, levels, confirmations, notices, hints, edge indicators. */
+  readonly ui: ViewerUI;
+}
+
+export interface ViewerUI {
+  /** Adds a root bar button; returns a function that removes it. */
+  button: Bar['button'];
+  menu: Bar['menu'];
+  confirm: Bar['confirm'];
+  notice: Bar['notice'];
+  hint: Bar['hint'];
+  edge: { track(id: string, target: EdgeTarget): () => void };
 }
 
 function storedLanguage(): string | null {
@@ -300,10 +313,60 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
 
   // `ctx` is declared further down; the closures below only run after that.
 
-  const hud = createHud(overlay, {
+  const bar = createBar(overlay, {
     i18n,
-    onExit: () => void ctx.exit(),
     onControlTouch: (nowMs) => dispatchPlacement({ type: 'controlTouch', nowMs }),
+    // An open level owns the touches: no placement while it is open (UI-10).
+    onDepthChange: (depth) =>
+      dispatchPlacement({ type: 'capture', owner: 'ui-level', active: depth > 0 }),
+    // UI actions go to the event log, so a phone session can tell who did what.
+    onEvent: (type, data) => events.push(type, data),
+  });
+  const edges = createEdgeIndicators(overlay, i18n);
+  new ResizeObserver(() =>
+    edges.setBottomInset(bar.root.querySelector('.hk-dock')?.getBoundingClientRect().height ?? 120),
+  ).observe(bar.root);
+
+  // Exit is always available; it asks first only when something would be lost (UI-06).
+  bar.button({
+    id: 'hk-exit',
+    icon: '✕',
+    label: 'viewer.exit.label',
+    phase: 'always',
+    onPress: () => {
+      if (!placement.placed) {
+        void ctx.exit();
+        return;
+      }
+      void bar
+        .confirm({
+          title: 'viewer.confirm.exit.title',
+          text: 'viewer.confirm.exit.legend',
+          action: 'viewer.exit.label',
+          icon: '✕',
+        })
+        .then((yes) => {
+          if (yes) void ctx.exit();
+        });
+    },
+  });
+  bar.button({
+    id: 'hk-reset',
+    icon: '↺',
+    label: 'viewer.reset.label',
+    phase: 'experience',
+    onPress: () => {
+      void bar
+        .confirm({
+          title: 'viewer.confirm.reset.title',
+          text: 'viewer.confirm.reset.legend',
+          action: 'viewer.reset.label',
+          icon: '↺',
+        })
+        .then((yes) => {
+          if (yes) ctx.reset();
+        });
+    },
   });
 
   function dispatchPlacement(input: PlacementInput): void {
@@ -321,6 +384,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     if (placement.stage !== before) {
       document.body.dataset.stage = placement.stage;
       events.push('stage', { stage: placement.stage });
+      bar.setContext({ stage: placement.stage, tracking: lastTracking });
     }
   }
 
@@ -339,8 +403,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     acceptCandidate: (orientation) => acceptsSurface(manifest.placement.surface, orientation),
     onFrame: (frame) => {
       frameStats.push(frame.deltaMs, frame.loopCostMs);
-      if (frame.tracking !== lastTracking) events.push('tracking', { tracking: frame.tracking });
+      if (frame.tracking !== lastTracking) {
+        events.push('tracking', { tracking: frame.tracking });
+        document.body.dataset.tracking = frame.tracking;
+      }
       lastTracking = frame.tracking;
+      bar.setContext({ stage: placement.stage, tracking: frame.tracking });
       const present = frame.candidate !== undefined;
       if (present !== (lastCandidate !== undefined)) {
         events.push('candidate', { present, orientation: frame.candidate?.orientation ?? null });
@@ -351,18 +419,22 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       const posed = frame.tracking === 'tracking' || frame.tracking === 'limited';
       reticle.update(frame.candidate, scanning && posed);
       if (scanning) {
-        if (frame.tracking === 'initializing') hud.setHint('viewer.scan.starting.hint');
-        else if (frame.tracking === 'lost') hud.setHint('viewer.tracking.lost.hint');
-        else if (present) hud.setHint('viewer.scan.tap.hint');
+        if (frame.tracking === 'initializing') bar.status('viewer.scan.starting.hint');
+        else if (frame.tracking === 'lost') bar.status('viewer.tracking.lost.hint');
+        else if (present) bar.status('viewer.scan.tap.hint');
         else
-          hud.setHint(
+          bar.status(
             manifest.placement.surface === 'vertical'
               ? 'viewer.scan.needVertical.hint'
               : 'viewer.scan.move.hint',
           );
+      } else if (frame.tracking === 'lost') {
+        bar.status('viewer.tracking.lost.hint');
       } else {
-        hud.setHint(undefined);
+        bar.status(undefined);
       }
+      edges.setEnabled(posed && placement.placed);
+      if (posed && placement.placed) edges.update(camera);
       for (const m of modules) {
         if (!m.onFrame) continue;
         try {
@@ -417,7 +489,10 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     dispatchPlacement({ type: 'exit' });
     anchorRoot.visible = false;
     reticle.update(undefined, false);
-    hud.hide();
+    bar.menu.closeAll();
+    bar.status(undefined);
+    bar.hide();
+    edges.setEnabled(false);
     renderer.setAnimationLoop(null);
     dispatcher.call('onExit', ctx);
     renderStartScreen(ctx, { onStart: () => void ctx.start() });
@@ -434,9 +509,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     capabilities = adapter.capabilities();
     requirements = evaluateRequirements(capabilities, manifest.capabilities, manifest.fallback);
     await adapter.start(host);
-    hud.show();
+    bar.show();
     if (reason === 'missing') {
-      hud.notice(
+      bar.notice(
         'viewer.preview.reason.missing.legend',
         {
           features: missing.map((c) => i18n.t(`viewer.capability.${c}.label`)).join(', '),
@@ -444,7 +519,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         6000,
       );
     } else {
-      hud.notice(
+      bar.notice(
         reason === 'denied' ? 'viewer.ar.denied.legend' : 'viewer.ar.failed.legend',
         {},
         6000,
@@ -501,7 +576,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         }
       }
       tier = deviceTier({ caps: capabilities, ...hardware() });
-      hud.show();
+      bar.show();
       dispatchPlacement({ type: 'start', platform: adapter.kind });
       dispatcher.call('onStart', ctx);
       dispatcher.call('onQualityChange', ctx, tier);
@@ -525,6 +600,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     },
     setCapture(owner, active) {
       dispatchPlacement({ type: 'capture', owner, active });
+    },
+    ui: {
+      button: (b) => bar.button(b),
+      menu: bar.menu,
+      confirm: (o) => bar.confirm(o),
+      notice: (text, params, durationMs) => bar.notice(text, params, durationMs),
+      hint: (h) => bar.hint(h),
+      edge: { track: (id, target) => edges.track(id, target) },
     },
   };
 

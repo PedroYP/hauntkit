@@ -10,13 +10,14 @@ Lines, numbers and moments for the video, the Devpost text and the README. **Rul
 - "HauntKit checks your machine when Kiro starts: phone, ARCore, Chrome, Blender, GPU, and tells you which drawing-to-3D tiers you can run." ([M-001](milestones.md))
 
 - "Kiro watches the AR session on the phone: it records the screen with telemetry and reads an 18-frame contact sheet; its first look found a real bug." ([M-008](milestones.md))
+- "No windows over the scene: the whole interface lives in a bottom bar within thumb reach, 6 % of the screen at rest and at most 17 % with a menu open, measured on the phone." ([FN-010](field-notes.md), [M-009](milestones.md))
+- "The phone caught what the desktop tests missed: an arrow pointing at off-screen content was itself off screen. Kiro saw it in the contact sheet, fixed it and re-measured it on the phone." ([FN-010](field-notes.md))
 
 ## Pending evidence
 
 | Line                                                                                               | Backed by                      |
 | -------------------------------------------------------------------------------------------------- | ------------------------------ |
 | "Every app built on HauntKit tells you when tracking breaks, why, and what to do, out of the box." | T07 + phone test               |
-| "No windows over the scene: the whole UI fits in a bottom bar within thumb reach."                 | T05 measurements               |
 | "A child's drawing becomes a zombie standing at your window, in seconds, on the phone."            | T12 measured time on the phone |
 | "A dentistry student built an AR app without touching the kit."                                    | T29 `check-skeleton-untouched` |
 

@@ -141,50 +141,291 @@ body[data-platform='emulated'] .hk-overlay {
   color: var(--hk-accent-2);
 }
 
-/* In-session HUD (replaced by the level bar in T05). Nothing covers the middle of the scene. */
-.hk-hud {
+/* ---------------------------------------------------------------
+   AR interface (rules UI-01 to UI-10 in skeleton/docs/design-rules.md).
+   Everything sits in one dock at the bottom; nothing floats over the scene.
+   --------------------------------------------------------------- */
+.hk-overlay > .hk-ui {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.hk-hud[hidden] {
+.hk-ui[hidden] {
   display: none;
 }
 
-.hk-hud > * {
+.hk-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 8px calc(8px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.hk-dock > * {
   pointer-events: auto;
 }
 
-.hk-hud__exit {
-  position: absolute;
-  top: calc(12px + env(safe-area-inset-top));
-  right: 12px;
-  background: var(--hk-panel);
-}
-
-.hk-hud__line {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  margin: 0;
-  padding: 10px 14px;
+/* One line, in the flow (UI-05): notice, status or the level legend. */
+.hk-line,
+.hk-hint {
+  margin: 0 4px;
+  padding: 8px 12px;
   border-radius: var(--hk-radius);
   background: var(--hk-panel);
   color: var(--hk-text);
   font-size: 15px;
-  line-height: 1.3;
+  line-height: 20px;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 
-.hk-hud__line--notice {
-  outline: 2px solid var(--hk-accent);
+.hk-line[hidden],
+.hk-hint[hidden],
+.hk-level[hidden],
+.hk-row[hidden] {
+  display: none;
+}
+
+.hk-line--notice {
+  box-shadow: inset 0 0 0 2px var(--hk-accent);
+}
+
+.hk-line--legend {
+  background: var(--hk-panel-light);
+}
+
+.hk-hint {
+  background: transparent;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.hk-level {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hk-level__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hk-level__path {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 6px 10px;
+  border-radius: var(--hk-radius);
+  background: var(--hk-panel);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hk-level__back[hidden] {
+  display: none;
+}
+
+/* One row, scrollable, never wrapping; a fade shows there is more (UI-03). */
+/* No scroll snapping: on the phone it left the row a few pixels in, which lit the left fade at rest. */
+.hk-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px;
+  overscroll-behavior-x: contain;
+}
+
+.hk-row::-webkit-scrollbar {
+  display: none;
+}
+
+.hk-row > * {
+  flex: 0 0 auto;
+}
+
+.hk-row--more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+
+.hk-row--more-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+
+.hk-row--more-left.hk-row--more-right {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 36px,
+    #000 calc(100% - 36px),
+    transparent
+  );
+}
+
+.hk-row .hk-button,
+.hk-level__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hk-button-height);
+  min-width: 44px;
+  padding: 0 12px;
+  background: var(--hk-panel);
+  white-space: nowrap;
+}
+
+.hk-button--icon {
+  padding: 0;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.hk-button__icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.hk-button__chevron {
+  opacity: 0.7;
+}
+
+.hk-button--danger {
+  background: var(--hk-danger) !important;
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+.hk-button[aria-pressed='true'],
+.hk-button[aria-checked='true'] {
+  border-color: var(--hk-accent);
+  color: var(--hk-accent-2);
+}
+
+.hk-button:disabled {
+  opacity: 0.45;
+}
+
+.hk-options {
+  display: flex;
+  gap: 6px;
+}
+
+.hk-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--hk-button-height);
+  padding: 0 14px;
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-radius);
+  background: var(--hk-panel);
+  font-size: 15px;
+}
+
+.hk-slider__input {
+  width: 160px;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--hk-accent);
+}
+
+.hk-slider__value {
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.hk-text {
+  align-self: center;
+  padding: 0 6px;
+  color: var(--hk-text-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Without tracking, app levels and app HUD elements step aside (UI-08). */
+.hk-ui[data-tracking='lost'] .hk-hint {
+  display: none;
+}
+
+body[data-tracking='lost'] .hk-app-hud,
+body[data-stage='scanning'] .hk-app-hud {
+  display: none;
+}
+
+/* Edge indicators (UI-09). */
+.hk-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* The arrow's centre is the computed point; the label hangs off the side facing the centre. */
+.hk-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  will-change: transform;
+}
+
+.hk-edge[hidden] {
+  display: none;
+}
+
+.hk-edge__arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--hk-accent);
+  color: #1a0d00;
+  font-size: 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.hk-edge__label {
+  position: absolute;
+  top: 50%;
+  left: 42px;
+  transform: translateY(-50%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--hk-panel);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.hk-edge__label:empty {
+  display: none;
+}
+
+.hk-edge--label-left .hk-edge__label {
+  left: auto;
+  right: 42px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hk-button {
+  .hk-button,
+  .hk-edge {
     transition: none;
   }
   .hk-button:active {

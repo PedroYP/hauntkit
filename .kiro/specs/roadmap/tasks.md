@@ -11,7 +11,7 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R3, R4, R10_
 - [x] 4. Diagnostics, device MCP server and phone test session skill
   - _Requirements: R9_
-- [ ] 5. AR UI system: level bar, confirmations, hints, edge indicators, design-rules.md
+- [x] 5. AR UI system: level bar, confirmations, hints, edge indicators, design-rules.md
   - _Requirements: R4, R11_
 - [ ] 6. Surfaces and scanning: stabilisation, classification with doubt, reflections, corrections
   - _Requirements: R4_

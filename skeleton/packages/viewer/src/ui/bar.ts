@@ -1,0 +1,558 @@
+/**
+ * The contextual bar: the only place the viewer and apps put controls during
+ * the experience (rule UI-01). Bottom of the screen, within thumb reach:
+ *   [one line: notice / status / legend]
+ *   [level: breadcrumbs with a fixed back control]
+ *   [one scrollable row: root buttons, or the open level's items]
+ * Pure rules live in level-stack.ts and phase.ts.
+ */
+import type { Translator } from '../i18n/strings.ts';
+import type { TrackingState } from '../platform/adapter.ts';
+import type { Stage } from '../placement.ts';
+import {
+  backLevel,
+  breadcrumbs,
+  closedIds,
+  closeLevel,
+  EMPTY_STACK,
+  once,
+  openLevel,
+  topLevel,
+  type LevelStack,
+} from './level-stack.ts';
+import { isPhaseVisible, type Phase } from './phase.ts';
+
+/** An i18n key, or a function returning text that is already translated. */
+export type Text = string | (() => string);
+
+interface ItemBase {
+  /** Short visible label (i18n key or function). */
+  label: Text;
+  icon?: string;
+  /** Long help: shown as the tooltip and accessible description. */
+  help?: Text;
+  hidden?: () => boolean;
+  disabled?: () => boolean;
+}
+
+export type Item =
+  | (ItemBase & { type: 'button'; onPress: () => void; danger?: boolean })
+  | (ItemBase & { type: 'toggle'; checked: () => boolean; onToggle: (next: boolean) => void })
+  | (ItemBase & {
+      type: 'options';
+      value: () => string;
+      choices: { value: string; label: Text; icon?: string }[];
+      onChoose: (value: string) => void;
+    })
+  | (ItemBase & {
+      type: 'slider';
+      min: number;
+      max: number;
+      step: number;
+      value: () => number;
+      format?: (value: number) => string;
+      onInput: (value: number) => void;
+    })
+  | (ItemBase & { type: 'submenu'; valueLabel?: () => string; level: () => Level })
+  | (ItemBase & { type: 'text' })
+  | { type: 'node'; node: HTMLElement; hidden?: () => boolean };
+
+export interface Level {
+  id: string;
+  title: Text;
+  legend?: Text;
+  items: Item[] | (() => Item[]);
+  /** Return true when back was handled inside the level (the level stays). */
+  onBack?: () => boolean;
+  onClose?: () => void;
+  /** Breadcrumbs start here. */
+  root?: boolean;
+  /** No back control: closes by choosing an option or by the viewer. */
+  noBack?: boolean;
+  /** Owned by the viewer: stays visible while tracking is lost (recovery). */
+  viewer?: boolean;
+}
+
+export interface RootButton {
+  id: string;
+  label: Text;
+  icon?: string;
+  help?: Text;
+  phase?: Phase;
+  onPress: () => void;
+  hidden?: () => boolean;
+}
+
+export interface ConfirmOptions {
+  title: Text;
+  /** One line: what is lost. */
+  text: Text;
+  /** Label of the destructive action. */
+  action: Text;
+  icon?: string;
+}
+
+export interface HintHandle {
+  show(): void;
+  hide(): void;
+}
+
+export interface Bar {
+  readonly root: HTMLElement;
+  button(button: RootButton): () => void;
+  readonly menu: {
+    open(level: Level): void;
+    back(): void;
+    close(id: string): void;
+    closeAll(): void;
+    refresh(): void;
+    isOpen(id?: string): boolean;
+    readonly depth: number;
+  };
+  confirm(options: ConfirmOptions): Promise<boolean>;
+  notice(text: Text, params?: Record<string, string | number>, durationMs?: number): void;
+  /** Persistent one-line status (for example scanning coaching); undefined clears it. */
+  status(text: Text | undefined, params?: Record<string, string | number>): void;
+  hint(options: { icon: string; text: Text; gesture?: 'tap' | 'swipe-up' | 'drag' }): HintHandle;
+  setContext(context: { stage: Stage; tracking: TrackingState }): void;
+  show(): void;
+  hide(): void;
+  dispose(): void;
+}
+
+export interface BarOptions {
+  i18n: Translator;
+  /** A touch on any control: arms the placement guard. */
+  onControlTouch: (nowMs: number) => void;
+  /** Number of open levels changed: levels capture taps (no placement while open). */
+  onDepthChange: (depth: number) => void;
+  /** Diagnostics: root presses, levels opened and closed, confirmation results, notices. */
+  onEvent?: (type: string, data: Record<string, unknown>) => void;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  return node;
+}
+
+export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
+  const { i18n } = options;
+  const tr = (text: Text | undefined, params?: Record<string, string | number>): string =>
+    text === undefined ? '' : typeof text === 'function' ? text() : i18n.t(text, params);
+
+  const root = el('div', 'hk-ui');
+  root.hidden = true;
+  const dock = el('div', 'hk-dock');
+  const hintLine = el('p', 'hk-hint');
+  hintLine.hidden = true;
+  const line = el('p', 'hk-line');
+  line.setAttribute('role', 'status');
+  line.setAttribute('aria-live', 'polite');
+  const levelView = el('section', 'hk-level');
+  levelView.hidden = true;
+  const crumbs = el('div', 'hk-level__crumbs');
+  const backButton = el('button', 'hk-button hk-button--icon hk-level__back');
+  backButton.type = 'button';
+  backButton.textContent = '‹';
+  const crumbText = el('span', 'hk-level__path');
+  crumbs.append(backButton, crumbText);
+  const levelRow = el('div', 'hk-row');
+  levelView.append(crumbs, levelRow);
+  const rootRow = el('div', 'hk-row hk-row--root');
+  dock.append(hintLine, line, levelView, rootRow);
+  root.append(dock);
+  overlay.appendChild(root);
+
+  // A touch on a control must not also place content in the scene (UI-10).
+  const isControl = (target: EventTarget | null): boolean =>
+    target instanceof Element &&
+    target.closest('button, input, select, a, [data-hk-control]') !== null;
+  const onBeforeSelect = (e: Event): void => {
+    if (isControl(e.target) || (e.target instanceof Element && dock.contains(e.target)))
+      e.preventDefault();
+  };
+  const onPointerDown = (e: PointerEvent): void => {
+    if (isControl(e.target)) options.onControlTouch(performance.now());
+  };
+  overlay.addEventListener('beforexrselect', onBeforeSelect);
+  overlay.addEventListener('pointerdown', onPointerDown, { capture: true });
+
+  let stack: LevelStack = EMPTY_STACK;
+  const levels = new Map<string, Level>();
+  const buttons: RootButton[] = [];
+  let context: { stage: Stage; tracking: TrackingState } = {
+    stage: 'intro',
+    tracking: 'initializing',
+  };
+  let statusText: { text: Text; params: Record<string, string | number> } | undefined;
+  let noticeText: string | undefined;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  let activeHint: { icon: string; text: Text; gesture: string } | undefined;
+  let confirmCount = 0;
+
+  const updateFades = (row: HTMLElement): void => {
+    const max = row.scrollWidth - row.clientWidth;
+    row.classList.toggle('hk-row--more-left', row.scrollLeft > 2);
+    row.classList.toggle('hk-row--more-right', row.scrollLeft < max - 2);
+  };
+  for (const row of [rootRow, levelRow])
+    row.addEventListener('scroll', () => updateFades(row), { passive: true });
+
+  const makeButton = (
+    label: string,
+    icon: string | undefined,
+    help: string,
+    className = '',
+  ): HTMLButtonElement => {
+    const b = el('button', `hk-button ${className}`.trim());
+    b.type = 'button';
+    if (icon) {
+      const i = el('span', 'hk-button__icon');
+      i.setAttribute('aria-hidden', 'true');
+      i.textContent = icon;
+      b.append(i);
+    }
+    const t = el('span', 'hk-button__label');
+    t.textContent = label;
+    b.append(t);
+    b.title = help || label;
+    b.setAttribute('aria-label', help ? `${label}. ${help}` : label);
+    return b;
+  };
+
+  const renderItem = (item: Item): HTMLElement | undefined => {
+    if (item.hidden?.()) return undefined;
+    if (item.type === 'node') return item.node;
+    const label = tr(item.label);
+    const help = tr(item.help);
+    const disabled = item.disabled?.() ?? false;
+    switch (item.type) {
+      case 'button': {
+        const b = makeButton(label, item.icon, help, item.danger ? 'hk-button--danger' : '');
+        b.disabled = disabled;
+        b.addEventListener('click', () => item.onPress());
+        return b;
+      }
+      case 'toggle': {
+        const checked = item.checked();
+        const b = makeButton(label, checked ? '✓' : (item.icon ?? '○'), help, 'hk-button--toggle');
+        b.setAttribute('aria-pressed', String(checked));
+        b.disabled = disabled;
+        b.addEventListener('click', () => {
+          item.onToggle(!item.checked());
+          paint();
+        });
+        return b;
+      }
+      case 'options': {
+        const group = el('div', 'hk-options');
+        group.setAttribute('role', 'radiogroup');
+        group.setAttribute('aria-label', label);
+        const current = item.value();
+        for (const choice of item.choices) {
+          const chosen = choice.value === current;
+          const b = makeButton(
+            tr(choice.label),
+            chosen ? '●' : (choice.icon ?? '○'),
+            '',
+            'hk-button--choice',
+          );
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(chosen));
+          b.disabled = disabled;
+          b.addEventListener('click', () => {
+            item.onChoose(choice.value);
+            paint();
+          });
+          group.append(b);
+        }
+        return group;
+      }
+      case 'slider': {
+        const wrap = el('label', 'hk-slider');
+        const name = el('span', 'hk-slider__label');
+        const out = el('output', 'hk-slider__value');
+        const input = el('input', 'hk-slider__input');
+        input.type = 'range';
+        input.min = String(item.min);
+        input.max = String(item.max);
+        input.step = String(item.step);
+        input.value = String(item.value());
+        input.disabled = disabled;
+        input.setAttribute('aria-label', label);
+        const show = (): void => {
+          out.textContent = item.format ? item.format(Number(input.value)) : input.value;
+        };
+        name.textContent = label;
+        show();
+        input.addEventListener('input', () => {
+          item.onInput(Number(input.value));
+          show();
+        });
+        wrap.append(name, input, out);
+        wrap.title = help || label;
+        return wrap;
+      }
+      case 'submenu': {
+        const value = item.valueLabel?.();
+        const b = makeButton(
+          value ? `${label}: ${value}` : label,
+          item.icon,
+          help,
+          'hk-button--submenu',
+        );
+        const chevron = el('span', 'hk-button__chevron');
+        chevron.setAttribute('aria-hidden', 'true');
+        chevron.textContent = '›';
+        b.append(chevron);
+        b.disabled = disabled;
+        b.addEventListener('click', () => api.menu.open(item.level()));
+        return b;
+      }
+      case 'text': {
+        const s = el('span', 'hk-text');
+        s.textContent = label;
+        return s;
+      }
+    }
+  };
+
+  function paintLine(): void {
+    const top = topLevel(stack);
+    const level = top ? levels.get(top.id) : undefined;
+    const text =
+      noticeText ??
+      (level ? tr(level.legend) : statusText ? tr(statusText.text, statusText.params) : '');
+    line.textContent = text;
+    line.hidden = text === '';
+    line.classList.toggle('hk-line--notice', noticeText !== undefined);
+    line.classList.toggle('hk-line--legend', noticeText === undefined && level !== undefined);
+  }
+
+  function paint(): void {
+    const lost = context.tracking === 'lost';
+    root.dataset.tracking = context.tracking;
+    const top = topLevel(stack);
+    const level = top ? levels.get(top.id) : undefined;
+    const levelVisible = level !== undefined && (!lost || level.viewer === true);
+
+    levelView.hidden = !levelVisible;
+    rootRow.hidden = levelVisible;
+    root.classList.toggle('hk-ui--level', levelVisible);
+
+    if (level && levelVisible) {
+      const path = breadcrumbs(
+        stack.map((l) => ({ ...l, title: tr(levels.get(l.id)?.title ?? l.title) })),
+      );
+      crumbText.textContent = path.join(' › ');
+      backButton.hidden = level.noBack === true;
+      backButton.setAttribute('aria-label', i18n.t('viewer.back.label'));
+      backButton.title = i18n.t('viewer.back.label');
+      const items = typeof level.items === 'function' ? level.items() : level.items;
+      levelRow.replaceChildren(
+        ...items.map(renderItem).filter((n): n is HTMLElement => n !== undefined),
+      );
+      levelRow.scrollLeft = 0;
+      updateFades(levelRow);
+    } else {
+      rootRow.replaceChildren(
+        ...buttons
+          .filter(
+            (b) =>
+              isPhaseVisible(b.phase ?? 'experience', context.stage, context.tracking) &&
+              !(b.hidden?.() ?? false),
+          )
+          .map((b) => {
+            const node = makeButton(tr(b.label), b.icon, tr(b.help));
+            node.dataset.hkButton = b.id;
+            node.addEventListener('click', () => {
+              emit('ui-press', { button: b.id });
+              b.onPress();
+            });
+            return node;
+          }),
+      );
+      updateFades(rootRow);
+    }
+
+    const showHint = activeHint !== undefined && !levelVisible && !lost;
+    hintLine.hidden = !showHint;
+    if (showHint && activeHint) {
+      hintLine.dataset.gesture = activeHint.gesture;
+      hintLine.textContent = `${activeHint.icon} ${tr(activeHint.text)}`;
+    }
+    paintLine();
+  }
+
+  const emit = (type: string, data: Record<string, unknown>): void => options.onEvent?.(type, data);
+
+  function setStack(next: LevelStack): void {
+    const closed = closedIds(stack, next);
+    const depthBefore = stack.length;
+    stack = next;
+    for (const id of closed) {
+      const level = levels.get(id);
+      levels.delete(id);
+      emit('ui-close', { level: id, depth: stack.length });
+      level?.onClose?.();
+    }
+    if (depthBefore !== stack.length) options.onDepthChange(stack.length);
+    paint();
+  }
+
+  backButton.addEventListener('click', () => api.menu.back());
+  const unsubscribe = i18n.onChange(() => paint());
+  const onResize = (): void => {
+    updateFades(rootRow);
+    updateFades(levelRow);
+  };
+  window.addEventListener('resize', onResize);
+
+  const api: Bar = {
+    root,
+    button(button) {
+      buttons.push(button);
+      paint();
+      return () => {
+        const i = buttons.indexOf(button);
+        if (i >= 0) buttons.splice(i, 1);
+        paint();
+      };
+    },
+    menu: {
+      open(level) {
+        const entry = {
+          id: level.id,
+          title: typeof level.title === 'string' ? level.title : level.id,
+          ...(level.root ? { root: true } : {}),
+          ...(level.noBack ? { noBack: true } : {}),
+        };
+        const next = openLevel(stack, entry);
+        // Replacing a level with the same id closes the old one first.
+        const replaced = stack.some((l) => l.id === level.id);
+        if (replaced) {
+          const old = levels.get(level.id);
+          levels.delete(level.id);
+          old?.onClose?.();
+        }
+        levels.set(level.id, level);
+        emit('ui-open', { level: level.id, depth: next.length });
+        setStack(next);
+      },
+      back() {
+        const top = topLevel(stack);
+        if (!top) return;
+        const handled = levels.get(top.id)?.onBack?.() ?? false;
+        setStack(backLevel(stack, handled));
+      },
+      close(id) {
+        setStack(closeLevel(stack, id));
+      },
+      closeAll() {
+        setStack(EMPTY_STACK);
+      },
+      refresh() {
+        paint();
+      },
+      isOpen(id) {
+        return id === undefined ? stack.length > 0 : stack.some((l) => l.id === id);
+      },
+      get depth() {
+        return stack.length;
+      },
+    },
+    confirm(o) {
+      confirmCount += 1;
+      const id = `hk-confirm-${confirmCount}`;
+      return new Promise<boolean>((resolve) => {
+        const result = once<boolean>((value) => {
+          emit('ui-confirm', { level: id, result: value });
+          resolve(value);
+        });
+        api.menu.open({
+          id,
+          title: o.title,
+          legend: o.text,
+          viewer: true,
+          items: [
+            {
+              type: 'button',
+              label: 'viewer.cancel.label',
+              icon: '↩',
+              onPress: () => api.menu.close(id),
+            },
+            {
+              type: 'button',
+              label: o.action,
+              icon: o.icon ?? '⚠',
+              danger: true,
+              onPress: () => {
+                result.settle(true);
+                api.menu.close(id);
+              },
+            },
+          ],
+          // Back, Cancel, replacement or the session ending: all resolve false.
+          onClose: () => result.settle(false),
+        });
+      });
+    },
+    notice(text, params, durationMs = 4000) {
+      noticeText = tr(text, params);
+      emit('ui-notice', { text: noticeText, durationMs });
+      paintLine();
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => {
+        noticeText = undefined;
+        paintLine();
+      }, durationMs);
+    },
+    status(text, params = {}) {
+      const next = text === undefined ? undefined : { text, params };
+      const same =
+        next?.text === statusText?.text &&
+        JSON.stringify(next?.params) === JSON.stringify(statusText?.params);
+      if (same) return;
+      statusText = next;
+      paintLine();
+    },
+    hint(h) {
+      const entry = { icon: h.icon, text: h.text, gesture: h.gesture ?? 'tap' };
+      return {
+        show() {
+          activeHint = entry;
+          paint();
+        },
+        hide() {
+          if (activeHint === entry) activeHint = undefined;
+          paint();
+        },
+      };
+    },
+    setContext(next) {
+      if (next.stage === context.stage && next.tracking === context.tracking) return;
+      context = next;
+      paint();
+    },
+    show() {
+      root.hidden = false;
+      paint();
+    },
+    hide() {
+      root.hidden = true;
+    },
+    dispose() {
+      unsubscribe();
+      window.removeEventListener('resize', onResize);
+      if (noticeTimer) clearTimeout(noticeTimer);
+      overlay.removeEventListener('beforexrselect', onBeforeSelect);
+      overlay.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      root.remove();
+    },
+  };
+  return api;
+}

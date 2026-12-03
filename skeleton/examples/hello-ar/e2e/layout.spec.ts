@@ -1,0 +1,257 @@
+/**
+ * Measured layout of the AR interface (rules UI-01, UI-03, UI-04, UI-07):
+ * one-row bar, level within 20 % of the viewport height, no text overflow,
+ * targets of at least 44 × 44 px, in English and Spanish, at three widths.
+ * Also confirmations (UI-06) and notices over legends (UI-05).
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+const VIEWPORTS = [
+  { width: 360, height: 780 },
+  { width: 393, height: 852 },
+  { width: 412, height: 915 },
+];
+const LANGS = ['en', 'es'] as const;
+
+interface Measure {
+  rootRowHeight: number;
+  rowsWrap: boolean;
+  levelHeight: number;
+  dockHeight: number;
+  overflowing: string[];
+  smallTargets: string[];
+}
+
+async function measure(page: Page): Promise<Measure> {
+  return page.evaluate(() => {
+    const visible = (el: Element): boolean => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    };
+    const rows = [...document.querySelectorAll('.hk-row')].filter(visible) as HTMLElement[];
+    const rowsWrap = rows.some((row) => {
+      const tops = new Set(
+        [...row.children].filter(visible).map((c) => Math.round(c.getBoundingClientRect().top)),
+      );
+      return tops.size > 1;
+    });
+    const texts = [
+      ...document.querySelectorAll(
+        '.hk-line, .hk-level__path, .hk-button__label, .hk-slider__label',
+      ),
+    ].filter(visible);
+    const overflowing = texts
+      .filter((el) => {
+        const e = el as HTMLElement;
+        // Labels inside a scrollable row are allowed to be wider than the row, not than themselves.
+        return e.scrollWidth > e.clientWidth + 1;
+      })
+      .map((el) => `${el.className}: ${el.textContent ?? ''}`);
+    const targets = [...document.querySelectorAll('.hk-ui button, .hk-ui input')].filter(visible);
+    const smallTargets = targets
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width < 44 - 0.5 || r.height < 44 - 0.5;
+      })
+      .map(
+        (el) =>
+          `${el.className} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`,
+      );
+    const h = (sel: string): number => {
+      const el = document.querySelector(sel);
+      return el && visible(el) ? el.getBoundingClientRect().height : 0;
+    };
+    return {
+      rootRowHeight: h('.hk-row--root'),
+      rowsWrap,
+      levelHeight: h('.hk-level'),
+      dockHeight: h('.hk-dock'),
+      overflowing,
+      smallTargets,
+    };
+  });
+}
+
+for (const viewport of VIEWPORTS) {
+  for (const lang of LANGS) {
+    test(`bar layout ${viewport.width}x${viewport.height} ${lang}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`/?preview&lang=${lang}`);
+      await page.locator('.hk-button--primary').click();
+      await expect(page.locator('[data-hk-button="hello-settings"]')).toBeVisible();
+
+      const root = await measure(page);
+      expect(root.rowsWrap, 'root row wraps').toBe(false);
+      expect(root.rootRowHeight).toBeLessThanOrEqual(56);
+      expect(root.overflowing, 'text overflow (root)').toEqual([]);
+      expect(root.smallTargets, 'targets under 44 px (root)').toEqual([]);
+
+      await page.locator('[data-hk-button="hello-settings"]').click();
+      await expect(page.locator('.hk-level')).toBeVisible();
+      const level = await measure(page);
+      expect(level.rowsWrap, 'level row wraps').toBe(false);
+      expect(level.dockHeight / viewport.height, 'dock share of the screen').toBeLessThanOrEqual(
+        0.2,
+      );
+      expect(level.overflowing, 'text overflow (level)').toEqual([]);
+      expect(level.smallTargets, 'targets under 44 px (level)').toEqual([]);
+
+      // Submenu shows its current value and opens a child level with breadcrumbs.
+      const submenu = page.locator('.hk-button--submenu');
+      await expect(submenu).toContainText(lang === 'en' ? 'Colour: Orange' : 'Color: Naranja');
+      await submenu.click();
+      await expect(page.locator('.hk-level__path')).toHaveText(
+        lang === 'en' ? 'Settings › Colour' : 'Ajustes › Color',
+      );
+      await page.locator('.hk-level__back').click();
+      await expect(page.locator('.hk-level__path')).toHaveText(
+        lang === 'en' ? 'Settings' : 'Ajustes',
+      );
+      await page.locator('.hk-level__back').click();
+      await expect(page.locator('.hk-level')).toBeHidden();
+    });
+  }
+}
+
+test('reset asks first, Cancel keeps the placement, the action resets', async ({ page }) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await page.locator('[data-hk-button="hk-reset"]').click();
+  await expect(page.locator('.hk-level__path')).toHaveText('Place it again?');
+  const buttons = page.locator('.hk-level .hk-row .hk-button');
+  await expect(buttons.first()).toContainText('Cancel');
+  await expect(buttons.last()).toHaveClass(/hk-button--danger/);
+  await buttons.first().click();
+  await expect(page.locator('.hk-level')).toBeHidden();
+  const placed = () =>
+    page.evaluate(
+      () => (window as unknown as { __hk: { state(): { placed: boolean } } }).__hk.state().placed,
+    );
+  expect(await placed()).toBe(true);
+
+  await page.locator('[data-hk-button="hk-reset"]').click();
+  await page.locator('.hk-level .hk-button--danger').click();
+  await expect.poll(placed).toBe(true); // the preview places again on its table
+  const events = await page.evaluate(() =>
+    (window as unknown as { __hk: { events(): { type: string; data: unknown }[] } }).__hk
+      .events()
+      .map((e) => `${e.type} ${JSON.stringify(e.data)}`),
+  );
+  expect(events).toContain('reset {}');
+  // UI actions are in the event log for phone sessions: the press, the level, the answer.
+  expect(events).toContain('ui-press {"button":"hk-reset"}');
+  expect(events.filter((e) => e.startsWith('ui-confirm')).map((e) => e.endsWith('true}'))).toEqual([
+    false,
+    true,
+  ]);
+});
+
+test('a notice replaces the level legend for its duration, then the legend returns', async ({
+  page,
+}) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await page.locator('[data-hk-button="hello-settings"]').click();
+  const line = page.locator('.hk-line');
+  await expect(line).toHaveClass(/hk-line--legend/);
+  const legend = (await line.textContent()) ?? '';
+  expect(legend).not.toBe('');
+
+  await page.evaluate(() => {
+    const hk = (
+      window as unknown as {
+        __hk: { ctx: { ui: { notice(text: () => string, p: object, ms: number): void } } };
+      }
+    ).__hk;
+    hk.ctx.ui.notice(() => 'Test notice', {}, 1500);
+  });
+  await expect(line).toHaveText('Test notice');
+  await expect(line).toHaveClass(/hk-line--notice/);
+  // A repaint of the level (toggling an item) must not overwrite the notice (UI-05).
+  await page.locator('.hk-level .hk-button--toggle').click();
+  await expect(line).toHaveText('Test notice');
+  await expect(line).toHaveText(legend, { timeout: 3000 });
+  await expect(line).not.toHaveClass(/hk-line--notice/);
+});
+
+test('edge arrows stay on screen, with the label towards the centre (UI-09)', async ({ page }) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __hk: { state(): { placed: boolean } } }).__hk.state().placed,
+      ),
+    )
+    .toBe(true);
+
+  for (const side of [1, -1]) {
+    // A target 20 m to the camera's right (or left): always off screen.
+    await page.evaluate((s) => {
+      interface V3 {
+        applyQuaternion(q: unknown): V3;
+        multiplyScalar(k: number): V3;
+        add(v: V3): V3;
+      }
+      const hk = (
+        window as unknown as {
+          __hk: {
+            ctx: {
+              camera: {
+                position: V3 & { constructor: new (x: number, y: number, z: number) => V3 };
+                quaternion: unknown;
+              };
+              ui: { edge: { track(id: string, t: { label: string; position: () => V3 }): void } };
+            };
+          };
+        }
+      ).__hk;
+      const cam = hk.ctx.camera;
+      const Vector = cam.position.constructor;
+      hk.ctx.ui.edge.track('e2e-target', {
+        label: 'app.cube.label',
+        position: () =>
+          new Vector(s, 0, 0).applyQuaternion(cam.quaternion).multiplyScalar(20).add(cam.position),
+      });
+    }, side);
+    const node = page.locator('.hk-edge').last();
+    await expect(node).toBeVisible();
+    const box = await node.evaluate((el) => {
+      const r = (sel: string) => {
+        const b = el.querySelector(sel)?.getBoundingClientRect();
+        return b ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom } : undefined;
+      };
+      return {
+        arrow: r('.hk-edge__arrow'),
+        label: r('.hk-edge__label'),
+        w: innerWidth,
+        h: innerHeight,
+      };
+    });
+    for (const part of [box.arrow, box.label]) {
+      expect(part).toBeDefined();
+      if (!part) continue;
+      expect(part.left, 'inside the left edge').toBeGreaterThanOrEqual(0);
+      expect(part.right, 'inside the right edge').toBeLessThanOrEqual(box.w);
+      expect(part.top).toBeGreaterThanOrEqual(0);
+      expect(part.bottom).toBeLessThanOrEqual(box.h);
+    }
+    if (box.arrow && box.label) {
+      if (side > 0) expect(box.label.right).toBeLessThanOrEqual(box.arrow.left);
+      else expect(box.label.left).toBeGreaterThanOrEqual(box.arrow.right);
+    }
+  }
+});
+
+test('exit with content asks first; back cancels', async ({ page }) => {
+  await page.goto('/?preview&lang=es');
+  await page.locator('.hk-button--primary').click();
+  await page.locator('[data-hk-button="hk-exit"]').click();
+  await expect(page.locator('.hk-level__path')).toHaveText('¿Salir de la AR?');
+  await expect(page.locator('.hk-line')).toHaveText('Se pierde lo que colocaste.');
+  await page.locator('.hk-level__back').click();
+  await expect(page.locator('.hk-level')).toBeHidden();
+  await page.locator('[data-hk-button="hk-exit"]').click();
+  await page.locator('.hk-level .hk-button--danger').click();
+  await expect(page.locator('.hk-start')).toBeVisible();
+});

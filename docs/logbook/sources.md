@@ -2,7 +2,7 @@
 
 Annotated bibliography. Each entry says what HauntKit took from the source and where it is applied. DOIs were checked against Crossref on 2026-12-02; page numbers refer to the published PDF and were checked against the full text unless marked **not verified**.
 
-Rule IDs (`UI-…`, `TR-…`, `SF-…`) refer to [skeleton/docs/design-rules.md](../../skeleton/docs/design-rules.md) once that file exists (T05 onwards).
+Rule IDs (`UI-…`, and from later tasks `TR-…` and `SF-…`) refer to [skeleton/docs/design-rules.md](../../skeleton/docs/design-rules.md).
 
 ## 1. Handheld AR design and evaluation
 
@@ -12,7 +12,7 @@ _Synthesizing Evidence-Based AR Design Recommendations and Identifying Gaps in P
 
 - Method: 175 recommendations from 27 papers (p. 3), grouped into 96 guidelines under 17 themes, then checked against 52 commercial handheld AR apps (p. 2).
 - Findings we design against (p. 5): only 6 of 52 apps (11.54 %) gave clear visual and auditory feedback for interactions or tracking events; only 13 (25 %) gave real-time feedback on whether the user was doing the task correctly; none optimised the interface for one-handed use. Only 38.46 % (n = 20) had any onboarding beyond basic instructions (p. 6). Privacy, safety, collaboration and accessibility are underrepresented in guidelines and practice (pp. 1–2).
-- **Applied:** the viewer ships tracking feedback, corrective guidance, a thumb-reachable bottom bar, onboarding and permission explanations as defaults, so every app built on it closes these gaps without extra work. Planned rules: tracking feedback, corrective feedback, one-hand reach, onboarding.
+- **Applied:** the viewer ships tracking feedback, corrective guidance, a thumb-reachable bottom bar, onboarding and permission explanations as defaults, so every app built on it closes these gaps without extra work. Rules UI-01 (one-hand reach: the bottom bar) and UI-05 (feedback in one predictable line); tracking and corrective feedback follow as `TR-` rules in tasks 6 and 7.
 
 ### Derby, Aros, Chaparro (2025)
 
@@ -20,7 +20,8 @@ _The validation of a heuristic toolkit for augmented reality: the Derby Dozen._ 
 
 - 12 heuristics and 109 checklist items in an auto-scored spreadsheet (pp. 1, 6). Experts found Unboxing & Set-up, Cognitive Overload and User Interaction the most useful (p. 3).
 - Inter-rater reliability (Krippendorff's alpha) was higher than the control checklist but still modest, for example α = 0.4457 vs 0.072 and α = 0.4774 vs 0.1811 on two app/device pairs (p. 5).
-- **Applied:** `design-rules.md` is organised by these categories; evaluation (T30) uses two independent evaluators and reports agreement honestly.
+- The 12 heuristics are the 11 categories of the 2022 checklist (p. 2: Unboxing & Set-up, Help & Documentation, Cognitive Overload, Integration of Physical & Virtual Worlds, Consistency & Standards, Collaboration, Comfort, Feedback, User Interaction, Recognition Rather than Recall, Device Maintainability) plus Privacy, added after the expert review (p. 3).
+- **Applied:** every rule in `design-rules.md` names its Derby Dozen heuristic; evaluation (T30) uses two independent evaluators and reports agreement honestly.
 
 ### Santos, Polvi, Taketomi, Yamamoto, Sandor, Kato (2015)
 
@@ -35,7 +36,7 @@ _Experiences with the Impact of Tracking Technology in Mobile Augmented Reality 
 
 - Participants read tracking-induced misplacement of AR arrows as intentional instructions (p. 2).
 - 16 participants, 267 tracking errors lasting 9 % of AR time, median 1.8 s; errors per level kept decreasing after a training phase (Kendall's τ = −0.82), and people changed how they held the phone to stabilise tracking (p. 3).
-- **Applied:** nothing moves in silence (any correction above a threshold is shown and announced); first-session tests run without a tutor and note grip changes.
+- **Applied:** nothing moves in silence (any correction above a threshold is shown and announced); app controls step aside while tracking is lost (UI-08); first-session tests run without a tutor and note grip changes.
 
 ### Rovira, Fatah gen Schieck, Blume, Julier (2020)
 
@@ -64,7 +65,7 @@ _Usability Principles for Augmented Reality Applications in a Smartphone Environ
 
 _Active Text Drawing Styles for Outdoor Augmented Reality: A User-Based Study and Design Implications._ IEEE Virtual Reality 2007, pp. 35–42. https://doi.org/10.1109/VR.2007.352461
 
-- Text legibility over real backgrounds depends on the drawing style. **Applied:** critical text sits on solid, high-contrast panels.
+- Text legibility over real backgrounds depends on the drawing style. **Applied:** critical text sits on solid, high-contrast panels (UI-04).
 
 ## 2. Tracking stability and spatial alignment
 
@@ -101,13 +102,15 @@ _DepthLab: Real-time 3D Interaction with Depth Maps for Mobile Augmented Reality
 - Mandel, T. (1997). _The Elements of User Interface Design._ Wiley. Three golden rules: place users in control, reduce memory load, make the interface consistent.
 - Nielsen, J. (1994). Enhancing the explanatory power of usability heuristics. CHI '94. https://doi.org/10.1145/191666.191729 (**not verified** in Crossref yet). Ten heuristics: https://www.nngroup.com/articles/ten-usability-heuristics/
 - Shneiderman, B., et al. _Designing the User Interface_, eight golden rules: https://www.cs.umd.edu/users/ben/goldenrules.html
+- **Applied:** Nielsen 3 and 6 with Shneiderman's "reduce short-term memory load" in UI-02 (levels with breadcrumbs, values in labels); Nielsen 5 with "permit easy reversal of actions" in UI-06 (confirm only what cannot be undone).
 
 ## 4. Platform guidelines and standards
 
 - Google ARCore design guidelines: https://developers.google.com/ar/design (environment, user movement, safety and comfort, UI, realism, placement).
 - Apple Human Interface Guidelines, Augmented reality: https://developer.apple.com/design/human-interface-guidelines/augmented-reality
 - W3C, XR Accessibility User Requirements (XAUR): https://www.w3.org/TR/xaur/
-- W3C, WCAG 2.2: https://www.w3.org/TR/WCAG22/
+- W3C, WCAG 2.2: https://www.w3.org/TR/WCAG22/ (read 2026-12-02). Success criteria 2.5.5 Target Size (Enhanced), 1.4.1 Use of Color and 2.3.3 Animation from Interactions in UI-07; 4.1.3 Status Messages in UI-05.
+- W3C, WebXR DOM Overlays Module Level 1: https://www.w3.org/TR/webxr-dom-overlays-1/ (read 2026-12-02). Section 2.1: cancelling `beforexrselect` suppresses `selectstart`, `selectend` and `select`; DOM events such as `pointerdown` can arrive before or after it. **Applied:** UI-10 cancels the event and adds a 700 ms guard for the other order.
 - Nielsen Norman Group, AR UX guidelines: https://www.nngroup.com/articles/ar-ux-guidelines/
 
 ## 5. Drawing to 3D

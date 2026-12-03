@@ -1,5 +1,6 @@
 export { createARApp, VIEWER_STRINGS } from './app.ts';
 export type {
+  ViewerUI,
   ARAppConfig,
   ARAppContext,
   ARAppHooks,
@@ -83,3 +84,12 @@ export type { PlatformChoice, PlatformProbe, PreviewReason } from './platform/se
 export { WebXRAdapter } from './platform/webxr.ts';
 export type { WebXRAdapterOptions } from './platform/webxr.ts';
 export { applyTheme, THEME_VARIABLES, themeToCssVariables } from './theme.ts';
+export type { Bar, ConfirmOptions, HintHandle, Item, Level, RootButton, Text } from './ui/bar.ts';
+export { edgePlacement, isOnScreen } from './ui/edge.ts';
+export type { EdgeInput, EdgePlacement, Insets } from './ui/edge.ts';
+export type { EdgeTarget } from './ui/edge-indicators.ts';
+export { backLevel, breadcrumbs, closeLevel, openLevel } from './ui/level-stack.ts';
+export type { LevelEntry, LevelStack } from './ui/level-stack.ts';
+export { isPhaseVisible } from './ui/phase.ts';
+export type { Phase } from './ui/phase.ts';
+export { createFrameStats, percentile } from './stats.ts';

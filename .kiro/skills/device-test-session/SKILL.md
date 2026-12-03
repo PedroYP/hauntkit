@@ -62,6 +62,7 @@ To ask at the end of the turn, mark a milestone: `node scripts/milestone.ts mark
 4. Call `record_stop`. It returns a contact sheet of the whole recording, the telemetry file (stage, tracking, fps, loop p90, candidate, focus) and any focus changes.
 5. Read the telemetry next to the sheet. To look closer at a moment, call `contact_sheet` with `startS`/`endS`. Use `screenshot` with mode `page` for a full-resolution still of the page alone.
 6. Describe only the app under test. If the focus left Chrome during the recording, or a floating window covers part of the screen, ignore that content and do not describe it.
+7. **Undo every change a scripted check makes to the live page** before handing the phone back. Test targets (`ctx.ui.edge.track`), notices, language switches and extra levels stay in the page after the check ends and after Exit, and the person will read them as app behaviour (FN-011). Keep the function that `track` returns and call it, or reload the page (`cdp_eval` with `location.reload()`) and tell the person.
 
 What to look for:
 
