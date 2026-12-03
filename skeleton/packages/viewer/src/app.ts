@@ -149,6 +149,10 @@ export interface CandidateInfo {
   surface?: 'floor' | 'table' | 'wall' | 'side';
 }
 
+/** `waiting`: the guard can measure, but has no measurement yet; no far target meanwhile. */
+export type FarVerdict = 'clear' | 'blocked' | 'waiting';
+export type FarGuard = (point: Vec3) => FarVerdict;
+
 export interface ViewerModule extends ModuleDescriptor {
   setup?(ctx: ARAppContext): void | Promise<void>;
   onFrame?(ctx: ARAppContext, frame: FrameInfo): void;
@@ -229,6 +233,12 @@ export interface ARAppContext {
   setAiming(owner: string, on: boolean, surface?: SurfaceWanted): void;
   /** Run or pause the platform's depth sensing (it costs power; modules ask for it). */
   setDepthActive(on: boolean): void;
+  /**
+   * A module that measures real distances checks far targets (PL-01): for a far point
+   * (world), is something real in front of it, or must the target wait for a first
+   * measurement? One guard at a time; undefined removes it.
+   */
+  setFarGuard(guard: FarGuard | undefined): void;
   /**
    * Depth measured the real surface under the placed content at world height `y` (TR-19):
    * the content moves onto it when it is 3 cm or more away (announced), and when it rests
@@ -445,6 +455,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let surfaceClockMs = 0;
   // Far placement and aiming tools (T09).
   let farHitNow: FarHit | undefined;
+  let farGuard: FarGuard | undefined;
+  let lastFarVerdict: FarVerdict = 'clear';
   let requestedFar = false;
   /** Modules that aim with the reticle outside scanning (marks), and what they accept. */
   const aimers = new Map<string, SurfaceWanted>();
@@ -1045,7 +1057,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
               s.correction !== 'ignored' &&
               seenThroughWall(eye, hit.point, s.published),
           );
-        if (hit && !behindWall) {
+        // A wall the platform has not found as a plane: depth, where a module measures
+        // it, says whether something real stands in front of the point (FN-030).
+        const verdict = hit && !behindWall && farGuard ? farGuard(hit.point) : 'clear';
+        if (hit && !behindWall && verdict !== lastFarVerdict) {
+          lastFarVerdict = verdict;
+          events.push('far-guard', { verdict, distanceM: Math.round(hit.distanceM * 10) / 10 });
+        }
+        if (hit && !behindWall && verdict === 'clear') {
           farHitNow = hit;
           effective = {
             candidate: {
@@ -1518,6 +1537,10 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     },
     setDepthActive(on) {
       adapter.setDepthActive?.(on);
+    },
+    setFarGuard(guard) {
+      farGuard = guard;
+      lastFarVerdict = 'clear';
     },
     confirmSupport(y) {
       if (!placement.placed || !Number.isFinite(y)) return;

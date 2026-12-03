@@ -175,6 +175,60 @@ test('depth: a real wall in front hides the cube, one behind it does not', async
   expect(distance(again.rgb, none.rgb)).toBeLessThan(12);
 });
 
+test('the far guard: a real wall in front of a far point blocks it, one behind it does not (PL-01, FN-030)', async ({
+  page,
+}) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __hk: { state(): { placed: boolean } } }).__hk.state().placed,
+      ),
+    )
+    .toBe(true);
+  await page.waitForTimeout(1500);
+  /** Injects a wall at `wallM` (or none), waits two frames, checks a point 6 m ahead. */
+  const verdict = (wallM: number | null): Promise<string> =>
+    page.evaluate(async (d) => {
+      interface V3 {
+        x: number;
+        y: number;
+        z: number;
+        applyMatrix4(m: unknown): V3;
+      }
+      const hk = (
+        window as unknown as {
+          __hk: {
+            module(id: string): {
+              inject(m: number | undefined): void;
+              farCheck(p: [number, number, number]): string;
+            };
+            ctx: {
+              camera: {
+                matrixWorld: unknown;
+                position: { constructor: new (...a: number[]) => V3 };
+              };
+            };
+          };
+        }
+      ).__hk;
+      const depth = hk.module('depth');
+      depth.inject(d ?? undefined);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const Vector = hk.ctx.camera.position.constructor;
+      // 6 m straight ahead of the camera, in the world.
+      const p = new Vector(0, 0, -6).applyMatrix4(hk.ctx.camera.matrixWorld);
+      return depth.farCheck([p.x, p.y, p.z]);
+    }, wallM);
+
+  expect(await verdict(null)).toBe('clear'); // the 3D view has no depth
+  expect(await verdict(2)).toBe('blocked'); // the plain wall of FN-030, 2 m away
+  expect(await verdict(8)).toBe('clear'); // a wall behind the point
+  expect(await verdict(5.5)).toBe('clear'); // within depth noise of the point
+  expect(await verdict(null)).toBe('clear');
+});
+
 test('depth puts the cube on the real surface it sees, and leaves it when depth agrees (TR-19, FN-025)', async ({
   page,
 }) => {

@@ -11,4 +11,5 @@
 - [x] 7c. Saving always offered with a replace question, the line saying what a place keeps, return guidance by surface, near misses accepted first, tolerance max(8 cm, 6 %) (3.4, 3.8, FN-027)
 - [x] 7d. Beyond a near miss only "tap again" is offered; a pair accepted with a difference counts it in the error line (`returnErrorM`, A6; FN-029)
 - [x] 8. Phone session: marks on the floor, a space saved and recovered in a new AR session (FN-029; the page was not reloaded, the space was read again from storage); the view from below the table (FN-020)
-- [ ] 8b. Phone: a far mark and a mark on a wall (verified on desktop only)
+- [x] 8b. Phone: a mark on a wall (FN-030); far targets refused by depth in front of a wall that is not yet a plane (`farBlockedByDepth`, F4, `farCheck`, `ctx.setFarGuard`; FN-030)
+- [ ] 8c. Phone, outdoors: a far mark beyond hit-test (indoors hit-test reached 6.8 m; planned with roadmap task 26, beach AR)

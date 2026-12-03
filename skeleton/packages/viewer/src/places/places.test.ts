@@ -14,7 +14,7 @@ import {
   toWorldFrame,
   type Frame,
 } from './align.ts';
-import { FAR, farHit, farUncertaintyM } from './far.ts';
+import { FAR, farBlockedByDepth, farHit, farUncertaintyM } from './far.ts';
 import {
   addMark,
   clearMarks,
@@ -98,6 +98,32 @@ describe('far placement (F1 to F3)', () => {
     const hit = farHit([0, 1.4, 0], [Math.cos(0.0524), -Math.sin(0.0524), 0], 0);
     expect(hit?.distanceM).toBeCloseTo(26.7, 0);
     expect(hit?.uncertaintyM).toBeGreaterThan(4);
+  });
+
+  it('F4: depth blocks a far point only when something real is clearly in front of it', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1, max: 60, noNaN: true }),
+        fc.array(fc.option(fc.double({ min: 0.05, max: 80, noNaN: true }), { nil: undefined }), {
+          maxLength: 9,
+        }),
+        (pointM, depths) => {
+          const valid = depths.filter((d): d is number => d !== undefined);
+          const margin = Math.max(FAR.depthMarginM, FAR.depthMarginRel * pointM);
+          const blocked = farBlockedByDepth(pointM, depths);
+          // Too few readings: nothing is known, nothing is blocked.
+          if (valid.length < FAR.depthMinSamples) expect(blocked).toBe(false);
+          // Every reading clearly in front: blocked; none clearly in front: never blocked.
+          if (valid.length >= FAR.depthMinSamples && valid.every((d) => d < pointM - margin))
+            expect(blocked).toBe(true);
+          if (valid.every((d) => d >= pointM - margin)) expect(blocked).toBe(false);
+        },
+      ),
+    );
+    // FN-030: a plain wall 2 m away in front of a far point 6.5 m away.
+    expect(farBlockedByDepth(6.5, [2, 2.1, 1.9, undefined, 2])).toBe(true);
+    // The open floor at the far point itself, read with depth noise.
+    expect(farBlockedByDepth(6.5, [6.1, 6.9, 5.4])).toBe(false);
   });
 });
 

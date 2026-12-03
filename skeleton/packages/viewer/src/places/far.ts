@@ -12,6 +12,17 @@ export const FAR = {
   maxM: 60,
   /** Pitch error assumed for the uncertainty (degrees). */
   pitchErrorDeg: 0.5,
+  /**
+   * Depth closer than the far point by more than max(absolute, relative × its depth)
+   * means something real stands in front: a wall the platform has not found as a plane.
+   * On the phone a plain wall 2 m away got a far target 6 to 7.6 m behind it (FN-030).
+   */
+  depthMarginM: 0.5,
+  depthMarginRel: 0.25,
+  /** Depth samples needed around the far point. */
+  depthMinSamples: 3,
+  /** With depth available, the far target waits this long for a first depth frame. */
+  depthWaitMs: 1500,
 } as const;
 
 export interface FarHit {
@@ -66,6 +77,30 @@ export function farHit(
     uncertaintyM: farUncertaintyM(heightM, depressionDeg),
     depressionDeg,
   };
+}
+
+/**
+ * Whether real depth around the far point shows something in front of it. `pointDepthM`
+ * is the far point's distance from the camera plane; `depthsM` are depth readings at and
+ * around its place in the view (undefined where depth is invalid). With too few readings
+ * nothing is known, and the point is not blocked: depth on phones ends at about 8 m,
+ * so an open floor beyond that reads invalid.
+ */
+export function farBlockedByDepth(
+  pointDepthM: number,
+  depthsM: readonly (number | undefined)[],
+): boolean {
+  const valid = depthsM
+    .filter((d): d is number => d !== undefined && Number.isFinite(d) && d > 0)
+    .sort((a, b) => a - b);
+  if (valid.length < FAR.depthMinSamples) return false;
+  const mid = valid.length / 2;
+  const median =
+    valid.length % 2 === 1
+      ? (valid[Math.floor(mid)] ?? 0)
+      : ((valid[mid - 1] ?? 0) + (valid[mid] ?? 0)) / 2;
+  const margin = Math.max(FAR.depthMarginM, FAR.depthMarginRel * pointDepthM);
+  return median < pointDepthM - margin;
 }
 
 /** Rounded distance and uncertainty for the line ("≈ 23 m ± 2 m"). */

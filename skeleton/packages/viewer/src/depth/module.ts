@@ -7,8 +7,9 @@
  * something uses it.
  */
 import { Vector3 } from 'three';
-import type { ARAppContext, ViewerModule } from '../app.ts';
+import type { ARAppContext, FarVerdict, ViewerModule } from '../app.ts';
 import type { Vec3 } from '../geometry.ts';
+import { FAR, farBlockedByDepth } from '../places/far.ts';
 import type { FrameInfo } from '../platform/adapter.ts';
 import {
   constantDepthFrame,
@@ -17,7 +18,7 @@ import {
   validShare,
   type DepthFrame,
 } from './frame.ts';
-import { ringNormal, transformPoint, unprojectView } from './geometry.ts';
+import { projectView, ringNormal, transformPoint, unprojectView } from './geometry.ts';
 import { createOcclusionPass, type OcclusionPass } from './occlusion-pass.ts';
 import {
   DEPTH,
@@ -54,6 +55,8 @@ export interface DepthModule extends ViewerModule {
   normalAt(u: number, v: number): Vec3 | undefined;
   /** Current floor band in metres. */
   band(): number;
+  /** Whether something real stands in front of a far point (world); the viewer's far guard. */
+  farCheck(point: Vec3): FarVerdict;
   /** Development helper: a wall at this distance replaces the platform's depth (undefined: stop). */
   inject(distanceM: number | undefined): void;
   /** Development helper: a horizontal floor at world height `y` replaces the platform's depth. */
@@ -100,6 +103,10 @@ function floorDepthFrame(
 }
 /** The support band applies while the camera is at least this far above the surface. */
 const SUPPORT_ABOVE_M = 0.05;
+/** Depth is read at the far point and this far around it (view coordinates). */
+const FAR_SAMPLE_OFFSET = 0.02;
+/** A far check after this long without one waits again for a first depth frame. */
+const FAR_ASK_GAP_MS = 1000;
 
 export function createDepthModule(options: DepthModuleOptions = {}): DepthModule {
   let ctx: ARAppContext | undefined;
@@ -124,6 +131,8 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   let supportQuietUntilMs = -Infinity;
   /** When depth last became fresh and valid; undefined while it is not (warm-up, FN-028). */
   let depthOkSinceMs: number | undefined;
+  let farWaitSinceMs = -Infinity;
+  let lastFarAskMs = -Infinity;
 
   const available = (): boolean =>
     injectedM !== undefined ||
@@ -163,6 +172,35 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
   };
   const supportWorld = new Vector3();
 
+  /**
+   * The far check (PL-01): is something real in front of the far point? Asking keeps
+   * depth running (a query), so the first ask waits for a first fresh frame, at most
+   * `FAR.depthWaitMs`; without depth by then the point is not blocked (FN-030).
+   */
+  const farGuard = (point: Vec3): FarVerdict => {
+    if (!ctx || !available()) return 'clear';
+    if (nowMs - lastFarAskMs > FAR_ASK_GAP_MS) farWaitSinceMs = nowMs;
+    lastFarAskMs = nowMs;
+    const f = queryFrame();
+    if (!f) return nowMs - farWaitSinceMs < FAR.depthWaitMs ? 'waiting' : 'clear';
+    const cam = ctx.camera;
+    const at = projectView(
+      transformPoint(cam.matrixWorldInverse.elements, point),
+      cam.projectionMatrix.elements,
+    );
+    if (!at) return 'clear';
+    const o = FAR_SAMPLE_OFFSET;
+    const offsets: readonly (readonly [number, number])[] = [
+      [0, 0],
+      [o, 0],
+      [-o, 0],
+      [0, o],
+      [0, -o],
+    ];
+    const depths = offsets.map(([du, dv]) => depthAtView(f, at.u + du, at.v + dv));
+    return farBlockedByDepth(at.d, depths) ? 'blocked' : 'clear';
+  };
+
   /** Real points across the view (world), for the support check. */
   const gridPoints = (f: DepthFrame): Vec3[] => {
     if (!ctx) return [];
@@ -183,6 +221,7 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       ctx = c;
       pass = createOcclusionPass();
       c.scene.add(pass.mesh);
+      c.setFarGuard(farGuard);
     },
     onFrame(c, frame: FrameInfo) {
       nowMs = frame.timeMs;
@@ -286,6 +325,7 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       );
     },
     dispose() {
+      ctx?.setFarGuard(undefined);
       pass?.dispose();
       pass = undefined;
     },
@@ -330,6 +370,7 @@ export function createDepthModule(options: DepthModuleOptions = {}): DepthModule
       return [w[0] - o[0], w[1] - o[1], w[2] - o[2]];
     },
     band: () => band,
+    farCheck: farGuard,
     inject(distanceM) {
       // Stopping an injection drops its frame at once (a real frame would age out in 250 ms).
       if (distanceM === undefined && injectedM !== undefined) latest = undefined;

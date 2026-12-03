@@ -512,4 +512,32 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - A hit through an undetected part of a table onto the floor below, and the floor's chips over the table (FN-024). Depth could refuse a hit that lies far behind the real surface; this is not done.
   - A surface 30 to 35 cm above the real floor taken as the floor (part 1).
   - The second session's impossible heights.
-  - A far mark and a mark on a wall have not been tried on the phone (viewer-places task 8b).
+  - A far mark and a mark on a wall have not been tried on the phone (viewer-places task 8b; see FN-030).
+
+## FN-030 · A mark on a wall; a far target behind a plain wall, then refused by depth
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging. **Label:** measured, unless marked.
+- **Method:** two guided tests with a 720 × 1600 video and a page sample every second. Times are seconds into each recording.
+  - "Marca lejana y marca en una pared", 100 s, skin 42.7 to 55.5 °C.
+  - "Marca lejana, otra vez", 100 s, skin 42.5 to 53.1 °C, after the fix below.
+  - Heat recorded (ADR-018).
+- **A mark on a wall, verified on the phone:**
+  - The plain wall became a stable "Pared" of 0.56 m² at 57 s. The reticle turned into the blue vertical ring on it, and "🚪 Salida" was marked at 63 s with orientation vertical.
+  - In the video the pin stood on the wall where the ring had been.
+  - The mark has no surface name: the hit was not inside the stable wall's outline. Why is **not verified**.
+- **A far target behind a plain wall (first test):**
+  - From 28 to 58 s the camera faced the same plain wall, 1.5 to 2 m away, before it was a plane. From 33 s on, far targets 4.8 to 7.6 m away (± 0.2 to 0.4 m) came and went, and the line said "A unos 6 m ± 1 m; elige qué es".
+  - The ray met the floor plane behind the wall. PL-01 refuses points behind a wall, but only behind walls found as planes.
+  - The person had already marked "⚠ Peligro" twice, at 2.8 m and on a table, before the far target appeared. The plan's step text covered the line that would have shown it. No far mark was made.
+- **The fix (PL-01):**
+  - Where depth is available, the far target needs depth to agree: depth read at the far point and at 4 points around it, with a median closer than the point by more than max(0.5 m, 25 %), refuses it.
+  - Asking keeps depth running. The target waits up to 1.5 s for a first depth frame. With too few readings, as on an open floor beyond depth's 8 m, the target is not refused.
+  - Code: `farBlockedByDepth` (property F4), the depth module's `farCheck`, and `ctx.setFarGuard`.
+  - **Verified** on desktop: `depth.spec.ts`, with injected walls at 2 m (refused), 5.5 m and 8 m (allowed) for a point 6 m away.
+- **Second test, after the fix:**
+  - At 23 s, facing the plain wall again, the guard refused a far point 7.4 m away, and no far reticle appeared (video, 20 to 27 s). **Verified** on the phone.
+  - At 87 to 95 s it refused points 14.6 m and 5.5 m away, with a wall in view.
+  - At 96 s it allowed a far point 2.1 m away on the real floor near a wall, where hit-test had no plane.
+  - Aimed through the door and along the flat, hit-test reached the floor plane up to 6.8 m away, so no far target was needed. The person's mark at 76 s was a near hit at 4.1 m.
+- **What this shows:** indoors, hit-test covers the floor in view, and far targets matter only outdoors, as ADR-007 plans for the beach waterline 20 to 40 m away. A far mark beyond hit-test on the phone is **not verified**. It moves to roadmap task 26, "Z-Day Drill: beach AR".
+- **Test design:** a step's text covers the bar's line for 8 s. A step that asks the person to wait for a line must leave that line visible.
