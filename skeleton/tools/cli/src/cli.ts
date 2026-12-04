@@ -8,12 +8,16 @@
  *   hk assets sample ghost <dir>           write the sample ghost, its levels and its float loop
  *   hk assets vat <asset.json> --motion float|shamble [--level N] [--frames 24] [--fps 12] [--name x]
  *                                          bake a vertex animation texture for crowds
+ *   hk drawing build <dir> --front f.jpg [--side s.jpg] [--top t.jpg] [--back b.jpg]
+ *        --height 1.7 [--depth 0.3] --id zombie --title Zombie --author name --license CC0-1.0
+ *        [--source url] [--motion shamble]  drawings to a validated asset folder (T13)
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildLevels, sampleGhost, validateCommand, writeSchema } from './assets.ts';
 import { bakeVat, MOTIONS } from './vat.ts';
+import { buildDrawingAsset } from './drawing.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 
@@ -22,7 +26,10 @@ const HELP = `Usage:
   hk assets lod <asset.json> [--ratios 0.25,0.06] [--error 0.01]
   hk assets schema
   hk assets sample ghost <dir>
-  hk assets vat <asset.json> --motion float|shamble [--level N] [--frames 24] [--fps 12] [--name x]`;
+  hk assets vat <asset.json> --motion float|shamble [--level N] [--frames 24] [--fps 12] [--name x]
+  hk drawing build <dir> --front f.jpg [--side s.jpg] [--top t.jpg] [--back b.jpg]
+       --height 1.7 [--depth 0.3] --id zombie --title Zombie --author name --license CC0-1.0
+       [--source url] [--motion shamble]`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -36,10 +43,66 @@ async function main(argv: string[]): Promise<number> {
       frames: { type: 'string' },
       fps: { type: 'string' },
       name: { type: 'string' },
+      front: { type: 'string' },
+      side: { type: 'string' },
+      top: { type: 'string' },
+      back: { type: 'string' },
+      height: { type: 'string' },
+      depth: { type: 'string' },
+      id: { type: 'string' },
+      title: { type: 'string' },
+      author: { type: 'string' },
+      license: { type: 'string' },
+      source: { type: 'string' },
       help: { type: 'boolean' },
     },
   });
   const [group, command, ...rest] = positionals;
+  if (group === 'drawing' && command === 'build') {
+    const dir = rest[0];
+    const heightM = Number(values.height);
+    const depthM = values.depth === undefined ? undefined : Number(values.depth);
+    const motion =
+      values.motion === undefined ? undefined : MOTIONS.find((m) => m === values.motion);
+    if (
+      !dir ||
+      !values.front ||
+      !(heightM > 0) ||
+      !values.id ||
+      !values.title ||
+      !values.author ||
+      !values.license ||
+      (depthM !== undefined && !(depthM > 0)) ||
+      (values.motion !== undefined && !motion)
+    ) {
+      console.log(HELP);
+      return 2;
+    }
+    const views = {
+      front: values.front,
+      ...(values.side ? { side: values.side } : {}),
+      ...(values.top ? { top: values.top } : {}),
+      ...(values.back ? { back: values.back } : {}),
+    };
+    const r = await buildDrawingAsset(dir, {
+      views,
+      heightM,
+      ...(depthM !== undefined ? { depthM } : {}),
+      id: values.id,
+      title: values.title,
+      author: values.author,
+      license: values.license,
+      ...(values.source ? { sourceUrl: values.source } : {}),
+      ...(motion ? { motion } : {}),
+    });
+    for (const p of r.drawingProblems) console.log(`drawing: ${p}`);
+    for (const p of r.problems)
+      console.log(`   ${p.severity.padEnd(7)} ${p.code.padEnd(20)} ${p.file}: ${p.message}`);
+    console.log(
+      `${r.asset.id}: ${r.asset.levels.map((l) => `${l.file} ${l.triangles.toLocaleString('en')}`).join(', ')} in ${r.ms} ms`,
+    );
+    return r.problems.some((p) => p.severity === 'error') ? 1 : 0;
+  }
   if (values.help || group !== 'assets' || !command) {
     console.log(HELP);
     return group === undefined || values.help ? 0 : 2;

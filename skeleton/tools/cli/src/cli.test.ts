@@ -7,6 +7,8 @@ import { buildLevels, defaultScreens, findAssets, sampleGhost, validateAsset } f
 import { boundsOf, GHOST, ghostBody, ghostEye } from './ghost.ts';
 import { gltfIO, inspectGlb } from './inspect.ts';
 import { MOTIONS, moveVertex } from './vat.ts';
+import { buildDrawingAsset } from './drawing.ts';
+import { encodePng, orient } from './image-io.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 const tmp = mkdtempSync(join(tmpdir(), 'hk-assets-'));
@@ -69,6 +71,70 @@ describe('hk assets', () => {
       writeFileSync(file, bytes);
     }
   }, 60_000);
+
+  it('builds a validated asset from a front and a side drawing, with a crowd motion (T13)', async () => {
+    const dir = join(tmp, 'zombie');
+    const paper = (draw: (x: number, y: number) => boolean): string => {
+      const w = 300;
+      const h = 400;
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y += 1)
+        for (let x = 0; x < w; x += 1) {
+          const p = 236 - (30 * x) / w;
+          data.set(draw(x, y) ? [90, 170, 80, 255] : [p, p, p, 255], (y * w + x) * 4);
+        }
+      const file = join(tmp, `${Math.random().toString(36).slice(2)}.png`);
+      writeFileSync(file, encodePng({ width: w, height: h, data }));
+      return file;
+    };
+    const front = paper((x, y) => ((x - 150) / 70) ** 2 + ((y - 200) / 170) ** 2 <= 1);
+    const side = paper((x, y) => ((x - 150) / 35) ** 2 + ((y - 200) / 170) ** 2 <= 1);
+    const r = await buildDrawingAsset(dir, {
+      views: { front, side },
+      heightM: 1.7,
+      id: 'zombie',
+      title: 'Zombie',
+      author: 'Test',
+      license: 'CC0-1.0',
+      motion: 'shamble',
+    });
+    expect(r.problems.filter((p) => p.severity === 'error')).toEqual([]);
+    expect(r.drawingProblems).toEqual([]);
+    expect(r.asset.levels.map((l) => l.file)).toEqual(['zombie-lod0.glb', 'zombie-lod1.glb']);
+    expect(r.asset.sizeM.height).toBeCloseTo(1.7, 3);
+    // Width from the front (140 px of 340), depth from the side (70 px of 340).
+    expect(r.asset.sizeM.width / 1.7).toBeCloseTo(140 / 340, 1);
+    expect(r.asset.sizeM.depth / 1.7).toBeCloseTo(70 / 340, 1);
+    expect(r.asset.provenance.origin).toBe('drawing');
+    expect(r.asset.animations?.[0]?.name).toBe('shamble');
+    const s = await inspectGlb(join(dir, 'zombie-lod0.glb'));
+    expect(s.extensions).toContain('EXT_meshopt_compression');
+    expect(s.maxTexturePx).toBe(1024);
+    // One drawing only: the thickness must be given (ADR-004).
+    await expect(
+      buildDrawingAsset(join(tmp, 'flat'), {
+        views: { front },
+        heightM: 1.7,
+        id: 'flat',
+        title: 'Flat',
+        author: 'Test',
+        license: 'CC0-1.0',
+      }),
+    ).rejects.toThrow(/thickness/);
+  }, 60_000);
+
+  it('reads the orientation a phone wrote into a photo', () => {
+    // 2 × 1 pixels, red then blue; orientation 6 turns them into 1 × 2, red on top.
+    const img = {
+      width: 2,
+      height: 1,
+      data: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]),
+    };
+    const turned = orient(img, 6);
+    expect([turned.width, turned.height]).toEqual([1, 2]);
+    expect(Array.from(turned.data.subarray(0, 4))).toEqual([255, 0, 0, 255]);
+    expect(orient(img, 1)).toBe(img);
+  });
 
   it('bakes motions that loop and leave a zombie standing where it was', () => {
     for (const motion of MOTIONS) {

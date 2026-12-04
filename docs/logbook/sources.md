@@ -163,6 +163,10 @@ _A Method for Animating Children's Drawings of the Human Figure._ ACM TOG 42(3),
 - Otsu, N. (1979). _A Threshold Selection Method from Gray-Level Histograms._ IEEE Transactions on Systems, Man, and Cybernetics 9(1), pp. 62–66. https://doi.org/10.1109/TSMC.1979.4310076 (**not verified** in Crossref). The threshold that maximises the variance between two classes of a histogram. **Applied:** `otsu` in `skeleton/packages/drawing/src/segment.ts` (DW-01).
 - Sýkora, D., Kavan, L., Čadík, M., et al. (2014). _Ink-and-Ray: Bas-Relief Meshes for Adding Global Illumination Effects to Hand-Drawn Characters._ ACM TOG 33(2), article 16. https://doi.org/10.1145/2591011 (**not verified** in Crossref). Inflating a drawn region by solving a Poisson equation and taking a square root, for round cross-sections. **Applied:** `inflate` in `skeleton/packages/drawing/src/inflate.ts` (DW-02, ADR-028).
 
+- Gibson, S. F. F. (1998). _Constrained Elastic Surface Nets: Generating Smooth Surfaces from Binary Segmented Data._ MICCAI 1998, LNCS 1496, pp. 888–898. https://doi.org/10.1007/BFb0056277 (**not verified** in Crossref). One vertex per cell the surface crosses, joined across crossed edges. **Applied:** `surfaceNets` in `skeleton/packages/drawing/src/hull.ts` (DW-06, ADR-029).
+- Borgefors, G. (1986). _Distance Transformations in Digital Images._ CVGIP 34(3), pp. 344–371. https://doi.org/10.1016/S0734-189X(86)80047-0 (**not verified** in Crossref). The 3-4 chamfer distance in two passes. **Applied:** `signedDistance` in `hull.ts`.
+- pngjs 7.0.0 (MIT) and jpeg-js 0.4.4 (BSD-3-Clause), npm registry, read 2026-12-04: PNG and JPEG in pure JavaScript. **Applied:** `skeleton/tools/cli/src/image-io.ts` (T13).
+
 ### Laurentini (1994)
 
 _The Visual Hull Concept for Silhouette-Based Image Understanding._ IEEE TPAMI 16(2), pp. 150–162. https://doi.org/10.1109/34.273735 (ADR-004).

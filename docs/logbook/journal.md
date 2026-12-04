@@ -1116,3 +1116,23 @@ FN-032 records the tests.
 **Evidence:** FN-035 (measured and verified on the phone); `drawing.test.ts` (verified on desktop).
 
 **Next.** T13 (Studio, reduced).
+
+## 2026-12-04 · T13 · Studio: the view standard and shape from 2 to 4 drawings
+
+**What happened.** T13, at the reduced scope agreed today: the view standard, and shape from more than one drawing, as a reproducible command that writes asset folders.
+
+**Decisions.** ADR-029; rule DW-06.
+
+- **Fitted inflation:** the front's round profile is fitted to the side at every height, instead of intersecting extrusions. A front circle and a side circle give a sphere within 6 % of its volume, where the plain visual hull is 27 % too large. A top drawing cuts the shape.
+- **Colours:** each face takes the view it faces.
+- **The view standard as data** (ADR-004): the next view and its reason, at most 4 views, the back never for shape, and the thickness asked only with one view.
+- **`hk drawing build`:** photos to a validated asset folder, with two Meshopt levels and an optional crowd motion.
+- **Dependencies:** `pngjs` 7.0.0 and `jpeg-js` 0.4.4, pinned, to read photos in Node; a phone's orientation tag is applied.
+
+**What was done.** `views.ts`, `hull.ts` and `multiview.ts` in `@hauntkit/drawing`; `image-io.ts` and `drawing.ts` in `@hauntkit/cli`; 8 new tests.
+
+**Numbers (measured on desktop).** A front and a side PNG (300 × 400) become a validated 1.7 m asset in the `cli.test.ts` run; the drawing package's 15 tests take 5 s.
+
+**Evidence:** verified on desktop. The command has no phone part; the Studio page is T14.
+
+**Next.** T14 (Kiro vision tasks, the asset-artist agent, the Studio page).

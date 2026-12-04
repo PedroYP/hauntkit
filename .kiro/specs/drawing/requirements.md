@@ -33,6 +33,13 @@ A photo of a drawing on paper becomes a rounded 3D model at the real size the pe
 3.2 In AR, Settings › Modelo SHALL offer "Mi dibujo" once a drawing is kept; with it, Settings › Multitud SHALL make a crowd of the drawing (a shambling ring, a swaying group).
 3.3 THE start screen's links SHALL keep the chosen language.
 
+### 4. The Studio (Task 13, reduced scope; ADR-029)
+
+4.1 THE view standard SHALL say, per subject class, which drawing to ask for next and why: at most 4 views, never the back for shape (ADR-004).
+4.2 WITH a front and a side drawing, THE model SHALL take its width from the front and its thickness from the side, at the declared height; a top drawing SHALL cut it.
+4.3 Each face SHALL take its colours from the view it faces.
+4.4 `hk drawing build` SHALL write a validated asset folder from PNG or JPEG photos (with the camera's orientation applied), require the thickness with one view, refuse an unacceptable license before writing, and bake a crowd motion when asked.
+
 ## Correctness properties
 
 - DW1 Segmentation: IoU ≥ 0.9 for random ellipses, outlined or filled, under a shadow; a stray mark is left out.
@@ -40,6 +47,7 @@ A photo of a drawing on paper becomes a rounded 3D model at the real size the pe
 - DW3 Contract: `checkScale` and `checkPivot` find nothing for every level; the height (and the thickness, when given) is exact.
 - DW4 Thickness follows width: a body 20 cells wide is more than 3 times thicker than an arm 4 cells wide, and the arm's height is about half its width.
 - DW5 Determinism.
+- DW6 Views: a front circle and a side circle give a sphere within 6 % of its volume (the plain hull gives +27 %); the side sets the thickness; a top view lowers the volume; meshes are closed.
 
 ## Non-goals for T12
 

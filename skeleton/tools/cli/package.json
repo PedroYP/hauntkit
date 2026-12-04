@@ -17,7 +17,13 @@
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
     "@hauntkit/assets": "*",
+    "@hauntkit/drawing": "*",
+    "jpeg-js": "0.4.4",
     "meshoptimizer": "1.3.0",
+    "pngjs": "7.0.0",
     "prettier": "3.10.1"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5"
   }
 }

@@ -31,9 +31,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
 - [x] 12. Instant drawing to 3D in the browser
   - _Requirements: R6_
   - Spec: `drawing` (ADR-028, DW-01 to DW-05, FN-035). Not seen on the phone: a crowd of a drawing (verified on desktop).
-- [ ] 13. Studio pipeline and view standard
+- [x] 13. Studio pipeline and view standard
   - _Requirements: R6_
-  - Reduced scope (2026-12-04): the view standard and a visual hull from 2 to 4 views; no part-aware inflation.
+  - Reduced scope (2026-12-04): the view standard and a visual hull from 2 to 4 views; no part-aware inflation. Done as fitted inflation (ADR-029, DW-06), with `hk drawing build`.
 - [ ] 14. Kiro vision tasks, asset-artist agent and Studio page
   - _Requirements: R6_
 - [ ] 15. Headless Blender scripts (and optional Blender MCP)

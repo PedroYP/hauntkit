@@ -7,3 +7,4 @@
 - [x] 5. hello-ar: `drawing.html` and `drawing-page.ts`; "Mi dibujo" in Settings › Modelo; a crowd of the drawing; `drawing.spec.ts`
 - [x] 6. ADR-028; DW-01 to DW-05
 - [x] 7. Phone check: a real drawing photographed with the phone, the time to build (577 ms), the model in AR (FN-035). The back's colours fixed after it. Not seen on the phone: a crowd of the drawing.
+- [x] 8. T13 (reduced scope, ADR-029): `views.ts` (the view standard as data), `hull.ts` (fitted inflation, surface nets, a top view as a hull cut), `multiview.ts` (colours by facing view, one atlas), `hk drawing build` (PNG and JPEG with orientation, validated asset folder, optional crowd motion); `hull.test.ts`, `cli.test.ts`; DW-06

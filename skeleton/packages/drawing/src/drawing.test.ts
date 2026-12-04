@@ -9,6 +9,7 @@ import {
 import { drawingManifest, drawingToModel, type DrawingModel } from './drawing.ts';
 import { createImage, type RgbaImage } from './image.ts';
 import { inflate } from './inflate.ts';
+import { drawingFromViews } from './multiview.ts';
 import { buildMesh, type MeshData } from './mesh.ts';
 import { segmentDrawing } from './segment.ts';
 
@@ -270,5 +271,30 @@ describe('DW-02 and DW-03: the model follows the asset contract', () => {
     expect(Array.from(a.levels[0]?.positions ?? [])).toEqual(
       Array.from(b.levels[0]?.positions ?? []),
     );
+  });
+});
+
+describe('DW-06: a model from a front and a side drawing follows the contract', () => {
+  it('takes its width from the front, its depth from the side, at the declared height', () => {
+    const front = photo(256, 240, ellipse(128, 120, 40, 100), { fill: [200, 60, 50], outline: 2 });
+    const side = photo(256, 240, ellipse(128, 120, 20, 100), { fill: [200, 60, 50], outline: 2 });
+    const m = drawingFromViews({ front, side }, { heightM: 1.7 });
+    expect(m.problems).toEqual([]);
+    const manifest = manifestOf(m);
+    for (const level of m.levels) {
+      expect(closed(level)).toBe(true);
+      expect(checkScale(manifest, summary(level))).toEqual([]);
+      expect(checkPivot(manifest, summary(level))).toEqual([]);
+      expect(level.triangles).toBeLessThanOrEqual(50_000);
+    }
+    // Front 80 × 200 px, side 40 × 200 px: width 0.4 and depth 0.2 of the height (±10 %).
+    expect(m.sizeM.width / m.sizeM.height).toBeCloseTo(0.4, 1);
+    expect(m.sizeM.depth / m.sizeM.height).toBeCloseTo(0.2, 1);
+    expect(m.levels[1]?.triangles ?? 0).toBeLessThan(m.levels[0]?.triangles ?? 0);
+    // A missing side drawing is named for that view.
+    const blank = photo(256, 240, () => false);
+    const noSide = drawingFromViews({ front, side: blank }, { heightM: 1.7 });
+    expect(noSide.levels).toEqual([]);
+    expect(noSide.viewProblems.side).toEqual(['no-drawing']);
   });
 });

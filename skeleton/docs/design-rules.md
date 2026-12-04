@@ -66,6 +66,7 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | DW-03 | A drawn model follows the asset contract by construction, at every level                     | DW2, DW3, DW5; `drawing.spec.ts`                     |
 | DW-04 | The colours are the person's drawing; the back keeps them without the face                   | `drawing.test.ts`                                    |
 | DW-05 | Every problem the person can fix is named, before AR                                         | `drawing.test.ts`; `drawing.spec.ts`                 |
+| DW-06 | More drawings make the shape truer, each asked with its reason; the result is an asset       | `hull.test.ts`; `cli.test.ts`                        |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -477,6 +478,14 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 - **Enforced by:** `drawingProblems` in `drawing.ts`; [`examples/hello-ar/src/drawing-page.ts`](../examples/hello-ar/src/drawing-page.ts); `links` in the manifest and the start screen.
 - **Verified by:** `drawing.test.ts` (blank paper, a cut-off drawing); `drawing.spec.ts` (blank paper named, AR disabled; the link from the start screen keeps Spanish). **Verified** on desktop.
 - **Derby Dozen:** Feedback; Help & Documentation.
+
+### DW-06 · More drawings make the shape truer, each asked with its reason; the result is an asset
+
+- **Rule:** the Studio takes from 2 to 4 drawings: front, side (the subject facing right), and top or back as the subject's class asks (ADR-004). It asks the next view by `nextView`, with a one-line reason, never more than 4, and never the back for shape. Each drawing is scaled to the subject's height. The front's inflation is fitted to the side at every height, and a top drawing cuts it. Each face takes its colours from the view it faces. `hk drawing build` writes a validated asset folder: two Meshopt-compressed levels, optionally a crowd motion. With one view it requires the thickness, and an unacceptable license writes nothing.
+- **Why:** ADR-004's geometry. Two orthogonal views halve the error of the worst axis; the visual hull of two views is 27 % too large for a sphere (Laurentini 1994), and fitting the front's round profile to the side avoids that. The asset contract (ADR-024) lets everything downstream use the result.
+- **Enforced by:** `VIEW_STANDARD`, `nextView`, `sizesToAsk` in [`drawing/src/views.ts`](../packages/drawing/src/views.ts); `hullField` and `surfaceNets` in [`drawing/src/hull.ts`](../packages/drawing/src/hull.ts); `drawingFromViews` in `multiview.ts`; `buildDrawingAsset` in `tools/cli/src/drawing.ts`.
+- **Verified by:** `hull.test.ts` (a front circle and a side circle give a sphere within 6 % of its volume; the side sets the thickness; a top view cuts it; closed meshes for random ellipses; the view standard's limits); `drawing.test.ts` (width from the front, depth from the side, the contract's checks); `cli.test.ts` (a front and a side PNG become a validated asset with a `shamble` loop; one view without a thickness is refused; a phone's orientation tag is applied). **Verified** on desktop.
+- **Derby Dozen:** Device Maintainability; Help & Documentation.
 
 ## Planned
 

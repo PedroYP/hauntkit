@@ -19,6 +19,21 @@ export const TEXTURE = {
   lineFillPasses: 8,
 } as const;
 
+/**
+ * The back from the front: the fill colours without the lines, blurred. Blurred lines darken
+ * the colours they cross (FN-035: a yellow cat's back came out olive), so line pixels take
+ * their neighbours' fill before the blur.
+ */
+export function backFromFront(front: RgbaImage, inside: Uint8Array): RgbaImage {
+  const fills = {
+    width: front.width,
+    height: front.height,
+    data: Uint8ClampedArray.from(front.data),
+  };
+  bleed(fills, notLines(front, inside), TEXTURE.lineFillPasses);
+  return blur(fills, Math.max(front.width, front.height) * TEXTURE.backBlur);
+}
+
 /** Pixels inside the drawing that are fills (1), not lines: lines are much darker than nearby. */
 function notLines(img: RgbaImage, inside: Uint8Array): Uint8Array {
   const { width: w, height: h, data } = img;
@@ -134,12 +149,7 @@ export function drawingAtlas(
       inside[y * fw + x] = mask[my * segWidth + mx] ?? 0;
     }
   bleed(front, inside, TEXTURE.bleedPasses);
-  // The back: the fill colours without the lines. Blurred lines darken the colours they
-  // cross (FN-035: a yellow cat's back came out olive), so line pixels take their
-  // neighbours' fill before the blur.
-  const fills = { width: fw, height: fh, data: Uint8ClampedArray.from(front.data) };
-  bleed(fills, notLines(front, inside), TEXTURE.lineFillPasses);
-  const back = blur(fills, Math.max(fw, fh) * TEXTURE.backBlur);
+  const back = backFromFront(front, inside);
   const data = new Uint8ClampedArray(fw * 2 * fh * 4);
   for (let y = 0; y < fh; y += 1) {
     data.set(front.data.subarray(y * fw * 4, (y + 1) * fw * 4), y * fw * 2 * 4);

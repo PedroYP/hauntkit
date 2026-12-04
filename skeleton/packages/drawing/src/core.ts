@@ -12,3 +12,17 @@ export type { Grid, MeshData, MeshOptions } from './mesh.ts';
 export { blur, drawingAtlas, TEXTURE } from './texture.ts';
 export { DRAWING, drawingManifest, drawingProblems, drawingToModel } from './drawing.ts';
 export type { DrawingModel, DrawingOptions, DrawingProblem } from './drawing.ts';
+export { hullField, meshVolume, resampleTo, signedDistance, surfaceNets } from './hull.ts';
+export type { Field, HullInput, RawMesh } from './hull.ts';
+export { drawingFromViews, MULTIVIEW, resize } from './multiview.ts';
+export type { MultiviewModel, ViewPhotos } from './multiview.ts';
+export {
+  addsShape,
+  nextView,
+  sizesToAsk,
+  SUBJECTS,
+  VIEW_KINDS,
+  VIEW_STANDARD,
+  VIEWS_MAX,
+} from './views.ts';
+export type { Subject, ViewGain, ViewKind, ViewStep } from './views.ts';
