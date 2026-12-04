@@ -44,6 +44,17 @@ async function start(page: Page, query: string): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => (window as unknown as Hk).__hk.state().placed))
     .toBe(true);
+  // Every level of the ghost in: on a slow runner (CI) a level arriving between two
+  // screenshots would change the picture of a still scene.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          (window as unknown as Hk).__hk.events().some((e) => e.type === 'asset-ready'),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
 }
 
 test('one draw call per mesh, whatever the number of members (CR-01)', async ({ page }) => {
