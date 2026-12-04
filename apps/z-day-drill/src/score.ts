@@ -5,20 +5,32 @@ const KEY = 'hk.z-day-drill.best';
 export const DRILL = {
   /** Within this distance of a danger mark (metres, on the floor) you are in its zone. */
   dangerM: 1.0,
-  /** Within this distance of an exit mark you are out. */
-  exitM: 0.8,
-  /** The time to get out: a base, plus some per metre to the nearest exit, within limits. */
+  /** Within this distance of a safe spot you are in it. */
+  safeM: 0.8,
+  /**
+   * While it shakes you only move to shelter a few steps away (do not run to other rooms,
+   * earthquakecountry.org/dropcoverholdon): farther safe spots do not count.
+   */
+  safeNearM: 3,
+  /** Drop, cover and hold on for this long in a safe spot while it shakes. */
+  holdS: 5,
+  /** Within this distance of an escape point it counts as passed. */
+  routeM: 0.8,
+  /** Radius of the evacuation zone's gold ring; within `zoneM` of its centre you made it. */
+  zoneRadiusM: 0.6,
+  zoneM: 0.9,
+  /** The time to get out: a base, plus some per metre of the way, within limits. */
   baseS: 10,
   perMetreS: 4,
   minS: 15,
-  maxS: 60,
+  maxS: 90,
   /** Zombies per danger mark. */
   zombiesPerDanger: 3,
 } as const;
 
-/** Seconds allowed for a drill that starts this far (metres) from the nearest exit. */
-export function timeAllowedS(nearestExitM: number): number {
-  const s = DRILL.baseS + DRILL.perMetreS * Math.max(0, nearestExitM);
+/** Seconds allowed to walk a way this long (metres), without the time to hold on. */
+export function timeAllowedS(wayM: number): number {
+  const s = DRILL.baseS + DRILL.perMetreS * Math.max(0, wayM);
   return Math.round(Math.min(DRILL.maxS, Math.max(DRILL.minS, s)));
 }
 

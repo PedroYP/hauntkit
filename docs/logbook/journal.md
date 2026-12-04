@@ -1181,3 +1181,32 @@ FN-032 records the tests.
 **Evidence:** verified on desktop with Blender 5.3.0. The walk on the phone is **not verified** yet.
 
 **Next.** T17 (geo package).
+
+## 2026-12-04 · T20, T23 · Z-Day Drill: a step-by-step earthquake drill with the team's drawn zombie
+
+**What happened.** The team cut the Z-Day Drill to what the demo needs: a menu, marking in AR and the drill. There is no map view, no strict "return to the place", and no tsunami. The zombie came from four drawings on paper (front, back and both sides). The Studio built it and Blender gave it a shamble (T13 to T15). The first build (commit a7e3e65) worked on the phone, and the team liked the viewer and the model. The flow was not clear, though: a red ring with no meaning appeared after the first tap, and dangers and exits were marked in one tool with no order.
+
+**Decisions.** ADR-031 (guide cards over the AR view, in this app only). Tasks 21 (plan mode) and 25 (tsunami) are out of the demo.
+
+**What was done.**
+
+- **The first tap.** The red ring is gone. The tap hint now reads "Tap to start here", and the first guide card opens right after the tap.
+- **Four steps, each with a card.** Each card has a big title, our own drawings shown one after another with captions, and "Tap the screen to start". The bar then shows only that step's controls: mark, undo, back, next or skip.
+  1. Unsafe spots: windows, balconies, cornices, cables, poles, lifts, glass and shelves.
+  2. Safe spots: under a sturdy table, or next to an interior wall.
+  3. Escape points on the floor, in order.
+  4. The evacuation zone, the meeting point.
+- **The zone.** A gold ring on the floor, with a soft glow, a faint light column, a pulse and about 110 sparks rising from it. A shader moves the sparks, so they cost no CPU work per frame.
+- **The drill.**
+  - A 3, 2, 1 countdown, then "EARTHQUAKE!" in big letters, a red throb on the screen edges and vibration.
+  - Zombies rise at every danger.
+  - The person drops, covers and holds on for 5 s. That happens in a safe spot within 3 m, or where they are if none is that close, because the source says not to run to other rooms while it shakes.
+  - Then "It stopped. Evacuate!": the escape points light up as a trail of gold dots. A wave runs along the trail towards the zone, and the next point pulses. An edge arrow points to it.
+  - Reaching the zone opens a "You made it!" card with the time, the seconds near danger, the best time, and the buttons Again and Menu. Running out of time opens "Time is up!".
+- **Files.** `guide.ts`, `guide.css`, `guide-art.ts` (17 drawings) and `zone.ts`, all in `apps/z-day-drill/src/`. Nothing changed in `skeleton/`.
+
+**Findings.** One fact from the safety source changed the design. Moving during shaking puts you at risk, so a far safe spot must not be a target while the ground shakes. Doorways are not safer either, so the exit door is not offered as a safe spot. Both come from the Earthquake Country Alliance page in `sources.md` §6.
+
+**Evidence:** lint, typecheck, i18n check and the Vite build pass (verified). The drawings and two cards were rendered in headless Chromium at 393 × 873 px and checked by eye (verified). The e2e tests are paused by the team's decision. The new flow on the phone is **not verified** yet: the demo session comes next.
+
+**Next.** A recorded phone session for the demo, then Plaque Attack.

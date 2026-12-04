@@ -49,21 +49,24 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R7_
 - [ ] 19. App template, ar-guide agent and authoring skills
   - _Requirements: R5_
-- [ ] 20. Z-Day Drill: base, content and safety
+- [x] 20. Z-Day Drill: base, content and safety
   - _Requirements: R8_
+  - Demo scope (2026-12-04): menu, the drawn zombie, guide cards per step (ADR-031), safety notes from the source in `sources.md` §6.
 - [ ] 21. Z-Day Drill: plan mode
   - _Requirements: R8_
+  - Out of the demo (2026-12-04, the team's decision): no map view.
 - [ ] 22. Z-Day Drill: home mode
   - _Requirements: R8_
   - Decided (2026-12-04): the home mode realigns with two points (PL-03, FN-029). Place cards (ADR-023) are not adopted for v1.
-- [ ] 23. Z-Day Drill: drill mode (timeline and body cues in the kit)
+- [x] 23. Z-Day Drill: drill mode (timeline and body cues in the kit)
   - _Requirements: R8_
+  - Demo scope (2026-12-04): the timeline (countdown, shaking, hold on, evacuate) and the body cues (vibration, edge throb, flashes) live in the app, not in the kit.
 - [ ] 24. Z-Day Drill: street stops
   - _Requirements: R8_
   - Postponed (2026-12-04): after the essential tasks.
 - [ ] 25. Z-Day Drill: tsunami tabletop
   - _Requirements: R8_
-  - Postponed (2026-12-04): after the essential tasks.
+  - Postponed (2026-12-04): after the essential tasks. Out of the demo (the team's decision, for lack of time).
 - [ ] 26. Z-Day Drill: beach AR
   - _Requirements: R8_
   - Postponed (2026-12-04): after the essential tasks.

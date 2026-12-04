@@ -183,6 +183,7 @@ Repository and report: https://github.com/Tencent-Hunyuan/Hunyuan3D-2 (read 2026
 - Feng, González, Amor, et al. (2018). _Immersive virtual reality serious games for evacuation training and research: A systematic literature review._ Computers & Education 127, pp. 252–266. https://doi.org/10.1016/j.compedu.2018.09.002
 - Catal, Akbulut, Tunali, et al. (2020). _Evaluation of augmented reality technology for the design of an evacuation training game._ Virtual Reality 24, pp. 359–368 (online 2019). https://doi.org/10.1007/s10055-019-00410-z
 - Great ShakeOut, Drop, Cover, and Hold On: https://www.shakeout.org/dropcoverholdon/
+- Earthquake Country Alliance, "Drop, Cover, and Hold On": https://www.earthquakecountry.org/dropcoverholdon/ (read 2026-12-04). Most injuries come from falling and flying objects (TVs, glass, bookcases); do not run outside or to other rooms while it shakes; take shelter under a sturdy table or, with no furniture nearby, next to an interior wall; windows, facades and architectural details are the first parts to fall; doorways are no stronger than the rest of a modern house, and the "triangle of life" is not recommended. **Applied:** Z-Day Drill's guide cards (the unsafe spots, the safe spots, no doorway as a safe spot) and its drill (a safe spot counts only within 3 m, `DRILL.safeNearM`; otherwise the person holds on where they are).
 
 ## 7. Data
 
