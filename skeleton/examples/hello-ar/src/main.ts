@@ -175,6 +175,7 @@ await createARApp({
       );
     };
     // The drawing rebuilds in about a second; until then the cube stands in.
+    const drawingStartMs = performance.now();
     const drawingLoad = storedDrawing
       ? modelOf(storedDrawing).then(
           (m) => {
@@ -183,6 +184,10 @@ await createARApp({
             ctx.events.push('drawing-loaded', {
               triangles: m.levels.map((l) => l.triangles),
               heightM: m.sizeM.height,
+              depthM: Math.round(m.sizeM.depth * 1000) / 1000,
+              // Decoding the kept photo and building the model, on this device.
+              ms: Math.round(performance.now() - drawingStartMs),
+              problems: [...m.problems],
             });
             if (settings.model === 'drawing') show('drawing');
             return drawing;
