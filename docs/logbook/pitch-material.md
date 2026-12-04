@@ -55,3 +55,4 @@ Phone screen videos in `sessions/<folder>/recording.mp4` (git-ignored, kept on t
 | `2026-12-04T02-57-15-orientaci-n-2-app-horizontal-con-la-colu` | A landscape session: the side column, the Marcas level, the settings beside the bar          | FN-033     |
 | `2026-12-04T09-24-52-t11-multitudes-de-fantasmas`              | A ring of 16 floating ghosts on the floor, then a swaying group; walking around them         | FN-034     |
 | `2026-12-04T11-28-05-t12-tu-dibujo-en-3d-y-en-ar`              | A child's drawing of a cat, life-size on the floor, the person walking around it             | FN-035     |
+| `2026-12-04T15-06-19-demo-z-day-drill-paso-a-paso`             | Z-Day Drill's step cards over the room (unsafe, safe, route), marks and the gold route rings | FN-036     |

@@ -245,8 +245,10 @@ export interface ARAppContext {
   /**
    * A tool aims with the reticle (marks, spaces): the reticle shows outside scanning
    * too, and candidates of `surface` orientation are accepted while any tool aims.
+   * With `onTap`, a tap in the scene calls it (the latest aiming tool's); without, the
+   * tap gets a notice to use the bar.
    */
-  setAiming(owner: string, on: boolean, surface?: SurfaceWanted): void;
+  setAiming(owner: string, on: boolean, surface?: SurfaceWanted, onTap?: () => void): void;
   /** Run or pause the platform's depth sensing (it costs power; modules ask for it). */
   setDepthActive(on: boolean): void;
   /**
@@ -496,6 +498,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let requestedFar = false;
   /** Modules that aim with the reticle outside scanning (marks), and what they accept. */
   const aimers = new Map<string, SurfaceWanted>();
+  /** Aiming tools that act on a tap in the scene (FN-036); the latest one gets it. */
+  const aimTaps = new Map<string, () => void>();
   let lastAimTapNoticeMs = -Infinity;
   const aimingSurface = (): SurfaceWanted | undefined => {
     const wanted = new Set(aimers.values());
@@ -1385,6 +1389,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       // A tool is aiming (marks, spaces): its actions are buttons, so a tap on the scene
       // gets an answer instead of silence (FN-021).
       if (aimers.size > 0) {
+        // A tool that takes taps acts on them (people tap to mark, FN-036).
+        const tap = [...aimTaps.values()].at(-1);
+        if (tap) {
+          if (nowMs >= placement.guardUntilMs) tap();
+          return;
+        }
         if (nowMs >= placement.guardUntilMs && nowMs - lastAimTapNoticeMs > 2000) {
           lastAimTapNoticeMs = nowMs;
           bar.notice('viewer.aim.useBar.toast');
@@ -1472,6 +1482,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     inSession = false;
     sessionHook('onSessionEnd');
     aimers.clear();
+    aimTaps.clear();
     farHitNow = undefined;
     signals.holdScreen(false);
     care.reset();
@@ -1666,9 +1677,12 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         ...(kind ? { surface: kind } : {}),
       };
     },
-    setAiming(owner, on, surface = 'any') {
-      if (on) aimers.set(owner, surface);
-      else aimers.delete(owner);
+    setAiming(owner, on, surface = 'any', onTap) {
+      aimTaps.delete(owner);
+      if (on) {
+        aimers.set(owner, surface);
+        if (onTap) aimTaps.set(owner, onTap);
+      } else aimers.delete(owner);
     },
     setDepthActive(on) {
       adapter.setDepthActive?.(on);

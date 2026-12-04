@@ -1207,6 +1207,12 @@ FN-032 records the tests.
 
 **Findings.** One fact from the safety source changed the design. Moving during shaking puts you at risk, so a far safe spot must not be a target while the ground shakes. Doorways are not safer either, so the exit door is not offered as a safe spot. Both come from the Earthquake Country Alliance page in `sources.md` §6.
 
-**Evidence:** lint, typecheck, i18n check and the Vite build pass (verified). The drawings and two cards were rendered in headless Chromium at 393 × 873 px and checked by eye (verified). The e2e tests are paused by the team's decision. The new flow on the phone is **not verified** yet: the demo session comes next.
+**Evidence:** lint, typecheck, i18n check and the Vite build pass (verified). The drawings and two cards were rendered in headless Chromium at 393 × 873 px and checked by eye (verified). The e2e tests are paused by the team's decision. On the phone (FN-036), the cards, the steps and the gold route rings were verified in the video. The drill itself was run without a recording, and its time ran out.
 
-**Next.** A recorded phone session for the demo, then Plaque Attack.
+**After the phone test (FN-036).**
+
+- **People tap the screen to mark.** The viewer now lets an aiming tool take scene taps (`setAiming(…, onTap)`), and Z-Day Drill marks on a tap.
+- **Lost tracking ate the time.** Tracking was lost for 24 s of a 70 s drill, so the drill's clock now waits while tracking is lost.
+- **The zone doubled back.** The zone card now says the zone goes at the end of the route.
+
+**Next.** A second recorded take with the drill, then Plaque Attack.

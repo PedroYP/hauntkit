@@ -241,7 +241,8 @@ function openStep(ctx: ARAppContext): void {
   }
   const t = ctx.i18n.t.bind(ctx.i18n);
   const count = (): number => of(s.kind).length;
-  ctx.setAiming(AIM, true, s.surface);
+  // A tap in the scene marks too: that is what people tried first (FN-036).
+  ctx.setAiming(AIM, true, s.surface, () => add(ctx, s));
   ctx.ui.menu.open({
     id: STEP_LEVEL,
     noBack: true,
@@ -635,6 +636,11 @@ await createARApp({
       run ? (route.along()[run.next] ?? 0) : 0,
     );
     if ((phase !== 'shaking' && phase !== 'evacuate') || !run) return;
+    // Without tracking the position means nothing: the clock waits (FN-036, 24 s lost).
+    if (frame.tracking === 'lost' || frame.tracking === 'initializing') {
+      run.startedMs += frame.deltaMs;
+      return;
+    }
     const elapsedS = (performance.now() - run.startedMs) / 1000;
     const dtS = frame.deltaMs / 1000;
     const me = here(ctx);

@@ -675,3 +675,25 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **Problem: the back was olive, not yellow.** Seen from behind (about 1:31 to 1:38) the cat was dark olive. Cause, **verified** by reading the code: the back is the photo blurred, and blurring mixed the black lines and whiskers into the yellow.
 - **Not seen:** no crowd was made. The samples show no "Multitud" level and no crowd at any time (**not verified** why). A system screenshot preview appeared at 46 s.
 - **Done after this note:** before the blur, line pixels (much darker than their neighbours) take the fill colour around them. A test with a yellow face crossed by thick black lines checks that the back stays yellow. It fails without the change.
+
+## FN-036 · Z-Day Drill's step cards on the phone: people tap to mark, and a lost track ate the drill's time
+
+- **Date:** 2026-12-04, afternoon. **Device:** FN-001 phone (Chrome, ARCore), on USB to a laptop. **Place:** a flat with a wooden floor, a window, a balcony door, a table and chairs, in daylight.
+- **Method:** one guided test, "Demo: Z-Day Drill paso a paso", for the demo video. 170 s of 720 × 1600 video and a page sample every second. The guided test ends AR when the recording ends. The person then started AR again on their own, marked everything again and ran the drill, without a recording. That part is known from the page's event log only. Skin 46.7 °C at the start and 52.9 to 57.7 °C during the test, recorded and the test went on (ADR-018).
+- **Label:** measured, unless marked.
+- **Seen in the video (verified):**
+  - "Tap to start here", then the first card, "Mark the unsafe spots!". Its drawings ran one after another with captions, over a dark layer that let the room show through.
+  - After one tap the bar showed only that step: "1/4 · Unsafe spots", Mark danger, Undo, Next.
+  - The cards for steps 2 and 3 followed. The escape points showed as gold rings with a trail of dots between them.
+  - The page was in English: its language had been switched to EN on the start screen (stored `hk.lang`), so the `?lang=es` link did not decide it. The viewer works as designed here (the start screen's choice is kept).
+- **Problem 1: people tap the screen to mark.** At 0:42 and 0:49 the bar answered "Use the buttons below, not the screen" twice, before the first danger was marked.
+- **Marks:** in the recorded session, 7 dangers, 6 safe spots and 8 escape points. In the second session, 4 dangers, 3 safe spots, 8 escape points and the zone. The first zone mark was replaced 24 s later by a second one.
+- **Problem 2: the drill ran out of time.**
+  - The drill allowed 70 s. The person held on for 5 s in a safe spot, then evacuated, and time ran out (`elapsedS` 70, `dangerS` 0).
+  - Tracking was lost for 24.2 s of those 70 s. The clock kept running meanwhile.
+  - The zone was marked about 5.7 m from the last escape point, back near the start of the route, so the way to it doubled back.
+- **Frame rate:** median 14.3 per second (10.3 to 22.3). The tier went from `medium` to `low` in the first seconds, at a skin temperature above 52 °C (**not verified** as the cause).
+- **Done after this note:**
+  - A tool that aims can now take taps in the scene (`setAiming(owner, on, surface, onTap)` in the viewer). In Z-Day Drill a tap marks the current step's kind, and the buttons still work.
+  - The drill's clock waits while tracking is lost or starting.
+  - The zone card says the zone goes at the end of the route.
