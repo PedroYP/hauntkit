@@ -2,25 +2,66 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HauntKit</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b12" />
+    <title>HauntKit · live apps</title>
     <style>
       body {
         margin: 0;
-        padding: 32px 20px;
-        font-family: system-ui, sans-serif;
+        padding: calc(32px + env(safe-area-inset-top)) 20px 40px;
+        font:
+          16px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
         background: #0b0b12;
         color: #f4f1ea;
       }
       main {
         max-width: 40em;
         margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 44px;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        color: #b9b4a8;
+      }
+      .apps {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .app {
+        display: block;
+        padding: 16px 18px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-left: 4px solid var(--c);
+        border-radius: 14px;
+        color: inherit;
+        text-decoration: none;
+      }
+      .app strong {
+        display: block;
+        font-size: 20px;
+      }
+      .app span {
+        color: #b9b4a8;
+        font-size: 15px;
       }
       a {
         color: #ffb366;
-      }
-      li {
-        margin: 12px 0;
       }
     </style>
   </head>
@@ -28,15 +69,46 @@
     <main>
       <h1>HauntKit</h1>
       <p>
-        A reusable mobile AR skeleton built with Kiro. Open on an Android phone with Chrome for AR;
-        any other browser shows the 3D view.
+        A reusable mobile AR skeleton built with Kiro, and two apps made with it. Open them on an
+        Android phone in Chrome for AR (ARCore). Other browsers, including iPhone, show the 3D view.
       </p>
-      <ul>
+      <ul class="apps">
         <li>
-          <a href="./hello-ar/">hello-ar</a>: the smallest app (a 10 cm cube). Add
-          <code>?emulate</code> on desktop to try the AR flow in an emulated room.
+          <a class="app" href="./z-day-drill/" style="--c: #e8503a">
+            <strong>Z-Day Drill</strong>
+            <span
+              >Earthquake drill at home: mark the unsafe spots, the safe spots, your escape route
+              and the meeting point; zombies drawn on paper rise where the danger is.</span
+            >
+          </a>
+        </li>
+        <li>
+          <a class="app" href="./plaque-attack/" style="--c: #3fd8c2">
+            <strong>Plaque Attack</strong>
+            <span
+              >A giant mouth on your table: learn to brush (modified Bass, Fones), chase the plaque
+              away and meet your teeth.</span
+            >
+          </a>
+        </li>
+        <li>
+          <a class="app" href="./hello-ar/" style="--c: #ff7a1a">
+            <strong>hello-ar</strong>
+            <span>The smallest app on the kit (a 10 cm cube).</span>
+          </a>
+        </li>
+        <li>
+          <a class="app" href="./hello-ar/drawing.html" style="--c: #ffb366">
+            <strong>Drawing to 3D</strong>
+            <span>Photograph a drawing on paper and see it in 3D and in AR, in the browser.</span>
+          </a>
         </li>
       </ul>
+      <p>
+        On a desktop, add <code>?emulate</code> to an app's address to try the AR flow in an
+        emulated room. Source and logbook:
+        <a href="https://github.com/PedroYP/hauntkit">github.com/PedroYP/hauntkit</a> (MIT).
+      </p>
     </main>
   </body>
 </html>

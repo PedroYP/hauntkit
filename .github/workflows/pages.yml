@@ -26,10 +26,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build -w @hauntkit/example-hello-ar
+      - run: npm run build -w @hauntkit/z-day-drill
+      - run: npm run build -w @hauntkit/plaque-attack
       - name: Assemble site
         run: |
-          mkdir -p site/hello-ar
+          mkdir -p site/hello-ar site/z-day-drill site/plaque-attack
           cp -r skeleton/examples/hello-ar/dist/. site/hello-ar/
+          cp -r apps/z-day-drill/dist/. site/z-day-drill/
+          cp -r apps/plaque-attack/dist/. site/plaque-attack/
           cp scripts/site-index.html site/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
