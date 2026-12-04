@@ -5,6 +5,7 @@
  * inspector (`@hauntkit/cli`) builds the summaries.
  */
 import type { AssetLevel, AssetManifest } from './schema.ts';
+import { vatBytes, vatLayout } from './vat.ts';
 
 type Vec3 = readonly [number, number, number];
 
@@ -21,6 +22,11 @@ export interface GlbSummary {
   /** Largest texture side in pixels; 0 without textures. */
   readonly maxTexturePx: number;
   readonly extensions: readonly string[];
+  /**
+   * Vertices of triangle primitives in the order a vertex animation texture uses:
+   * nodes in scene order, primitives in mesh order (ADR-027). Absent from old summaries.
+   */
+  readonly vertices?: number;
 }
 
 export type Severity = 'error' | 'warning';
@@ -47,7 +53,9 @@ export type ProblemCode =
   | 'materials'
   | 'texture-size'
   | 'extension-unsupported'
-  | 'extension-ktx2';
+  | 'extension-ktx2'
+  | 'vat-size'
+  | 'vat-vertices';
 
 export interface AssetProblem {
   readonly code: ProblemCode;
@@ -405,12 +413,63 @@ export function checkBudget(
   return out;
 }
 
+/**
+ * Vertex animation textures (ADR-027): the file is there, its size matches the layout,
+ * and its level has the vertices it moves. `fileBytes` holds the sizes of the asset's
+ * other files; without it, only the vertex count is checked.
+ */
+export function checkAnimations(
+  asset: AssetManifest,
+  summaries: ReadonlyMap<string, GlbSummary>,
+  fileBytes?: ReadonlyMap<string, number>,
+): AssetProblem[] {
+  const out: AssetProblem[] = [];
+  for (const anim of asset.animations ?? []) {
+    const level = asset.levels[anim.level];
+    const vertices = level ? summaries.get(level.file)?.vertices : undefined;
+    if (vertices !== undefined && vertices !== anim.vertices)
+      out.push(
+        problem(
+          'vat-vertices',
+          'error',
+          anim.file,
+          `"${anim.name}" moves ${anim.vertices} vertices, but level ${anim.level} has ${vertices}: bake it again from ${level?.file ?? 'that level'}.`,
+        ),
+      );
+    if (!fileBytes) continue;
+    const bytes = fileBytes.get(anim.file);
+    if (bytes === undefined) {
+      out.push(
+        problem(
+          'file-missing',
+          'error',
+          anim.file,
+          `Animation "${anim.name}" names ${anim.file}, which is not in the asset's folder.`,
+        ),
+      );
+      continue;
+    }
+    const want = vatBytes(vatLayout(anim.vertices, anim.frames, anim.width));
+    if (bytes !== want)
+      out.push(
+        problem(
+          'vat-size',
+          'error',
+          anim.file,
+          `${anim.file} has ${bytes} bytes; ${anim.vertices} vertices × ${anim.frames} frames need ${want}: bake it again.`,
+        ),
+      );
+  }
+  return out;
+}
+
 /** Every check for one asset; a level without a summary is a missing file (2.6). */
 export function checkAsset(
   asset: AssetManifest,
   summaries: ReadonlyMap<string, GlbSummary>,
+  fileBytes?: ReadonlyMap<string, number>,
 ): AssetProblem[] {
-  const out = checkLicense(asset);
+  const out = [...checkLicense(asset), ...checkAnimations(asset, summaries, fileBytes)];
   asset.levels.forEach((level, i) => {
     const s = summaries.get(level.file);
     if (!s) {

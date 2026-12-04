@@ -5,6 +5,7 @@
  * glTF 2.0 (metres, +Y up, the front facing +Z), with the pivot at the base's centre.
  */
 import { z } from 'zod';
+import { VAT_RULES, vatLayout } from './vat.ts';
 
 export const ASSET_VERSION = 1;
 /** At most this many levels of detail. */
@@ -23,6 +24,28 @@ export const levelSchema = z.strictObject({
   screen: z.number().min(0).max(1),
 });
 
+/** A vertex animation texture next to the GLBs (vat.ts has the file's layout). */
+const vatFile = /^[A-Za-z0-9][A-Za-z0-9._-]*\.vat\.bin$/;
+/** Most animations one asset carries. */
+export const MAX_ANIMATIONS = 8;
+/**
+ * An animation baked for one level as a vertex animation texture (ADR-027): crowds play
+ * it in the vertex shader. `width` repeats the layout rule of `vatLayout`, so a reader
+ * needs no arithmetic and the validator can check the file's size.
+ */
+export const animationSchema = z.strictObject({
+  name: z.string().max(40).regex(kebab),
+  kind: z.literal('vat'),
+  /** The level whose vertices the texture moves (its vertex order). */
+  level: z.number().int().min(0),
+  file: z.string().regex(vatFile),
+  vertices: z.number().int().positive(),
+  frames: z.number().int().min(2).max(VAT_RULES.maxFrames),
+  fps: z.number().positive().max(VAT_RULES.maxFps),
+  loop: z.boolean().default(true),
+  encoding: z.literal('float16'),
+  width: z.number().int().positive().max(VAT_RULES.maxTexturePx),
+});
 export const ORIGINS = ['drawing', 'generated', 'imported', 'authored', 'code'] as const;
 
 export const provenanceSchema = z.strictObject({
@@ -55,6 +78,7 @@ export const assetSchema = z
       pivot: z.literal('base-centre'),
     }),
     levels: z.array(levelSchema).min(1).max(MAX_LEVELS),
+    animations: z.array(animationSchema).max(MAX_ANIMATIONS).optional(),
     provenance: provenanceSchema,
   })
   .superRefine((a, ctx) => {
@@ -84,10 +108,40 @@ export const assetSchema = z
     const files = a.levels.map((l) => l.file);
     if (new Set(files).size !== files.length)
       ctx.addIssue({ code: 'custom', path: ['levels'], message: 'each level needs its own file' });
+    const names = new Set<string>();
+    (a.animations ?? []).forEach((anim, i) => {
+      if (anim.level >= a.levels.length)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['animations', i, 'level'],
+          message: `there is no level ${anim.level}`,
+        });
+      if (names.has(anim.name))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['animations', i, 'name'],
+          message: 'each animation needs its own name',
+        });
+      names.add(anim.name);
+      const layout = vatLayout(anim.vertices, anim.frames);
+      if (anim.width !== layout.width)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['animations', i, 'width'],
+          message: `width must be ${layout.width} for ${anim.vertices} vertices`,
+        });
+      if (layout.height > VAT_RULES.maxTexturePx)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['animations', i, 'frames'],
+          message: `the texture would be ${layout.height} px tall; at most ${VAT_RULES.maxTexturePx}: fewer frames`,
+        });
+    });
   });
 
 export type AssetManifest = z.infer<typeof assetSchema>;
 export type AssetLevel = z.infer<typeof levelSchema>;
+export type AssetAnimation = z.infer<typeof animationSchema>;
 
 /** Parses an `asset.json` value; problems come as "path: message" lines. */
 export function parseAsset(

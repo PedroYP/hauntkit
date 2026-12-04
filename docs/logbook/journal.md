@@ -1003,3 +1003,35 @@ FN-032 records the tests.
 **Evidence:** FN-033 (measured and verified on the phone); `orientation.spec.ts` (verified on desktop). The second column is **not verified** on the phone.
 
 **Next.** T11 (crowds).
+
+## 2026-12-04 · T11 · Crowds: instancing, shader sway, vertex animation textures, formations
+
+**What happened.** Task 11 adds crowds to the viewer: many copies of one model, for the zombies of Z-Day Drill and the bacteria of Plaque Attack.
+
+**Decisions.** ADR-027; rules CR-01 to CR-03; the viewer-crowds spec.
+
+- **Instancing:** one `InstancedMesh` per mesh of the model, so draw calls do not grow with the crowd. GPU Gems 3, chapter 2 (Dudash 2007) is the source of the approach.
+- **Formations:** `cluster`, `ring`, `line` and `grid`, seeded, with a minimum spacing. Members come in an order whose every prefix covers the formation, so a smaller crowd still looks like the formation.
+- **Motion in the vertex shader:**
+  - sway about the base, with the base still;
+  - or a vertex animation texture (VAT): every vertex's position per frame, as half floats.
+
+  Each member has its own phase.
+
+- **The VAT format belongs to the asset contract** (`animations` in `asset.json`). The validator checks the file's size and the level's vertex count. `hk assets vat` bakes code-written motions (`float`, `shamble`) for any model; Blender bakes (task 15) will use the same format.
+- **Budget per tier:** 24, 60 or 150 members and 60,000, 150,000 or 300,000 triangles. All crowds keep the same share, and a higher tier never shows fewer. When the tier hides members the person saw, the line says so.
+- **On the floor:** `ground: 'floor'` puts members on the floor the viewer knows, even when the model stands on a table. The first screenshots had ghosts standing on the table top and floating past its edge.
+
+**What was done.**
+
+- `crowd/formation.ts`, `budget.ts`, `motion.ts`, `crowd.ts` and `module.ts` in the viewer, with C1 to C6.
+- `vat.ts` and `vat-loader.ts` in `@hauntkit/assets`, with AS8 and AS9. `vertices` was added to the GLB summary, and `levelObject` to the loader.
+- `hk assets vat`, and the sample ghost's `float` loop (931 vertices × 24 frames, 178,752 bytes).
+- In hello-ar, Settings › Crowd: a floating ring (VAT) or a swaying group (sway) of ghosts, or `?crowd=`.
+- `crowds.spec.ts` (4 tests).
+
+**Numbers (measured on desktop).** 16 ghosts and 120 ghosts both add 2 draw calls (the ghost's body and eyes). 120 ghosts cost 198,480 triangles. The group of 120 shows 60 members at `medium` and 24 at `low`.
+
+**Evidence:** verified on desktop (unit, property and e2e tests). The frame rate on the phone is **not verified** yet (viewer-crowds task 10, FN-034).
+
+**Next.** The phone check, then task 12 (instant drawing to 3D in the browser).

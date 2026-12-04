@@ -46,12 +46,19 @@ export function summarize(doc: Document, file: string, bytes: number): GlbSummar
   const root = doc.getRoot();
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
   let triangles = 0;
+  let vertices = 0;
   let min: [number, number, number] = [0, 0, 0];
   let max: [number, number, number] = [0, 0, 0];
   if (scene) {
     scene.traverse((node) => {
       const mesh = node.getMesh();
-      if (mesh) for (const p of mesh.listPrimitives()) triangles += primitiveTriangles(p);
+      if (!mesh) return;
+      for (const p of mesh.listPrimitives()) {
+        const t = primitiveTriangles(p);
+        triangles += t;
+        // The order a vertex animation texture uses (scenePositions in vat.ts).
+        if (t > 0) vertices += p.getAttribute('POSITION')?.getCount() ?? 0;
+      }
     });
     const b = getBounds(scene);
     if (b.min.every(Number.isFinite) && b.max.every(Number.isFinite)) {
@@ -70,6 +77,7 @@ export function summarize(doc: Document, file: string, bytes: number): GlbSummar
     min,
     max,
     triangles,
+    vertices,
     materials: root.listMaterials().length,
     maxTexturePx,
     extensions: root.listExtensionsUsed().map((e) => e.extensionName),

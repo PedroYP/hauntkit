@@ -10,3 +10,4 @@
 - [x] 8. Design rules AS-01 to AS-03
 - [x] 9. Phone session (FN-031): load time (88 ms first level, 131 ms all, over USB), the ghost at its real size facing the person, distances from the phone's own field of view (0.86 and 2.69 m)
 - [ ] 10. Phone: level switches while walking 0.5 to 4 m away, with room to walk (Wi-Fi debugging instead of the USB cable), and whether a switch is seen
+- [x] 11. Vertex animation textures (T11, ADR-027): `vat.ts` (AS8), `animations` in the schema and checks (AS9), `vertices` in the GLB summary, `loadVat`, `levelObject`, `hk assets vat`, the ghost's `float` loop

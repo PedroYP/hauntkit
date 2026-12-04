@@ -4,6 +4,7 @@ import schemaFile from '../asset.schema.json';
 import {
   ASSET_RULES,
   assetJsonSchema,
+  checkAnimations,
   checkAsset,
   checkBudget,
   checkLicense,
@@ -12,9 +13,15 @@ import {
   creditLine,
   creditOf,
   fovFromProjection,
+  fromHalf,
   levelDistances,
   parseAsset,
   screenShare,
+  toHalf,
+  vatBytes,
+  vatFrame,
+  vatLayout,
+  vatTexel,
   type AssetManifest,
   type GlbSummary,
 } from './contract.ts';
@@ -305,5 +312,119 @@ describe('credits', () => {
       ),
     );
     expect(creditLine(creditOf(base()))).toBe('Ghost · HauntKit contributors · CC0-1.0');
+  });
+});
+
+describe('AS8: vertex animation textures (ADR-027)', () => {
+  it('every vertex at every frame has its own texel, inside the texture', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 6000 }),
+        fc.integer({ min: 1, max: 40 }),
+        fc.integer({ min: 1, max: 2048 }),
+        (vertices, frames, maxWidth) => {
+          const layout = vatLayout(vertices, frames, maxWidth);
+          expect(layout.width).toBeLessThanOrEqual(maxWidth);
+          expect(layout.width * layout.rowsPerFrame).toBeGreaterThanOrEqual(vertices);
+          const seen = new Set<number>();
+          const step = Math.max(1, Math.floor(vertices / 50));
+          for (let f = 0; f < frames; f += 1)
+            for (let v = 0; v < vertices; v += step) {
+              const [x, y] = vatTexel(v, f, layout);
+              expect(x).toBeGreaterThanOrEqual(0);
+              expect(x).toBeLessThan(layout.width);
+              expect(y).toBeLessThan(layout.height);
+              const key = y * layout.width + x;
+              expect(seen.has(key)).toBe(false);
+              seen.add(key);
+            }
+          expect(vatBytes(layout)).toBe(layout.width * layout.height * 8);
+        },
+      ),
+    );
+  });
+
+  it('the frames to blend stay in the clip; a loop wraps, a single play holds its end', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 2, max: 256 }),
+        fc.double({ min: 1, max: 60, noNaN: true }),
+        fc.double({ min: 0, max: 1e4, noNaN: true }),
+        fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }),
+        fc.boolean(),
+        (frames, fps, t, phase, loop) => {
+          const { f0, f1, t: w } = vatFrame(t, phase, { frames, fps, loop });
+          for (const f of [f0, f1]) {
+            expect(Number.isInteger(f)).toBe(true);
+            expect(f).toBeGreaterThanOrEqual(0);
+            expect(f).toBeLessThan(frames);
+          }
+          expect(w).toBeGreaterThanOrEqual(0);
+          expect(w).toBeLessThan(1 + 1e-9);
+          if (loop) expect(f1).toBe((f0 + 1) % frames);
+          else expect(f1).toBe(Math.min(frames - 1, f0 + 1));
+        },
+      ),
+    );
+    expect(vatFrame(100, 0, { frames: 24, fps: 12, loop: false })).toEqual({
+      f0: 23,
+      f1: 23,
+      t: 0,
+    });
+    expect(vatFrame(2, 0, { frames: 24, fps: 12, loop: true }).f0).toBe(0);
+  });
+
+  it('half floats round-trip within their precision', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -60, max: 60, noNaN: true }), (x) => {
+        const back = fromHalf(toHalf(x));
+        // 11 significant bits: a relative error of at most 2^-11, or 2^-24 near zero.
+        expect(Math.abs(back - x)).toBeLessThanOrEqual(Math.max(Math.abs(x) * 2 ** -11, 2 ** -24));
+      }),
+    );
+    expect(fromHalf(toHalf(1))).toBe(1);
+    expect(toHalf(1)).toBe(0x3c00);
+  });
+});
+
+describe('AS9: animations in asset.json (ADR-027)', () => {
+  const anim = {
+    name: 'float',
+    kind: 'vat' as const,
+    level: 2,
+    file: 'ghost-float.vat.bin',
+    vertices: 931,
+    frames: 24,
+    fps: 12,
+    loop: true,
+    encoding: 'float16' as const,
+    width: 931,
+  };
+  it('a well-formed animation parses; a wrong level, width or a too tall texture do not', () => {
+    expect(parseAsset(base({ animations: [anim] })).ok).toBe(true);
+    const issues = (a: unknown): string[] => {
+      const r = parseAsset(base({ animations: [a as typeof anim] }));
+      return r.ok ? [] : r.issues;
+    };
+    expect(issues({ ...anim, level: 3 }).join(' ')).toMatch(/no level 3/);
+    expect(issues({ ...anim, width: 512 }).join(' ')).toMatch(/width must be 931/);
+    expect(issues({ ...anim, vertices: 40_000, width: 2048, frames: 200 }).join(' ')).toMatch(
+      /px tall/,
+    );
+    const twice = parseAsset(base({ animations: [anim, { ...anim, file: 'b.vat.bin' }] }));
+    expect(twice.ok ? [] : twice.issues).toEqual([expect.stringMatching(/its own name/)]);
+  });
+  it('the checks compare the vertices with the level and the file size with the layout', () => {
+    const a = base({ animations: [anim] });
+    const summaries = new Map(a.levels.map((l, i) => [l.file, fitting(a, i, { vertices: 931 })]));
+    const right = new Map([[anim.file, 931 * 24 * 8]]);
+    const codes = (s: typeof summaries, f?: Map<string, number>) =>
+      checkAnimations(a, s, f).map((p) => p.code);
+    expect(codes(summaries, right)).toEqual([]);
+    expect(codes(summaries)).toEqual([]);
+    expect(codes(summaries, new Map([[anim.file, 1000]]))).toEqual(['vat-size']);
+    expect(codes(summaries, new Map())).toEqual(['file-missing']);
+    const other = new Map(a.levels.map((l, i) => [l.file, fitting(a, i, { vertices: 900 })]));
+    expect(codes(other, right)).toEqual(['vat-vertices']);
   });
 });

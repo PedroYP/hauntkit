@@ -22,5 +22,13 @@
   "app.model.cubeCredit.legend": "El cubo es parte de hello-ar (MIT)",
   "app.model.loading.toast": "Cargando el fantasma…",
   "app.model.ready.toast": "El fantasma está listo",
-  "app.model.failed.toast": "Fantasma no disponible; queda el cubo"
+  "app.model.failed.toast": "Fantasma no disponible; queda el cubo",
+  "app.crowd.label": "Multitud",
+  "app.crowd.title": "Multitud",
+  "app.crowd.legend": "Fantasmas alrededor de lo que colocaste",
+  "app.crowd.none.label": "Ninguna",
+  "app.crowd.ring.label": "Anillo que flota",
+  "app.crowd.cluster.label": "Grupo que se mece",
+  "app.crowd.loading.toast": "Cargando los fantasmas…",
+  "app.crowd.failed.toast": "No se pudieron cargar los fantasmas"
 }

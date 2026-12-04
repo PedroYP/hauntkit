@@ -36,5 +36,19 @@
     "license": "CC0-1.0",
     "author": "HauntKit contributors",
     "notes": "Written by \"hk assets sample ghost\" (skeleton/tools/cli/src/ghost.ts)."
-  }
+  },
+  "animations": [
+    {
+      "name": "float",
+      "kind": "vat",
+      "level": 2,
+      "file": "ghost-float.vat.bin",
+      "vertices": 931,
+      "frames": 24,
+      "fps": 12,
+      "loop": true,
+      "encoding": "float16",
+      "width": 931
+    }
+  ]
 }

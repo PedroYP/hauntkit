@@ -51,4 +51,4 @@ Every 3D model a HauntKit app places comes with an `asset.json` file: its real s
 
 ## Non-goals for T10
 
-KTX2 encoding and decoding (T13), USDZ export for iPhone Quick Look (T13), animation clips (T11), texture resizing.
+KTX2 encoding and decoding (T13), USDZ export for iPhone Quick Look (T13), texture resizing. Animation clips came with T11 as vertex animation textures (`animations` in `asset.json`; viewer-crowds spec, ADR-027).

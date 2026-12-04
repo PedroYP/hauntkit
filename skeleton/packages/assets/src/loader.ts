@@ -42,6 +42,11 @@ export interface LoadedAsset {
   level(): number;
   /** How many levels are loaded. */
   loaded(): number;
+  /**
+   * One level's model (manifest numbering), once it is loaded; for crowds, which draw
+   * copies of one level (ADR-027). Do not add it to the scene: it lives in the LOD.
+   */
+  levelObject(i: number): Object3D | undefined;
   /** Switching distances for this camera's field of view; cheap to call every frame. */
   fitToCamera(camera: Camera): void;
   dispose(): void;
@@ -155,6 +160,10 @@ export async function loadAsset(url: string, options: LoadAssetOptions = {}): Pr
       return current ? (indexOf.get(current.object) ?? last) : last;
     },
     loaded: () => lod.levels.length,
+    levelObject(i) {
+      for (const [object, index] of indexOf) if (index === i) return object;
+      return undefined;
+    },
     fitToCamera(camera) {
       const fov = fovFromProjection(camera.projectionMatrix.elements);
       if (fov === undefined || Math.abs(fov - fovDeg) < LOD_RULES.refitDeg) return;

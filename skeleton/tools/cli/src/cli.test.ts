@@ -6,6 +6,7 @@ import { parseAsset } from '@hauntkit/assets/contract';
 import { buildLevels, defaultScreens, findAssets, sampleGhost, validateAsset } from './assets.ts';
 import { boundsOf, GHOST, ghostBody, ghostEye } from './ghost.ts';
 import { gltfIO, inspectGlb } from './inspect.ts';
+import { MOTIONS, moveVertex } from './vat.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 const tmp = mkdtempSync(join(tmpdir(), 'hk-assets-'));
@@ -55,7 +56,37 @@ describe('hk assets', () => {
     const s = await inspectGlb(join(dir, 'ghost-lod1.glb'));
     expect(s.extensions).toContain('EXT_meshopt_compression');
     expect(findAssets([tmp])).toEqual([join(dir, 'asset.json')]);
+    // The float loop (ADR-027): baked on the least detailed level, its size fits the layout.
+    const [anim] = asset.animations ?? [];
+    expect(anim?.level).toBe(2);
+    expect(anim?.vertices).toBe((await inspectGlb(join(dir, 'ghost-lod2.glb'))).vertices);
+    if (anim) {
+      const file = join(dir, anim.file);
+      const bytes = readFileSync(file);
+      writeFileSync(file, bytes.subarray(8));
+      const cut = await validateAsset(join(dir, 'asset.json'));
+      expect(cut.problems.map((p) => p.code)).toEqual(['vat-size']);
+      writeFileSync(file, bytes);
+    }
   }, 60_000);
+
+  it('bakes motions that loop and leave a zombie standing where it was', () => {
+    for (const motion of MOTIONS) {
+      for (const p of [
+        [0, 0, 0],
+        [0.05, 0.1, -0.02],
+        [-0.1, 0.3, 0.04],
+      ] as [number, number, number][]) {
+        const start = moveVertex(motion, p, 0, 0.3);
+        const end = moveVertex(motion, p, 1, 0.3);
+        start.forEach((c, i) => expect(c).toBeCloseTo(end[i] ?? NaN, 9));
+      }
+    }
+    // The lurch turns about the base: the base's centre does not slide.
+    const base = moveVertex('shamble', [0, 0, 0], 0.25, 1.7);
+    expect(base[0]).toBeCloseTo(0, 12);
+    expect(base[1]).toBeLessThanOrEqual(0);
+  });
 
   it('finds a model turned Z-up and a wrong declared count, with their fixes', async () => {
     const dir = join(tmp, 'ghost');

@@ -157,5 +157,6 @@
   "viewer.rotate.landscape.legend": "Turn the phone sideways to start.",
   "viewer.rotate.locked.legend": "Not turning? Switch on auto-rotate.",
   "viewer.rotate.portrait.hint": "Turn the phone upright",
-  "viewer.rotate.landscape.hint": "Turn the phone sideways"
+  "viewer.rotate.landscape.hint": "Turn the phone sideways",
+  "viewer.crowd.fewer.toast": "Fewer figures now, to keep the view smooth"
 }

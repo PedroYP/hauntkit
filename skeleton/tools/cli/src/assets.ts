@@ -3,20 +3,12 @@
  * their GLB files, build levels of detail with the Meshopt simplifier and compression,
  * write the contract's JSON Schema, and write the sample ghost.
  */
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-  mkdirSync,
-} from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { Document } from '@gltf-transform/core';
 import { meshopt, simplify, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { format, resolveConfig } from 'prettier';
+import { writeJson } from './json.ts';
 import {
   assetJsonSchema,
   checkAsset,
@@ -27,6 +19,7 @@ import {
 } from '@hauntkit/assets/contract';
 import { boundsOf, ghostBody, ghostEye, type MeshData } from './ghost.ts';
 import { gltfIO, inspectGlb, QUIET } from './inspect.ts';
+import { bakeVat } from './vat.ts';
 
 /** Folders never searched for assets. */
 const SKIP = new Set([
@@ -58,11 +51,7 @@ export function findAssets(paths: readonly string[]): string[] {
   return out.sort();
 }
 
-/** Writes JSON formatted as the repository's Prettier settings ask (CI checks formatting). */
-export async function writeJson(path: string, value: unknown): Promise<void> {
-  const options = (await resolveConfig(path)) ?? {};
-  writeFileSync(path, await format(JSON.stringify(value, null, 2), { ...options, filepath: path }));
-}
+export { writeJson };
 
 function readManifest(path: string): { asset?: AssetManifest; problems: AssetProblem[] } {
   let json: unknown;
@@ -118,7 +107,13 @@ export async function validateAsset(
       });
     }
   }
-  const checked = checkAsset(asset, summaries).filter(
+  // Sizes of the animation files, for the layout check (ADR-027).
+  const fileBytes = new Map<string, number>();
+  for (const anim of asset.animations ?? []) {
+    const st = statSync(join(dirname(path), anim.file), { throwIfNoEntry: false });
+    if (st) fileBytes.set(anim.file, st.size);
+  }
+  const checked = checkAsset(asset, summaries, fileBytes).filter(
     (p) => !(p.code === 'file-missing' && unreadable.has(p.file)),
   );
   return { asset, problems: [...problems, ...checked] };
@@ -329,5 +324,10 @@ export async function sampleGhost(dirPath: string, repoRoot: string): Promise<As
   };
   const path = join(dir, 'asset.json');
   await writeJson(path, manifest);
-  return (await buildLevels(path)).asset;
+  await buildLevels(path);
+  // A floating loop for crowds, on the least detailed level (ADR-027).
+  await bakeVat(path, { motion: 'float' });
+  const { asset } = readManifest(path);
+  if (!asset) throw new Error(`${path}: the sample did not validate`);
+  return asset;
 }

@@ -2,11 +2,14 @@
  * hello-ar: the smallest HauntKit app. A 10 cm cube whose faces are labelled
  * (+Z is "FRONT", facing the user) so scale and orientation can be checked,
  * plus a settings level that exercises every kind of bar item. Settings › Model
- * swaps the cube for a ghost loaded from its asset.json (T10, ADR-024).
+ * swaps the cube for a ghost loaded from its asset.json (T10, ADR-024). Settings ›
+ * Crowd puts ghosts around it: a floating ring (vertex animation texture) or a swaying
+ * group (shader sway), within the quality tier's budget (T11, ADR-027).
  */
-import { creditLine, loadAsset, type LoadedAsset } from '@hauntkit/assets';
+import { creditLine, loadAsset, loadVat, type LoadedAsset, type VatClip } from '@hauntkit/assets';
 import {
   createARApp,
+  createCrowdModule,
   createDepthModule,
   createMarksModule,
   createSpacesModule,
@@ -82,14 +85,25 @@ const ORIENTATIONS = ['portrait', 'landscape', 'any'] as const;
 const orientationParam = new URLSearchParams(location.search).get('orientation');
 const ORIENTATION = ORIENTATIONS.find((o) => o === orientationParam) ?? 'portrait';
 const MODELS = ['cube', 'ghost'] as const;
+const CROWDS = ['none', 'ring', 'cluster'] as const;
+type CrowdId = (typeof CROWDS)[number];
+const crowdParam = new URLSearchParams(location.search).get('crowd');
 type ModelId = (typeof MODELS)[number];
 const GHOST_URL = './models/ghost/asset.json';
-const settings: { spin: boolean; size: number; colour: string; model: ModelId } = {
+const settings: {
+  spin: boolean;
+  size: number;
+  colour: string;
+  model: ModelId;
+  crowd: CrowdId;
+} = {
   spin: false,
   size: 1,
   colour: 'orange',
   // `?model=ghost` starts with the ghost (5.2).
   model: new URLSearchParams(location.search).get('model') === 'ghost' ? 'ghost' : 'cube',
+  // `?crowd=ring` or `?crowd=cluster` starts with ghosts around the model (T11).
+  crowd: CROWDS.find((c) => c === crowdParam) ?? 'none',
 };
 /** What is placed: the cube or the ghost, both resting on their base at the group's origin. */
 const model = new Group();
@@ -112,6 +126,9 @@ const marks = createMarksModule({
 });
 // The kit's default points ask for any fixed detail: hello-ar runs in any room.
 const space = createSpacesModule({ id: 'room', marks });
+// Crowds of ghosts, kept within the quality tier's budget (T11).
+const crowds = createCrowdModule();
+const CROWD_ID = 'hello-crowd';
 const applySize = (): void => {
   model.scale.setScalar(settings.size);
 };
@@ -132,7 +149,7 @@ await createARApp({
     orientation: ORIENTATION,
   },
   strings: { en, es },
-  modules: [depth, marks, space],
+  modules: [depth, marks, space, crowds],
   build(ctx) {
     ctx.content.add(model);
     const show = (id: ModelId): void => {
@@ -189,6 +206,73 @@ await createARApp({
         }
       });
     };
+    // Crowds (T11): ghosts from the ghost's least detailed level, the level its float
+    // loop was baked for. The ring plays that loop; the group sways in the shader.
+    let floatClip: Promise<VatClip | undefined> | undefined;
+    const clipFor = (asset: LoadedAsset): Promise<VatClip | undefined> => {
+      floatClip ??= loadVat(asset, 'float').catch((e: unknown) => {
+        ctx.events.push('asset-failed', { url: GHOST_URL, reason: String(e) });
+        return undefined;
+      });
+      return floatClip;
+    };
+    /** `chosen`: the person picked it in the menu, so a wait is announced. */
+    const showCrowd = async (id: CrowdId, chosen = true): Promise<void> => {
+      settings.crowd = id;
+      crowds.get(CROWD_ID)?.remove();
+      if (id === 'none') return;
+      if (!ghost && chosen) ctx.ui.notice('app.crowd.loading.toast');
+      const asset = await ghostLoad;
+      const clip = asset ? await clipFor(asset) : undefined;
+      const source = asset && clip ? asset.levelObject(clip.level) : undefined;
+      if (settings.crowd !== id) return;
+      if (!asset || !clip || !source) {
+        settings.crowd = 'none';
+        ctx.ui.notice('app.crowd.failed.toast');
+        return;
+      }
+      crowds.add(
+        id === 'ring'
+          ? {
+              id: CROWD_ID,
+              source,
+              // On the floor around the model, even when the model is on a table.
+              ground: 'floor',
+              formation: { kind: 'ring', count: 16, spacingM: 0.25, facing: 'center', seed: 7 },
+              motion: { kind: 'vat', clip },
+            }
+          : {
+              id: CROWD_ID,
+              source,
+              // On the floor around the model, even when the model is on a table.
+              ground: 'floor',
+              formation: {
+                kind: 'cluster',
+                count: 120,
+                spacingM: 0.22,
+                facing: 'random',
+                scaleJitter: 0.15,
+                seed: 11,
+              },
+              motion: { kind: 'sway' },
+            },
+      );
+    };
+    if (settings.crowd !== 'none') void showCrowd(settings.crowd, false);
+    const crowdLevel = () => ({
+      id: 'hello-crowd',
+      title: 'app.crowd.title',
+      legend: 'app.crowd.legend',
+      items: [
+        {
+          type: 'options' as const,
+          label: 'app.crowd.label',
+          value: () => settings.crowd,
+          choices: CROWDS.map((c) => ({ value: c, label: `app.crowd.${c}.label` })),
+          onChoose: (value: string) => void showCrowd(CROWDS.find((c) => c === value) ?? 'none'),
+        },
+      ],
+    });
     const modelLevel = () => ({
       id: 'hello-model',
       title: 'app.model.title',
@@ -248,6 +332,15 @@ await createARApp({
         label: 'app.model.label',
         valueLabel: () => ctx.i18n.t(`app.model.${settings.model}.label`),
         level: modelLevel,
+      },
+      {
+        id: 'hello-crowd',
+        order: 25,
+        type: 'submenu',
+        icon: '👥',
+        label: 'app.crowd.label',
+        valueLabel: () => ctx.i18n.t(`app.crowd.${settings.crowd}.label`),
+        level: crowdLevel,
       },
       {
         id: 'hello-colour',

@@ -222,3 +222,18 @@ export { createMarksModule, MARKS_MODULE_ID } from './places/marks-module.ts';
 export type { MarkKind, MarksModule, MarksModuleOptions } from './places/marks-module.ts';
 export { createSpacesModule, SPACES_MODULE_ID } from './places/spaces-module.ts';
 export type { SpaceState, SpacesModule, SpacesModuleOptions } from './places/spaces-module.ts';
+export { CROWD_BUDGET, crowdCounts } from './crowd/budget.ts';
+export { buildCrowd, CrowdError } from './crowd/crowd.ts';
+export type { Crowd } from './crowd/crowd.ts';
+export {
+  clusterRadius,
+  formation,
+  FORMATION,
+  seededRandom,
+  spreadOrder,
+} from './crowd/formation.ts';
+export type { Facing, FormationKind, FormationSpec, Placement } from './crowd/formation.ts';
+export { crowdMaterial, SWAY, swayOffset } from './crowd/motion.ts';
+export type { CrowdMotion, SwayMotion, VatMotion, VatPlayback } from './crowd/motion.ts';
+export { createCrowdModule, CROWD_MODULE_ID } from './crowd/module.ts';
+export type { CrowdHandle, CrowdModule, CrowdModuleOptions, CrowdSpec } from './crowd/module.ts';

@@ -22,5 +22,13 @@
   "app.model.cubeCredit.legend": "The cube is part of hello-ar (MIT)",
   "app.model.loading.toast": "Loading the ghost…",
   "app.model.ready.toast": "The ghost is ready",
-  "app.model.failed.toast": "Ghost unavailable; the cube stays"
+  "app.model.failed.toast": "Ghost unavailable; the cube stays",
+  "app.crowd.label": "Crowd",
+  "app.crowd.title": "Crowd",
+  "app.crowd.legend": "Ghosts around what you placed",
+  "app.crowd.none.label": "None",
+  "app.crowd.ring.label": "Floating ring",
+  "app.crowd.cluster.label": "Swaying group",
+  "app.crowd.loading.toast": "Loading the ghosts…",
+  "app.crowd.failed.toast": "The ghosts could not load"
 }

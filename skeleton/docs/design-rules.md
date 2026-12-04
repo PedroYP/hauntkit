@@ -11,7 +11,7 @@ Each rule has:
 - **Verified by**: the test or measurement that checks it, with its status: **verified** (an automated test or a session we ran), **measured** (with the number) or **not verified**.
 - **Derby Dozen**: the heuristic of the Derby Dozen checklist the rule belongs to (Derby, Aros, Chaparro 2025, https://doi.org/10.3389/frvir.2025.1700915; the 11 categories of the 2022 checklist on p. 2, plus Privacy, added on p. 3). The evaluation in task 30 uses these categories.
 
-Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `PL-` marks, spaces and far placement (from task 9), `AS-` assets (from task 10), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
+Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `PL-` marks, spaces and far placement (from task 9), `AS-` assets (from task 10), `CR-` crowds (from task 11), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
 
 To add a rule: give it the next free ID, a source, the code that enforces it and a test that verifies it. A rule without a verification is a proposal, not a rule; list it under [Planned](#planned).
 
@@ -58,6 +58,9 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | AS-01 | A model comes in at its real size, standing on its base, facing the person                   | AS3, AS4; `cli.test.ts`; `assets.spec.ts`            |
 | AS-02 | Every model says who made it and under what license                                          | AS5, AS7; `cli.test.ts`; `assets.spec.ts`            |
 | AS-03 | Models stay within a phone's budget, and detail follows their size on screen                 | AS1, AS2, AS6; `cli.test.ts`; `assets.spec.ts`       |
+| CR-01 | A crowd costs the same draw calls at any size; members keep their spacing                    | C1 to C4; `crowds.spec.ts`                           |
+| CR-02 | The quality tier sets how many members show, and hiding them is announced                    | C5; `crowds.spec.ts`                                 |
+| CR-03 | Members move in the vertex shader, never in step; a baked animation fits its model           | C6, AS8, AS9; `crowds.spec.ts`                       |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -401,6 +404,32 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 - **Enforced by:** `checkBudget` in [`check.ts`](../packages/assets/src/check.ts); `levelDistances` in [`lod.ts`](../packages/assets/src/lod.ts); `loadAsset` in [`loader.ts`](../packages/assets/src/loader.ts); `buildLevels` in `tools/cli/src/assets.ts`.
 - **Verified by:** AS1 (order of levels), AS2 (distances give back their shares) and AS6 (budgets at their limits); `cli.test.ts` (three compressed levels, each lighter than the last); `assets.spec.ts` (three levels at the computed distances, the right level near, in between and far). **Verified** on desktop. Whether the switches are seen on the phone is **not verified** yet.
 - **Derby Dozen:** Device Maintainability; Feedback.
+
+## Crowds (CR, task 11)
+
+### CR-01 · A crowd costs the same draw calls at any size; members keep their spacing
+
+- **Rule:** a crowd draws one instanced mesh per mesh of its model, whatever the number of members. Its formation (`cluster`, `ring`, `line`, `grid`) keeps every two members at least the spacing apart, never holds more than asked, keeps members inside its shape, and gives the same members for the same spec. Members come in an order whose every prefix covers the whole formation.
+- **Why:** each three.js object costs one draw call per mesh. Instancing draws many copies in one call (three.js `InstancedMesh`; Dudash 2007, GPU Gems 3, chapter 2; sources.md, section 8). The spread order is ours, so that a smaller crowd still looks like the formation.
+- **Enforced by:** `formation` and `spreadOrder` in [`crowd/formation.ts`](../packages/viewer/src/crowd/formation.ts); `buildCrowd` in [`crowd/crowd.ts`](../packages/viewer/src/crowd/crowd.ts).
+- **Verified by:** C1 to C4 in `crowd.test.ts`; `crowds.spec.ts` (16 and 120 ghosts both add 2 draw calls). **Verified** on desktop.
+- **Derby Dozen:** Device Maintainability.
+
+### CR-02 · The quality tier sets how many members show, and hiding them is announced
+
+- **Rule:** at most 24 members and 60,000 triangles at `low`, 60 and 150,000 at `medium`, 150 and 300,000 at `high`, across all crowds. Every crowd keeps the same share of what it asked for, and at least one member. A higher tier never shows fewer members. When a lower tier hides members during the experience, the line says so once ("Menos figuras ahora, para que todo vaya fluido"); when the tier rises, they come back without an announcement.
+- **Why:** ADR-002 lets the device tier drive crowd size. Nothing in silence: content the person saw does not vanish without a reason. The numbers are ours, to be checked on the phone (FN-034).
+- **Enforced by:** `CROWD_BUDGET` and `crowdCounts` in [`crowd/budget.ts`](../packages/viewer/src/crowd/budget.ts); the recount and the notice in [`crowd/module.ts`](../packages/viewer/src/crowd/module.ts).
+- **Verified by:** C5 in `crowd.test.ts`; `crowds.spec.ts` (120 → 60 with the notice → 24 → 120). **Verified** on desktop; the frame rate on the phone is **not verified** yet.
+- **Derby Dozen:** Feedback; Device Maintainability.
+
+### CR-03 · Members move in the vertex shader, never in step; a baked animation fits its model
+
+- **Rule:** members move without skeletons, in the vertex shader. Sway bends each member about its base: the base never moves, and the top moves by at most 4 % of the model's height (default, 0.5 Hz). A vertex animation texture plays the positions baked for one level, blending two frames. Each member has its own phase. `asset.json` lists each texture with its level, vertices, frames, fps and width; the validator checks the file's size and the level's vertex count, and the crowd refuses a texture made for another model.
+- **Why:** skinning many members on the CPU costs every frame, and models made from drawings have no skeleton. Animation data in textures read by the vertex shader drives large crowds (Dudash 2007, GPU Gems 3, chapter 2). Members in step look mechanical. The amplitude, frequency and half-float format are ours.
+- **Enforced by:** `swayOffset` and `crowdMaterial` in [`crowd/motion.ts`](../packages/viewer/src/crowd/motion.ts); `vatLayout`, `vatTexel`, `vatFrame` in [`assets/src/vat.ts`](../packages/assets/src/vat.ts); `checkAnimations` in `check.ts`; `loadVat`; `bakeVat` in `tools/cli/src/vat.ts`.
+- **Verified by:** C6 in `crowd.test.ts`; AS8 and AS9 in `assets.test.ts`; `crowds.spec.ts` (the ring and the group change the picture between two frames, a scene without a crowd does not; members on the floor under a model on its table). **Verified** on desktop.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; Device Maintainability.
 
 ## Planned
 

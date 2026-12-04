@@ -5,12 +5,15 @@
  *   hk assets lod <asset.json> [--ratios 0.25,0.06] [--error 0.01]
  *                                          build levels of detail with Meshopt
  *   hk assets schema                       write the contract's JSON Schema for editors
- *   hk assets sample ghost <dir>           write the sample ghost and its levels
+ *   hk assets sample ghost <dir>           write the sample ghost, its levels and its float loop
+ *   hk assets vat <asset.json> --motion float|shamble [--level N] [--frames 24] [--fps 12] [--name x]
+ *                                          bake a vertex animation texture for crowds
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildLevels, sampleGhost, validateCommand, writeSchema } from './assets.ts';
+import { bakeVat, MOTIONS } from './vat.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 
@@ -18,13 +21,23 @@ const HELP = `Usage:
   hk assets validate [paths...]
   hk assets lod <asset.json> [--ratios 0.25,0.06] [--error 0.01]
   hk assets schema
-  hk assets sample ghost <dir>`;
+  hk assets sample ghost <dir>
+  hk assets vat <asset.json> --motion float|shamble [--level N] [--frames 24] [--fps 12] [--name x]`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { ratios: { type: 'string' }, error: { type: 'string' }, help: { type: 'boolean' } },
+    options: {
+      ratios: { type: 'string' },
+      error: { type: 'string' },
+      motion: { type: 'string' },
+      level: { type: 'string' },
+      frames: { type: 'string' },
+      fps: { type: 'string' },
+      name: { type: 'string' },
+      help: { type: 'boolean' },
+    },
   });
   const [group, command, ...rest] = positionals;
   if (values.help || group !== 'assets' || !command) {
@@ -57,6 +70,34 @@ async function main(argv: string[]): Promise<number> {
     case 'schema':
       console.log(`Wrote ${await writeSchema(ROOT)}`);
       return 0;
+    case 'vat': {
+      const path = rest[0];
+      const motion = MOTIONS.find((m) => m === values.motion);
+      if (!path || !motion) {
+        console.error(`--motion takes one of: ${MOTIONS.join(', ')}.`);
+        return 2;
+      }
+      const num = (v: string | undefined): number | undefined =>
+        v === undefined ? undefined : Number(v);
+      const level = num(values.level);
+      const frames = num(values.frames);
+      const fps = num(values.fps);
+      if ([level, frames, fps].some((n) => n !== undefined && !Number.isFinite(n))) {
+        console.error('--level, --frames and --fps take numbers.');
+        return 2;
+      }
+      const anim = await bakeVat(path, {
+        motion,
+        ...(level !== undefined ? { level } : {}),
+        ...(frames !== undefined ? { frames } : {}),
+        ...(fps !== undefined ? { fps } : {}),
+        ...(values.name ? { name: values.name } : {}),
+      });
+      console.log(
+        `${anim.file}: ${anim.vertices.toLocaleString('en')} vertices × ${anim.frames} frames at ${anim.fps} fps (level ${anim.level})`,
+      );
+      return 0;
+    }
     case 'sample': {
       const [name, dir] = rest;
       if (name !== 'ghost' || !dir) break;

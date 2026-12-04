@@ -5,3 +5,5 @@
 export * from './contract.ts';
 export { AssetLoadError, loadAsset } from './loader.ts';
 export type { AssetReady, LoadAssetOptions, LoadedAsset } from './loader.ts';
+export { loadVat } from './vat-loader.ts';
+export type { VatClip } from './vat-loader.ts';
