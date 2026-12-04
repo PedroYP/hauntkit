@@ -42,7 +42,7 @@ Option 3. The viewer owns the gear (`ctx.ui.settings.add`), so every app gets th
 - While the column is open, a strip about 320 px wide over the scene's lower corner is covered. It closes on any touch outside it.
 - Levels opened from the column have one crumb ("Superficies") instead of two ("Ajustes › Superficies").
 - Rule UI-11 is revised and UI-12 added. `layout.spec.ts` measures the column at three widths in both languages.
-- Whether people find the gear and the left-hand option on the phone is **not verified** yet.
+- On the phone, the person found the gear without help, 2 s after being asked, and the left-hand option moved it to the left corner and back (FN-033, **verified** with one person).
 
 ## Sources
 

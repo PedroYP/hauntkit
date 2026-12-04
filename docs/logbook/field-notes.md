@@ -609,3 +609,32 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The pair was tapped 0.87 m apart, against 1.02 m saved (−15 cm). "Casi coinciden" offered "Usar igual" first, and the person took it. The line said "Alineado: ±55 cm en la marca más lejana", which counts the difference (A6, FN-029).
   - All five marks came back. The video shows "• Nota" (1:12), "🚪 Salida" (1:34) and "⚠ Peligro" by the bike rack (1:42). Whether each stood where it had been put is **not verified**: the person left before saying.
 - **Videos kept** for the demo (`sessions/`, git-ignored): `2026-12-03T22-42-50-universidad-1-…`, `2026-12-03T22-53-26-universidad-2-…` and `2026-12-03T23-27-43-universidad-3-…`.
+
+## FN-033 · Chrome keeps the orientation an AR session starts in; the side column on the phone
+
+- **Date:** 2026-12-04, at night. **Device:** FN-001 phone (Chrome 151, ARCore 1.57), on USB to a laptop, charging. **Place:** a bedroom with a wooden floor, under artificial light.
+- **Method:** two guided tests, each with a 720 × 1600 video and a page sample every second (`screen.orientation.type`, `innerWidth` × `innerHeight`, the bar's layout, the column's place, the gear's place, the event log). Skin 43.2 to 54.2 °C, recorded and the tests went on (ADR-018). Times are seconds into each recording.
+  - "Orientación 1: app vertical girada en la AR, y el engranaje", 109 s, hello-ar with the default `portrait`.
+  - "Orientación 2: app horizontal con la columna lateral", 119 s, hello-ar with `?orientation=landscape`.
+- **Label:** measured, unless marked.
+- **Chrome keeps the start orientation (test 1):**
+  - The person placed the cube, then held the phone sideways from about 17 to 44 s. In the video the room and the cube turn 90° on a screen that stays portrait, and the bar stays at the bottom.
+  - All 97 samples read `portrait-primary 392×872`, and no `rotate-request` event came during the session. The page saw no change at all.
+  - Tracking held in every sample, and the cube stayed on the floor while the phone was sideways (verified in the video).
+  - This confirms what Chromium's source says (sources.md, section 4): the session keeps the orientation it starts in. The in-session warning line of UI-13 can only appear in the 3D view, never in AR.
+- **The same in landscape (test 2):**
+  - The start screen asked to turn the phone. The event log has a `rotate-request` to `landscape`, then `null` when the phone was turned, then the `orientation` event `landscape`, `side`, `handheld: true`, `landscape-primary`.
+  - All 105 samples read `landscape-primary 872×392`, including from about 86 to 98 s, when the step asked for the phone upright for 10 s. In the video the image does not turn in those seconds, so the person may not have turned the phone (**not verified**). Test 1 already shows the lock.
+- **The side column on the phone (test 2, verified in the video):**
+  - The column was 111 to 147 px wide, 13 to 17 % of the 872 px width. The gear stayed at (819, 339), the bottom-right corner.
+  - The Marcas level read well: back and "Marcas" on top, five entries below, the line at the bottom of the scene.
+  - Problem: the settings column had eight entries, about 400 px, on a screen 392 px tall. It scrolled, and "Mano izquierda" sat cut off at the top edge. The person did not press it, and the samples have no `hand` event.
+  - Problem, minor: while the settings column was open, edge-arrow and mark labels showed under it.
+- **The gear in portrait (test 1, verified):**
+  - The person opened the settings at 58 s, 2 s after the step asked for them, without help.
+  - "Atenuar" went 100 → 65 → 35 %, and the room darkened in the video.
+  - "Mano izquierda" moved the gear from x = 339 to x = 10 px and the column to the left. Taking it away moved them back.
+  - At the end the person opened "Superficies" instead of pressing "Salir". The line still showed the step, so it is not clear whether this was a mistake (**not verified**).
+- **Frame rate:** median 19.6 per second in test 1 and 17.7 in test 2 (minimum 11.9 and 14.1), at 49 to 54 °C skin.
+- **Done after this note:**
+  - In landscape, the settings that do not fit start a second column towards the scene. `orientation.spec.ts` checks it at 780 × 300 for both hands: every entry on screen, none over the bar's column.

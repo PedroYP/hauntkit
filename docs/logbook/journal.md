@@ -984,3 +984,22 @@ FN-032 records the tests.
 **Evidence:** verified on desktop with Playwright. Chrome's lock and the layout on the phone are **not verified** yet (viewer-ui task 15).
 
 **Next.** The phone check of the gear and of orientation, when the phone is connected; then T11 (crowds).
+
+## 2026-12-04 · T05 · Phone check of the gear and of orientation
+
+**What happened.** Two guided tests on the FN-001 phone (FN-033): a portrait app held sideways during AR, with the gear, and a landscape app with the side column.
+
+**Findings.**
+
+- **Chrome keeps the start orientation.** Held sideways for about 27 s, a portrait session read `portrait-primary 392×872` in all 97 samples. The room turned on a screen that stayed portrait, and tracking held. This confirms the Chromium source behind ADR-026: in AR, the orientation is decided on the start screen.
+- **The turn request works.** The landscape app asked to turn the phone, and the session then ran in `landscape-primary 872×392` with the side column 111 to 147 px wide and the gear in the bottom-right corner.
+- **The gear in portrait.** The person found it without help, stepped the dimmer to 35 %, and moved the gear to the left corner and back.
+- **A problem in landscape.** Eight settings did not fit 392 px of height: the column scrolled and "Mano izquierda" was cut off at the top edge.
+
+**What was done.** In landscape, settings that do not fit start a second column towards the scene. `orientation.spec.ts` checks it at 780 × 300 for both hands (13 tests). Viewer-ui tasks 13 and 15 are done.
+
+**Numbers.** Frame rate median 19.6 and 17.7 per second; skin 43.2 to 54.2 °C, recorded and the tests went on (ADR-018).
+
+**Evidence:** FN-033 (measured and verified on the phone); `orientation.spec.ts` (verified on desktop). The second column is **not verified** on the phone.
+
+**Next.** T11 (crowds).

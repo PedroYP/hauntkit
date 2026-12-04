@@ -17,7 +17,7 @@ Forces:
   - During the session, `canLockOrientation()` returns false, so a page's `screen.orientation.lock()` is refused.
   - When the session ends, Chrome restores the previous orientation.
 
-  So the session keeps the orientation the phone had when it started. Read from the source, **not verified** on the phone yet.
+  So the session keeps the orientation the phone had when it started. Read from the source, then **verified** on the phone: held sideways for about 27 s, a portrait session stayed `portrait-primary 392×872` in every sample (FN-033).
 
 - **The lock API before AR.** `screen.orientation.lock()` usually works only in fullscreen (MDN, read 2026-12-04). `requestFullscreen()` consumes the user activation (Fullscreen standard, read 2026-12-04), and `requestSession()` for an immersive session needs that same activation. Locking first and then entering AR would take two taps, and Chrome then puts the DOM overlay in fullscreen itself. **Not verified**: reasoning from the standards.
 - **Space.** A landscape phone is 360 to 412 CSS px tall. The bottom dock with a level open takes about 140 px, about a third of that height, against the 20 % budget of requirement 7.1 in portrait.

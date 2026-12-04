@@ -178,6 +178,36 @@ test('left hand in landscape: the column stands on the left edge', async ({ page
   await page.evaluate(() => localStorage.removeItem('hk.viewer.hand'));
 });
 
+test('on a short landscape screen every setting stays in view, in a second column (FN-033)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 780, height: 300 });
+  for (const hand of ['right', 'left']) {
+    await page.goto('/?preview&orientation=landscape&lang=es');
+    await page.evaluate((h) => localStorage.setItem('hk.viewer.hand', h), hand);
+    await page.reload();
+    await page.locator('.hk-button--primary').click();
+    await page.locator('[data-hk-button="hk-settings"]').click();
+    await expect(page.locator('.hk-settings')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const rows = document.querySelector('.hk-rows')?.getBoundingClientRect();
+      const items = [...document.querySelectorAll('.hk-settings__item')].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      return {
+        lefts: new Set(items.map((b) => Math.round(b.left))).size,
+        out: items.filter((b) => b.top < 0 || b.bottom > innerHeight).length,
+        onBar: items.filter((b) => rows && b.right > rows.left && b.left < rows.right).length,
+        count: items.length,
+      };
+    });
+    expect(m.count).toBeGreaterThan(5);
+    expect(m.out, `${hand}: entries above or below the screen`).toBe(0);
+    expect(m.onBar, `${hand}: entries over the bar's column`).toBe(0);
+  }
+  await page.evaluate(() => localStorage.removeItem('hk.viewer.hand'));
+});
+
 test('an edge arrow keeps out of the side column (UI-09)', async ({ page }) => {
   await page.setViewportSize({ width: 852, height: 393 });
   await page.goto('/?preview&orientation=landscape&lang=en');

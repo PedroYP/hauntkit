@@ -51,3 +51,5 @@ Phone screen videos in `sessions/<folder>/recording.mp4` (git-ignored, kept on t
 | `2026-12-03T23-27-43-universidad-3-volver-al-lugar-guardado`   | Returning to the place: "Casi coinciden", "Usar igual", ±55 cm, the five marks back          | FN-032     |
 | `2026-12-03T12-37-23-superficies-sentado-pregunta-y-reubicar`  | Seated start ("¿Suelo?"), the second question, "Reubicar" without a crash                    | FN-024     |
 | `2026-12-03T13-47-14-cubo-sobre-el-suelo-real-y-lugar-con-la`  | The support check keeping the cube on the real floor                                         | FN-026     |
+| `2026-12-04T02-51-44-orientaci-n-1-app-vertical-girada-en-la`  | The gear's column, the dimmer at 35 %, "Mano izquierda"; the phone turned while AR stays put | FN-033     |
+| `2026-12-04T02-57-15-orientaci-n-2-app-horizontal-con-la-colu` | A landscape session: the side column, the Marcas level, the settings beside the bar          | FN-033     |

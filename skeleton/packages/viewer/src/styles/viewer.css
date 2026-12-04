@@ -656,10 +656,19 @@ body[data-tracking='lost'] .hk-chips {
 .hk-ui--side .hk-line {
   grid-row: 3;
 }
+/* A landscape phone is about 390 px tall: entries that do not fit start a second column
+   towards the scene instead of scrolling out of view (FN-033). */
 .hk-ui--side .hk-settings {
   bottom: calc(8px + env(safe-area-inset-bottom));
   right: calc(var(--hk-side-w, 0px) + 16px + env(safe-area-inset-right));
-  max-height: calc(100% - 16px);
+  max-height: calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: visible;
+  /* The second column grows towards the scene. wrap-reverse flips the cross axis:
+     flex-start is then the side next to the bar, for the entries and the columns. */
+  flex-wrap: wrap-reverse;
+  align-items: flex-start;
+  align-content: flex-start;
+  column-gap: 6px;
 }
 .hk-row--more-down {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
@@ -693,4 +702,6 @@ body[data-tracking='lost'] .hk-chips {
 .hk-ui--left.hk-ui--side .hk-settings {
   right: auto;
   left: calc(var(--hk-side-w, 0px) + 16px + env(safe-area-inset-left));
+  flex-wrap: wrap;
+  align-content: flex-start;
 }
