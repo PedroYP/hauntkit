@@ -1,0 +1,22 @@
+{
+  "name": "@hauntkit/z-day-drill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Z-Day Drill: an earthquake evacuation drill at home, with zombies drawn by you standing where you should not be.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hauntkit/assets": "*",
+    "@hauntkit/viewer": "*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

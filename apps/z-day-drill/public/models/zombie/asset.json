@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "zombie",
+  "title": "Zombie",
+  "sizeM": {
+    "width": 0.8222,
+    "height": 1.65,
+    "depth": 0.3829
+  },
+  "axes": {
+    "units": "m",
+    "up": "+Y",
+    "forward": "+Z",
+    "pivot": "base-centre"
+  },
+  "levels": [
+    {
+      "file": "zombie-lod0.glb",
+      "triangles": 11300,
+      "screen": 0.25
+    },
+    {
+      "file": "zombie-lod1.glb",
+      "triangles": 2324,
+      "screen": 0
+    }
+  ],
+  "provenance": {
+    "origin": "drawing",
+    "license": "CC-BY-4.0",
+    "author": "HauntKit team",
+    "attribution": "\"Zombie\" by HauntKit team",
+    "notes": "Built by \"hk drawing build\" from front, side, back (ADR-028, ADR-029)."
+  },
+  "animations": [
+    {
+      "name": "zombie",
+      "kind": "vat",
+      "level": 1,
+      "file": "zombie-zombie.vat.bin",
+      "vertices": 1848,
+      "frames": 24,
+      "fps": 12,
+      "loop": true,
+      "encoding": "float16",
+      "width": 1848
+    }
+  ]
+}

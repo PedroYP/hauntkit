@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0e11" />
+    <title>Z-Day Drill</title>
+    <style>
+      :root {
+        --ink: #f2efe8;
+        --dim: #9a978f;
+        --line: rgba(242, 239, 232, 0.12);
+        --alarm: #e8503a;
+        --bg: #0d0e11;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      .menu {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto;
+        box-sizing: border-box;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: calc(28px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .menu__top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .menu__kicker {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--alarm);
+      }
+      .menu__langs {
+        display: flex;
+        gap: 4px;
+      }
+      .menu__lang {
+        min-width: 44px;
+        min-height: 44px;
+        border: 0;
+        background: none;
+        color: var(--dim);
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .menu__lang[aria-pressed='true'] {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .menu__title {
+        margin: 0;
+        font-size: 44px;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+      .menu__lead {
+        margin: 0;
+        color: var(--dim);
+        font-size: 17px;
+      }
+      .menu__steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--line);
+      }
+      .menu__step {
+        display: grid;
+        grid-template-columns: 36px 1fr;
+        gap: 4px 12px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .menu__n {
+        grid-row: span 2;
+        font-variant-numeric: tabular-nums;
+        font-size: 22px;
+        color: var(--alarm);
+      }
+      .menu__h {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .menu__p {
+        margin: 0;
+        color: var(--dim);
+        font-size: 15px;
+      }
+      .menu__actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .menu__play,
+      .menu__draw {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        border-radius: 12px;
+        font-size: 17px;
+        text-decoration: none;
+      }
+      .menu__play {
+        background: var(--alarm);
+        color: #160604;
+        font-weight: 700;
+      }
+      .menu__draw {
+        border: 1px solid var(--line);
+        color: var(--ink);
+      }
+      .menu__head {
+        display: grid;
+        grid-template-columns: 1fr 96px;
+        gap: 16px;
+        align-items: end;
+      }
+      .menu__words {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .menu__thumb {
+        width: 96px;
+        aspect-ratio: 3 / 4;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #f1eee6;
+        transform: rotate(3deg);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      }
+      .menu__thumb-img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .menu__zombie,
+      .menu__safety {
+        margin: 0;
+        font-size: 14px;
+        color: var(--dim);
+      }
+      .menu__best {
+        margin: 0;
+        font-size: 14px;
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main id="menu" class="menu"></main>
+    <script type="module" src="./src/menu.ts"></script>
+  </body>
+</html>

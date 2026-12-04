@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "subject": "humanoid",
+  "title": "Zombie",
+  "views": { "front": "front.jpg", "side": "side.jpg", "back": "back.jpg" },
+  "height": {
+    "suggestedM": 1.65,
+    "reason": "A zombie as tall as an adult, so it reads as a person standing in the way."
+  },
+  "sideFacesRight": true,
+  "flatParts": ["hair locks", "hands"],
+  "notes": "Green hair falling over the face, a red wound on top, blue sweater, purple trousers, grey shoes. side-left.jpg is the other side, not needed for the shape."
+}

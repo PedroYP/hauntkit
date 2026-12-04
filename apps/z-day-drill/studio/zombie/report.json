@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "asset": "../../public/models/zombie/asset.json",
+  "sizeM": {
+    "width": 0.8222,
+    "height": 1.65,
+    "depth": 0.3829
+  },
+  "triangles": [11300, 2324],
+  "iou": {
+    "front": 0.948,
+    "side": 0.945,
+    "back": 0.74
+  },
+  "drawingProblems": [],
+  "assetProblems": [],
+  "studioProblems": [
+    {
+      "severity": "error",
+      "file": "report.json",
+      "message": "The back outline matches its drawing at 0.74 (at least 0.85): check that drawing or the views given."
+    }
+  ],
+  "renders": [
+    "renders/front.png",
+    "renders/side.png",
+    "renders/back.png",
+    "renders/top.png",
+    "renders/three-quarter.png"
+  ],
+  "ms": 2380
+}

@@ -80,7 +80,8 @@ export function studioProblems(
 ): StudioProblem[] {
   const out: StudioProblem[] = [];
   for (const [v, iou] of Object.entries(report.iou)) {
-    if (iou === undefined) continue;
+    // The back only adds colour (ADR-004): its score is shown, never gated.
+    if (iou === undefined || v === 'back') continue;
     if (iou < STUDIO.minIoU)
       out.push({
         severity: 'error',

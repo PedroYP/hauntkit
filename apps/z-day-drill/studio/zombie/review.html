@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Studio review · Zombie</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #0b0b12;
+        color: #f4f1ea;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 4px;
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 18px;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      figure {
+        margin: 0;
+        background: #181822;
+        border-radius: 12px;
+        padding: 8px;
+      }
+      img {
+        display: block;
+        width: 220px;
+        height: 220px;
+        object-fit: contain;
+      }
+      figcaption {
+        font-size: 14px;
+        color: #b9b4a8;
+        margin-top: 4px;
+      }
+      .error {
+        color: #ff4d4f;
+      }
+      .warning {
+        color: #ffb300;
+      }
+      code {
+        background: #181822;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Zombie</h1>
+    <p>humanoid · 1.65 m tall, 0.8222 × 0.3829 m · 11300 and 2324 triangles · built in 2380 ms</p>
+    <p><strong>Not approved yet: only a person approves, after looking at this page.</strong></p>
+    <h2>Drawings</h2>
+    <div class="grid">
+      <figure>
+        <img src="front.jpg" alt="front drawing" />
+        <figcaption>front (drawing)</figcaption>
+      </figure>
+      <figure>
+        <img src="side.jpg" alt="side drawing" />
+        <figcaption>side (drawing)</figcaption>
+      </figure>
+      <figure>
+        <img src="back.jpg" alt="back drawing" />
+        <figcaption>back (drawing)</figcaption>
+      </figure>
+    </div>
+    <h2>Model</h2>
+    <div class="grid">
+      <figure>
+        <img src="renders/front.png" alt="front render" />
+        <figcaption>front · IoU 0.948</figcaption>
+      </figure>
+      <figure>
+        <img src="renders/side.png" alt="side render" />
+        <figcaption>side · IoU 0.945</figcaption>
+      </figure>
+      <figure>
+        <img src="renders/back.png" alt="back render" />
+        <figcaption>back · IoU 0.740</figcaption>
+      </figure>
+      <figure>
+        <img src="renders/top.png" alt="top render" />
+        <figcaption>top</figcaption>
+      </figure>
+      <figure>
+        <img src="renders/three-quarter.png" alt="three-quarter render" />
+        <figcaption>three-quarter</figcaption>
+      </figure>
+    </div>
+    <h2>Checks</h2>
+    <ul>
+      <li>
+        <span class="error">error</span> <code>report.json</code> The back outline matches its
+        drawing at 0.74 (at least 0.85): check that drawing or the views given.
+      </li>
+    </ul>
+    <h2>Kiro's review</h2>
+    <p>Not reviewed yet.</p>
+  </body>
+</html>
