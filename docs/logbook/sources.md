@@ -167,6 +167,9 @@ _A Method for Animating Children's Drawings of the Human Figure._ ACM TOG 42(3),
 - Borgefors, G. (1986). _Distance Transformations in Digital Images._ CVGIP 34(3), pp. 344–371. https://doi.org/10.1016/S0734-189X(86)80047-0 (**not verified** in Crossref). The 3-4 chamfer distance in two passes. **Applied:** `signedDistance` in `hull.ts`.
 - pngjs 7.0.0 (MIT) and jpeg-js 0.4.4 (BSD-3-Clause), npm registry, read 2026-12-04: PNG and JPEG in pure JavaScript. **Applied:** `skeleton/tools/cli/src/image-io.ts` (T13).
 
+- Baran, I., Popović, J. (2007). _Automatic Rigging and Animation of 3D Characters._ ACM TOG 26(3), article 72. https://doi.org/10.1145/1276377.1276467 (**not verified** in Crossref). Skin weights by heat diffusion from the bones. **Applied:** ADR-030 (Blender's automatic weights, used by `rig_walk.py`).
+- Blender manual, command line arguments: https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html (read 2026-12-04). `-b` runs without a window, `-P` runs a script, `--factory-startup` ignores the user's settings and add-ons, `--python-exit-code` makes a failing script fail the run. **Applied:** `animateDrawing` in `skeleton/tools/cli/src/animate.ts` (DW-08).
+
 ### Laurentini (1994)
 
 _The Visual Hull Concept for Silhouette-Based Image Understanding._ IEEE TPAMI 16(2), pp. 150–162. https://doi.org/10.1109/34.273735 (ADR-004).

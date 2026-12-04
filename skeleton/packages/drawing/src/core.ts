@@ -38,3 +38,5 @@ export {
   studioProblems,
 } from './studio.ts';
 export type { Interpretation, Review, StudioProblem } from './studio.ts';
+export { RIG, rigBones, weldPositions } from './rig.ts';
+export type { Bone } from './rig.ts';

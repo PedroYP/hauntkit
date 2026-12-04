@@ -1156,3 +1156,28 @@ FN-032 records the tests.
 **Evidence:** verified on desktop, and on a real drawing (measured: IoU 0.958).
 
 **Next.** T15 (headless Blender scripts).
+
+## 2026-12-04 · T15 · Blender rigs a drawn model headless; its walk is baked for crowds
+
+**What happened.** Drawn zombies needed a walk, not only a lean. Blender 5.3 is on the team's computer. It now rigs the model from its own outline and bakes the cycle into the crowds' format.
+
+**Decisions.** ADR-030; rule DW-08. The optional Blender MCP server is postponed.
+
+**Findings.**
+
+- **The legs were missed at first.** The lightest level merged the cat's thin legs into one line. Bones now come from the most detailed level's silhouette, with legs from 6 % of the height.
+- **A bug in the earlier crowd loops.** Compressed GLBs keep positions in each mesh's quantised frame, with the scale on the node (0.1499 for the lightest ghost level). The `float` and `shamble` loops had been baked in those units, so the ghost moved about 6.7 times less than designed. Both bakes now go through the node's matrix, and the ghost was re-baked.
+
+**What was done.**
+
+- `rig.ts` (bones from the outline, welding).
+- `rig_walk.py` (heat weights with a distance fallback, `walk` and `zombie` cycles, an optional `.blend`).
+- `hk drawing animate`, and node matrices in `levelGeometry`.
+- `rig.test.ts` (3 tests), and a Blender test in `cli.test.ts` that runs where Blender is found.
+- The skill updated.
+
+**Numbers (measured).** On the FN-035 cat with `zombie`: hips, spine and both legs; heat weights; 1,244 vertices × 24 frames in 6.8 s. The feet travel 8.1 cm, the loop's seam is 4.6 cm, and the lowest point is 2.4 cm above the floor.
+
+**Evidence:** verified on desktop with Blender 5.3.0. The walk on the phone is **not verified** yet.
+
+**Next.** T17 (geo package).

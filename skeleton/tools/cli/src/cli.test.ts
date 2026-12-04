@@ -10,6 +10,7 @@ import { MOTIONS, moveVertex } from './vat.ts';
 import { buildDrawingAsset } from './drawing.ts';
 import { encodePng, orient } from './image-io.ts';
 import { runStudio } from './studio.ts';
+import { animateDrawing, findBlender, walkMotion } from './animate.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 const tmp = mkdtempSync(join(tmpdir(), 'hk-assets-'));
@@ -181,6 +182,47 @@ describe('hk assets', () => {
     const again = await runStudio(folder, { out, author: 'Test', license: 'CC0-1.0' });
     expect(again.problems.map((p) => p.file)).toContain('review.json');
   }, 60_000);
+
+  // Blender is on the team's computer, not on CI: this test runs where Blender is found.
+  it.skipIf(findBlender() === undefined)(
+    'rigs a drawn figure in Blender and bakes a walk that loops and moves its legs (T15)',
+    async () => {
+      const folder = join(tmp, 'walker');
+      mkdirSync(folder, { recursive: true });
+      const w = 300;
+      const h = 400;
+      const inside = (x: number, y: number): boolean =>
+        ((x - 150) / 45) ** 2 + ((y - 70) / 45) ** 2 <= 1 ||
+        (x >= 110 && x <= 190 && y >= 110 && y <= 250) ||
+        (x >= 112 && x <= 140 && y >= 250 && y <= 380) ||
+        (x >= 160 && x <= 188 && y >= 250 && y <= 380);
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y += 1)
+        for (let x = 0; x < w; x += 1)
+          data.set(inside(x, y) ? [80, 150, 70, 255] : [235, 233, 228, 255], (y * w + x) * 4);
+      writeFileSync(join(folder, 'front.png'), encodePng({ width: w, height: h, data }));
+      const out = join(tmp, 'walker-asset');
+      await buildDrawingAsset(out, {
+        views: { front: join(folder, 'front.png') },
+        heightM: 1.7,
+        depthM: 0.4,
+        id: 'walker',
+        title: 'Walker',
+        author: 'Test',
+        license: 'CC0-1.0',
+      });
+      const r = await animateDrawing(join(out, 'asset.json'), { clip: 'walk' });
+      expect(r.bones).toEqual(expect.arrayContaining(['hips', 'spine', 'leg.L', 'leg.R']));
+      const { problems } = await validateAsset(join(out, 'asset.json'));
+      expect(problems.filter((p) => p.severity === 'error')).toEqual([]);
+      // The feet move forward and back by several centimetres, and the cycle loops.
+      const motion = await walkMotion(join(out, 'asset.json'), 'walk');
+      expect(motion.feetM).toBeGreaterThan(0.05);
+      expect(motion.loopGapM).toBeLessThan(motion.feetM / 2);
+      expect(motion.lowestM).toBeGreaterThan(-0.05);
+    },
+    180_000,
+  );
 
   it('reads the orientation a phone wrote into a photo', () => {
     // 2 × 1 pixels, red then blue; orientation 6 turns them into 1 × 2, red on top.

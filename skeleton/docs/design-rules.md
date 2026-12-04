@@ -68,6 +68,7 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | DW-05 | Every problem the person can fix is named, before AR                                         | `drawing.test.ts`; `drawing.spec.ts`                 |
 | DW-06 | More drawings make the shape truer, each asked with its reason; the result is an asset       | `hull.test.ts`; `cli.test.ts`                        |
 | DW-07 | Kiro interprets and reviews; outline scores and a person decide                              | `studio.test.ts`; `cli.test.ts`                      |
+| DW-08 | A drawn model's rig comes from its own outline; the walk is baked for crowds                 | `rig.test.ts`; `cli.test.ts` (with Blender)          |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -495,6 +496,23 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 - **Enforced by:** `interpretationSchema`, `reviewSchema`, `studioProblems` in [`drawing/src/studio.ts`](../packages/drawing/src/studio.ts); `renderView`, `silhouetteIoU` in `render.ts`; `runStudio` and `checkStudioFiles` in `tools/cli/src/`; the `asset-artist` agent; the `validate-studio-on-save` hook.
 - **Verified by:** `studio.test.ts` (outlines at IoU > 0.9 for a front and a side; another drawing scores below 0.85; the gates; the schema); `cli.test.ts` (a Studio folder gives the asset, five renders, `report.json` and a page "Not approved yet"; an approval past a failing score is refused). **Verified** on desktop, and on a real drawing: the child's cat from FN-035 scored 0.958 on the front.
 - **Derby Dozen:** Help & Documentation; Feedback.
+
+### DW-08 · A drawn model's rig comes from its own outline; the walk is baked for crowds
+
+- **Rule:** bones come from the model's front silhouette, at its most detailed level:
+  - **legs** where the rows from the base split in two, over at least 6 % of the height;
+  - **arms** where a band of rows is 1.5 times as wide as the torso below and the neck above;
+  - **always** hips and a spine.
+
+  Blender, headless and with factory settings, weights the mesh with heat, or by distance where heat leaves more than 2 % unweighted. It keys a looping `walk` or `zombie` cycle and writes every frame. The kit stores the frames as a vertex animation texture in each mesh's own frame, which is what the crowd shader reads. Without Blender, the command says where to get it, and code-written motions remain.
+
+- **Why:** drawings differ, so a fixed skeleton would not fit them (ADR-030). Blender's automatic weights follow Baran and Popović (2007). Crowds play textures, not skeletons (ADR-027). The thresholds are ours, from a child's cat with a huge head.
+- **Enforced by:** `rigBones` and `weldPositions` in [`drawing/src/rig.ts`](../packages/drawing/src/rig.ts); [`tools/cli/blender/rig_walk.py`](../tools/cli/blender/rig_walk.py); `animateDrawing` in `tools/cli/src/animate.ts`.
+- **Verified by:**
+  - `rig.test.ts`: a figure gets hips, a spine, legs on the correct sides and arms at shoulder height; a blob gets hips and a spine only; welding keeps positions.
+  - `cli.test.ts` (runs where Blender is found): a figure walks; its feet travel more than 5 cm; the loop's seam is less than half that; nothing sinks below the floor.
+  - **Measured** on the FN-035 cat (`zombie`): legs found, heat weights, 1,244 vertices × 24 frames in 6.8 s; the feet travel 8.1 cm, the seam is 4.6 cm, the lowest point is 2.4 cm above the floor.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; Device Maintainability.
 
 ## Planned
 

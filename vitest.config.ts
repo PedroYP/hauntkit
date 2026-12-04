@@ -13,5 +13,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'node',
     passWithNoTests: false,
+    // Property tests are CPU-heavy and run in parallel with the Blender test (T15): under
+    // that load some took more than the default 5 s (measured 2026-12-04).
+    testTimeout: 30_000,
   },
 });

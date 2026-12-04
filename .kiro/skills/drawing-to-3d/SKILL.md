@@ -66,7 +66,8 @@ Without the agent, `hk drawing build <dir> --front … --side … --height 1.7 -
 
 ## Crowds
 
-- `--motion shamble`: a zombie's lurch. `--motion float`: a ghost.
+- **A walk (needs Blender, free):** `npm run hk -- drawing animate <asset.json> --clip zombie` (or `walk`). Blender finds the legs and arms in the drawing, weights them, and bakes the cycle (DW-08). Add `--blend` to keep the rigged scene for an artist.
+- **Without Blender:** `--motion shamble` is a zombie's lurch and `--motion float` a ghost.
 - The motion is baked on the lighter level, the one crowds draw.
 - In an app:
   ```ts
@@ -88,5 +89,5 @@ Without the agent, `hk drawing build <dir> --front … --side … --height 1.7 -
 ## Limits (say them plainly)
 
 - Rounded "plush" shapes. Holes between an arm and the body are filled when the outline closes around them.
-- No skeleton: no walking cycles yet (T15 adds Blender rigging). Crowds move with baked motions.
+- Legs swing from the hips, but the feet slide a little (no foot planting). Single-line arms are often too thin to rig.
 - Records: `docs/logbook/decisions/ADR-028-instant-drawing-inflation.md`, `ADR-029-studio-views-fitted-inflation.md`; rules DW-01 to DW-07 in `skeleton/docs/design-rules.md`.

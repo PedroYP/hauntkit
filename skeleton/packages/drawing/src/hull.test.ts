@@ -60,30 +60,34 @@ describe('DW-06: shape from two to four views', () => {
     expect(b).toBeLessThan(32);
   });
 
-  it('a top view cuts the shape; the model is closed for random ellipses', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 8, max: 18 }),
-        fc.integer({ min: 8, max: 18 }),
-        fc.integer({ min: 6, max: 18 }),
-        (rx, ry, rz) => {
-          const n = 40;
-          const front = disc(n, rx, ry);
-          const side = disc(n, rz, ry);
-          const without = surfaceNets(hullField({ front, fx: n, side, sz: n, rows: n }));
-          // A top view narrower than the side cuts the depth.
-          const top = disc(n, rx, Math.max(3, rz / 2));
-          const withTop = surfaceNets(hullField({ front, fx: n, side, sz: n, rows: n, top }));
-          expect(closed(without)).toBe(true);
-          expect(closed(withTop)).toBe(true);
-          expect(meshVolume(withTop.positions, withTop.indices)).toBeLessThan(
-            meshVolume(without.positions, without.indices),
-          );
-        },
-      ),
-      { numRuns: 8 },
-    );
-  });
+  it(
+    'a top view cuts the shape; the model is closed for random ellipses',
+    { timeout: 30_000 },
+    () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 8, max: 18 }),
+          fc.integer({ min: 8, max: 18 }),
+          fc.integer({ min: 6, max: 18 }),
+          (rx, ry, rz) => {
+            const n = 40;
+            const front = disc(n, rx, ry);
+            const side = disc(n, rz, ry);
+            const without = surfaceNets(hullField({ front, fx: n, side, sz: n, rows: n }));
+            // A top view narrower than the side cuts the depth.
+            const top = disc(n, rx, Math.max(3, rz / 2));
+            const withTop = surfaceNets(hullField({ front, fx: n, side, sz: n, rows: n, top }));
+            expect(closed(without)).toBe(true);
+            expect(closed(withTop)).toBe(true);
+            expect(meshVolume(withTop.positions, withTop.indices)).toBeLessThan(
+              meshVolume(without.positions, without.indices),
+            );
+          },
+        ),
+        { numRuns: 8 },
+      );
+    },
+  );
 });
 
 describe('the view standard (ADR-004)', () => {

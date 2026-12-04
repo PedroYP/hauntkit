@@ -37,8 +37,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
 - [x] 14. Kiro vision tasks, asset-artist agent and Studio page
   - _Requirements: R6_
   - DW-07; `hk drawing studio` writes `review.html`; the `asset-artist` agent, the `drawing-to-3d` skill, the `validate-studio-on-save` hook.
-- [ ] 15. Headless Blender scripts (and optional Blender MCP)
+- [x] 15. Headless Blender scripts (and optional Blender MCP)
   - _Requirements: R6_
+  - ADR-030, DW-08: `hk drawing animate` (rig from the outline, heat weights, baked `walk` and `zombie`). Postponed: the optional Blender MCP server.
 - [ ] 16. Local GPU shape provider
   - _Requirements: R6_
   - Postponed (2026-12-04): after the essential tasks.

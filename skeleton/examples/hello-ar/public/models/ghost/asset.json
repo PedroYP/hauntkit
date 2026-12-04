@@ -31,12 +31,6 @@
       "screen": 0
     }
   ],
-  "provenance": {
-    "origin": "code",
-    "license": "CC0-1.0",
-    "author": "HauntKit contributors",
-    "notes": "Written by \"hk assets sample ghost\" (skeleton/tools/cli/src/ghost.ts)."
-  },
   "animations": [
     {
       "name": "float",
@@ -50,5 +44,11 @@
       "encoding": "float16",
       "width": 931
     }
-  ]
+  ],
+  "provenance": {
+    "origin": "code",
+    "license": "CC0-1.0",
+    "author": "HauntKit contributors",
+    "notes": "Written by \"hk assets sample ghost\" (skeleton/tools/cli/src/ghost.ts)."
+  }
 }

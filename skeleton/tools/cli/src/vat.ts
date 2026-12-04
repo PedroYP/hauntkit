@@ -20,7 +20,8 @@ import {
   type Motion,
 } from '@hauntkit/assets/contract';
 
-import { gltfIO } from './inspect.ts';
+import { applyMatrix, invertAffine, levelGeometry } from './animate.ts';
+
 import { writeJson } from './json.ts';
 
 // The motions themselves live in the asset contract (vat-bake.ts), shared with the browser.
@@ -73,13 +74,24 @@ export async function bakeVat(path: string, options: BakeOptions): Promise<Asset
   const fps = options.fps ?? 12;
   const name = options.name ?? options.motion;
   const dir = dirname(path);
-  const doc = await (await gltfIO()).read(join(dir, file));
-  const rest = scenePositions(doc);
-  if (rest.length === 0) throw new Error(`${file} has no triangle vertices to move`);
+  // Positions in metres for the motion, then back to each mesh's own frame for the shader:
+  // compressed files keep their positions quantised, with the scale on the node (ADR-030).
+  const g = await levelGeometry(join(dir, file));
+  if (g.positions.length === 0) throw new Error(`${file} has no triangle vertices to move`);
+  const inverses = g.matrices.map(invertAffine);
+  const rest: V3[] = [];
+  for (let v = 0; v < g.positions.length / 3; v += 1)
+    rest.push([g.positions[v * 3] ?? 0, g.positions[v * 3 + 1] ?? 0, g.positions[v * 3 + 2] ?? 0]);
   const height = asset.sizeM.height;
-  const { bytes, width } = encodeVat(rest, frames, (p, u) =>
-    moveVertex(options.motion, p, u, height),
-  );
+  let at = 0;
+  const { bytes, width } = encodeVat(rest, frames, (p, u) => {
+    // encodeVat walks the vertices in order for each frame.
+    const v = at % rest.length;
+    at += 1;
+    const inv = inverses[g.matrixOf[v] ?? 0];
+    const q = moveVertex(options.motion, p, u, height);
+    return inv ? applyMatrix(inv, q) : q;
+  });
   const vatFile = `${asset.id}-${name}.vat.bin`;
   writeFileSync(join(dir, vatFile), bytes);
   const animation: AssetAnimation = {

@@ -112,27 +112,31 @@ const manifestOf = (model: DrawingModel): AssetManifest =>
   drawingManifest(model, { id: 'test', title: 'Test', author: 'Tester', license: 'CC0-1.0' });
 
 describe('DW-01: finding the drawing', () => {
-  it('finds outlined and filled shapes under uneven light, at IoU ≥ 0.9', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 40, max: 70 }),
-        fc.integer({ min: 40, max: 90 }),
-        fc.boolean(),
-        fc.integer({ min: 1, max: 1000 }),
-        (rx, ry, outlineOnly, seed) => {
-          const shape = ellipse(128, 120, rx, ry);
-          const img = photo(
-            256,
-            240,
-            shape,
-            outlineOnly ? { outline: 2, seed } : { fill: [200, 60, 50], outline: 1, seed },
-          );
-          expect(iou(img, shape)).toBeGreaterThan(0.9);
-        },
-      ),
-      { numRuns: 12 },
-    );
-  });
+  it(
+    'finds outlined and filled shapes under uneven light, at IoU ≥ 0.9',
+    { timeout: 30_000 },
+    () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 40, max: 70 }),
+          fc.integer({ min: 40, max: 90 }),
+          fc.boolean(),
+          fc.integer({ min: 1, max: 1000 }),
+          (rx, ry, outlineOnly, seed) => {
+            const shape = ellipse(128, 120, rx, ry);
+            const img = photo(
+              256,
+              240,
+              shape,
+              outlineOnly ? { outline: 2, seed } : { fill: [200, 60, 50], outline: 1, seed },
+            );
+            expect(iou(img, shape)).toBeGreaterThan(0.9);
+          },
+        ),
+        { numRuns: 12 },
+      );
+    },
+  );
 
   it('keeps the largest piece: a stray mark is left out', () => {
     const body = ellipse(100, 120, 50, 80);
@@ -169,38 +173,44 @@ describe('DW-01: finding the drawing', () => {
 });
 
 describe('DW-02 and DW-03: the model follows the asset contract', () => {
-  it('is closed, at the declared height, on its base, centred, within the budget', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 30, max: 70 }),
-        fc.integer({ min: 40, max: 95 }),
-        fc.double({ min: 0.1, max: 2, noNaN: true }),
-        fc.option(fc.double({ min: 0.02, max: 0.6, noNaN: true }), { nil: undefined }),
-        (rx, ry, heightM, depthM) => {
-          const img = photo(256, 240, ellipse(128, 120, rx, ry), { outline: 2 });
-          const model = drawingToModel(img, {
-            heightM,
-            ...(depthM !== undefined ? { depthM } : {}),
-          });
-          expect(model.problems).toEqual([]);
-          const manifest = manifestOf(model);
-          for (const level of model.levels) {
-            expect(closed(level)).toBe(true);
-            const s = summary(level);
-            // The validator's own checks: real size within 3 %, base at y = 0, centred.
-            expect(checkScale(manifest, s)).toEqual([]);
-            expect(checkPivot(manifest, s)).toEqual([]);
-            expect(s.max[1] - s.min[1]).toBeCloseTo(heightM, 6);
-            if (depthM !== undefined) expect(s.max[2] - s.min[2]).toBeCloseTo(depthM, 6);
-            expect(level.triangles).toBeLessThanOrEqual(50_000);
-          }
-          // The lighter level really is lighter.
-          expect(model.levels[1]?.triangles ?? 0).toBeLessThan(model.levels[0]?.triangles ?? 0);
-        },
-      ),
-      { numRuns: 10 },
-    );
-  });
+  // Ten models, each built twice: under the whole suite's parallel load it needs more than
+  // the default 5 s (it timed out once at 13 s for the file).
+  it(
+    'is closed, at the declared height, on its base, centred, within the budget',
+    { timeout: 60_000 },
+    () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 30, max: 70 }),
+          fc.integer({ min: 40, max: 95 }),
+          fc.double({ min: 0.1, max: 2, noNaN: true }),
+          fc.option(fc.double({ min: 0.02, max: 0.6, noNaN: true }), { nil: undefined }),
+          (rx, ry, heightM, depthM) => {
+            const img = photo(256, 240, ellipse(128, 120, rx, ry), { outline: 2 });
+            const model = drawingToModel(img, {
+              heightM,
+              ...(depthM !== undefined ? { depthM } : {}),
+            });
+            expect(model.problems).toEqual([]);
+            const manifest = manifestOf(model);
+            for (const level of model.levels) {
+              expect(closed(level)).toBe(true);
+              const s = summary(level);
+              // The validator's own checks: real size within 3 %, base at y = 0, centred.
+              expect(checkScale(manifest, s)).toEqual([]);
+              expect(checkPivot(manifest, s)).toEqual([]);
+              expect(s.max[1] - s.min[1]).toBeCloseTo(heightM, 6);
+              if (depthM !== undefined) expect(s.max[2] - s.min[2]).toBeCloseTo(depthM, 6);
+              expect(level.triangles).toBeLessThanOrEqual(50_000);
+            }
+            // The lighter level really is lighter.
+            expect(model.levels[1]?.triangles ?? 0).toBeLessThan(model.levels[0]?.triangles ?? 0);
+          },
+        ),
+        { numRuns: 10 },
+      );
+    },
+  );
 
   it('a part is as thick as it is wide: a thin arm is thinner than the body', () => {
     const w = 60;
@@ -275,26 +285,33 @@ describe('DW-02 and DW-03: the model follows the asset contract', () => {
 });
 
 describe('DW-06: a model from a front and a side drawing follows the contract', () => {
-  it('takes its width from the front, its depth from the side, at the declared height', () => {
-    const front = photo(256, 240, ellipse(128, 120, 40, 100), { fill: [200, 60, 50], outline: 2 });
-    const side = photo(256, 240, ellipse(128, 120, 20, 100), { fill: [200, 60, 50], outline: 2 });
-    const m = drawingFromViews({ front, side }, { heightM: 1.7 });
-    expect(m.problems).toEqual([]);
-    const manifest = manifestOf(m);
-    for (const level of m.levels) {
-      expect(closed(level)).toBe(true);
-      expect(checkScale(manifest, summary(level))).toEqual([]);
-      expect(checkPivot(manifest, summary(level))).toEqual([]);
-      expect(level.triangles).toBeLessThanOrEqual(50_000);
-    }
-    // Front 80 × 200 px, side 40 × 200 px: width 0.4 and depth 0.2 of the height (±10 %).
-    expect(m.sizeM.width / m.sizeM.height).toBeCloseTo(0.4, 1);
-    expect(m.sizeM.depth / m.sizeM.height).toBeCloseTo(0.2, 1);
-    expect(m.levels[1]?.triangles ?? 0).toBeLessThan(m.levels[0]?.triangles ?? 0);
-    // A missing side drawing is named for that view.
-    const blank = photo(256, 240, () => false);
-    const noSide = drawingFromViews({ front, side: blank }, { heightM: 1.7 });
-    expect(noSide.levels).toEqual([]);
-    expect(noSide.viewProblems.side).toEqual(['no-drawing']);
-  });
+  it(
+    'takes its width from the front, its depth from the side, at the declared height',
+    { timeout: 30_000 },
+    () => {
+      const front = photo(256, 240, ellipse(128, 120, 40, 100), {
+        fill: [200, 60, 50],
+        outline: 2,
+      });
+      const side = photo(256, 240, ellipse(128, 120, 20, 100), { fill: [200, 60, 50], outline: 2 });
+      const m = drawingFromViews({ front, side }, { heightM: 1.7 });
+      expect(m.problems).toEqual([]);
+      const manifest = manifestOf(m);
+      for (const level of m.levels) {
+        expect(closed(level)).toBe(true);
+        expect(checkScale(manifest, summary(level))).toEqual([]);
+        expect(checkPivot(manifest, summary(level))).toEqual([]);
+        expect(level.triangles).toBeLessThanOrEqual(50_000);
+      }
+      // Front 80 × 200 px, side 40 × 200 px: width 0.4 and depth 0.2 of the height (±10 %).
+      expect(m.sizeM.width / m.sizeM.height).toBeCloseTo(0.4, 1);
+      expect(m.sizeM.depth / m.sizeM.height).toBeCloseTo(0.2, 1);
+      expect(m.levels[1]?.triangles ?? 0).toBeLessThan(m.levels[0]?.triangles ?? 0);
+      // A missing side drawing is named for that view.
+      const blank = photo(256, 240, () => false);
+      const noSide = drawingFromViews({ front, side: blank }, { heightM: 1.7 });
+      expect(noSide.levels).toEqual([]);
+      expect(noSide.viewProblems.side).toEqual(['no-drawing']);
+    },
+  );
 });

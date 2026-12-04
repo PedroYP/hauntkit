@@ -18,26 +18,30 @@ const ellipse = (cx: number, cy: number, rx: number, ry: number) => (x: number, 
   ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
 
 describe('DW-07: the Studio scores and renders the model against its drawings', () => {
-  it('each outline matches its drawing at IoU ≥ 0.9; a wrong drawing scores low', () => {
-    const body = (x: number, y: number): boolean =>
-      ellipse(128, 70, 30, 30)(x, y) || ellipse(128, 160, 50, 70)(x, y);
-    const front = paper(256, 240, body);
-    const side = paper(256, 240, ellipse(128, 120, 28, 100));
-    const m = drawingFromViews({ front, side }, { heightM: 1.7 });
-    const level = m.levels[0];
-    if (!level || !m.views.front || !m.views.side) throw new Error('no model');
-    expect(silhouetteIoU(level, 'front', m.views.front)).toBeGreaterThan(0.9);
-    expect(silhouetteIoU(level, 'side', m.views.side)).toBeGreaterThan(0.9);
-    // Scored against another drawing (a wide disc), the front outline does not match.
-    const other = drawingToModel(paper(256, 240, ellipse(128, 120, 110, 40)), { heightM: 1 });
-    expect(silhouetteIoU(level, 'front', other.segmentation)).toBeLessThan(STUDIO.minIoU);
-    // Renders: the model is drawn in its colours over the dark background.
-    const img = renderView(level, m.texture, 'three-quarter', 128);
-    let green = 0;
-    for (let i = 0; i < 128 * 128; i += 1)
-      if ((img.data[i * 4 + 1] ?? 0) > (img.data[i * 4] ?? 0) + 30) green += 1;
-    expect(green).toBeGreaterThan(128 * 128 * 0.1);
-  });
+  it(
+    'each outline matches its drawing at IoU ≥ 0.9; a wrong drawing scores low',
+    { timeout: 30_000 },
+    () => {
+      const body = (x: number, y: number): boolean =>
+        ellipse(128, 70, 30, 30)(x, y) || ellipse(128, 160, 50, 70)(x, y);
+      const front = paper(256, 240, body);
+      const side = paper(256, 240, ellipse(128, 120, 28, 100));
+      const m = drawingFromViews({ front, side }, { heightM: 1.7 });
+      const level = m.levels[0];
+      if (!level || !m.views.front || !m.views.side) throw new Error('no model');
+      expect(silhouetteIoU(level, 'front', m.views.front)).toBeGreaterThan(0.9);
+      expect(silhouetteIoU(level, 'side', m.views.side)).toBeGreaterThan(0.9);
+      // Scored against another drawing (a wide disc), the front outline does not match.
+      const other = drawingToModel(paper(256, 240, ellipse(128, 120, 110, 40)), { heightM: 1 });
+      expect(silhouetteIoU(level, 'front', other.segmentation)).toBeLessThan(STUDIO.minIoU);
+      // Renders: the model is drawn in its colours over the dark background.
+      const img = renderView(level, m.texture, 'three-quarter', 128);
+      let green = 0;
+      for (let i = 0; i < 128 * 128; i += 1)
+        if ((img.data[i * 4 + 1] ?? 0) > (img.data[i * 4] ?? 0) + 30) green += 1;
+      expect(green).toBeGreaterThan(128 * 128 * 0.1);
+    },
+  );
 
   it('gates: a poor outline is an error, a review cannot approve past an error', () => {
     expect(studioProblems({ iou: { front: 0.95, side: 0.9 } }).map((p) => p.severity)).toEqual([

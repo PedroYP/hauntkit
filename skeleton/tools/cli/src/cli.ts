@@ -22,6 +22,7 @@ import { bakeVat, MOTIONS } from './vat.ts';
 import { buildDrawingAsset } from './drawing.ts';
 import { runStudio } from './studio.ts';
 import { checkStudioFiles } from './studio-check.ts';
+import { animateDrawing, CLIPS } from './animate.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 
@@ -35,7 +36,8 @@ const HELP = `Usage:
        --height 1.7 [--depth 0.3] --id zombie --title Zombie --author name --license CC0-1.0
        [--source url] [--motion shamble]
   hk drawing studio <folder> --out <asset dir> --author name --license CC0-1.0 [--height 1.7] [--motion shamble]
-  hk drawing check [paths...]`;
+  hk drawing check [paths...]
+  hk drawing animate <asset.json> --clip walk|zombie [--blend]`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -61,12 +63,27 @@ async function main(argv: string[]): Promise<number> {
       license: { type: 'string' },
       source: { type: 'string' },
       attribution: { type: 'string' },
+      clip: { type: 'string' },
+      blend: { type: 'boolean' },
       out: { type: 'string' },
       help: { type: 'boolean' },
     },
   });
   const [group, command, ...rest] = positionals;
   if (group === 'drawing' && command === 'check') return checkStudioFiles(rest);
+  if (group === 'drawing' && command === 'animate') {
+    const path = rest[0];
+    const clip = CLIPS.find((c) => c === values.clip);
+    if (!path || !clip) {
+      console.log(HELP);
+      return 2;
+    }
+    const r = await animateDrawing(path, { clip, keepBlend: values.blend === true });
+    console.log(
+      `${r.animation.file}: ${r.animation.vertices.toLocaleString('en')} vertices × ${r.animation.frames} frames; bones ${r.bones.join(', ')}; ${r.weights} weights; ${r.ms} ms`,
+    );
+    return 0;
+  }
   if (group === 'drawing' && command === 'studio') {
     const folder = rest[0];
     const out = values.out;
