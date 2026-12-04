@@ -84,10 +84,10 @@ Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/u
 
 ### UI-03 · One row that scrolls; items never wrap or shrink
 
-- **Rule:** the root row and each level row are one horizontal row. Items keep their size; extra items scroll, and a fade on the edge shows that more items exist. With a level open, the whole dock (line, breadcrumbs and row) takes at most 20 % of the viewport height.
+- **Rule:** the root row and each level row are one horizontal row. Items keep their size; extra items scroll, and a fade on the edge shows that more items exist. A choice keeps the row where it is, and a level opens scrolled just enough to show its chosen option (FN-034). With a level open, the whole dock (line, breadcrumbs and row) takes at most 20 % of the viewport height.
 - **Why:** a fixed dock height keeps the scene area still while people use the controls. The 20 % budget is our design choice, not a number from a paper; it leaves at least 80 % of the screen to the scene.
-- **Enforced by:** `.hk-row` in `viewer.css` (`flex: 0 0 auto` on items, `overflow-x: auto`, `mask-image` fades) and `updateFades` in `ui/bar.ts`.
-- **Verified by:** `layout.spec.ts`: no row wraps, and dock height / viewport height ≤ 0.2 with the hello-ar settings level open (three items, one of them a slider). **Verified** on desktop. **Measured** on the phone: at most 17 % with a level open (FN-010).
+- **Enforced by:** `.hk-row` in `viewer.css` (`flex: 0 0 auto` on items, `overflow-x: auto`, `mask-image` fades) and `updateFades`, `revealChosen` and the kept scroll of `paint` in `ui/bar.ts`.
+- **Verified by:** `layout.spec.ts`: no row wraps, and dock height / viewport height ≤ 0.2 with the hello-ar settings level open (three items, one of them a slider); after choosing the last option of a row wider than the screen, and after reopening its level, the chosen option is whole in view. **Verified** on desktop. **Measured** on the phone: at most 17 % with a level open (FN-010).
 - **Derby Dozen:** Cognitive Overload.
 
 ### UI-04 · Every text fits one line within its length budget
@@ -420,7 +420,7 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 - **Rule:** at most 24 members and 60,000 triangles at `low`, 60 and 150,000 at `medium`, 150 and 300,000 at `high`, across all crowds. Every crowd keeps the same share of what it asked for, and at least one member. A higher tier never shows fewer members. When a lower tier hides members during the experience, the line says so once ("Menos figuras ahora, para que todo vaya fluido"); when the tier rises, they come back without an announcement.
 - **Why:** ADR-002 lets the device tier drive crowd size. Nothing in silence: content the person saw does not vanish without a reason. The numbers are ours, to be checked on the phone (FN-034).
 - **Enforced by:** `CROWD_BUDGET` and `crowdCounts` in [`crowd/budget.ts`](../packages/viewer/src/crowd/budget.ts); the recount and the notice in [`crowd/module.ts`](../packages/viewer/src/crowd/module.ts).
-- **Verified by:** C5 in `crowd.test.ts`; `crowds.spec.ts` (120 → 60 with the notice → 24 → 120). **Verified** on desktop; the frame rate on the phone is **not verified** yet.
+- **Verified by:** C5 in `crowd.test.ts`; `crowds.spec.ts` (120 → 60 with the notice → 24 → 120). **Verified** on desktop. **Measured** on the phone at `low` (FN-034): the group showed 24 of 120, and the frame rate was 16.8 fps without a crowd, 17.3 with the ring of 16 and 16.7 with the group.
 - **Derby Dozen:** Feedback; Device Maintainability.
 
 ### CR-03 · Members move in the vertex shader, never in step; a baked animation fits its model

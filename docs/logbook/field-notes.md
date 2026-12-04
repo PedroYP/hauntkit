@@ -638,3 +638,25 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **Frame rate:** median 19.6 per second in test 1 and 17.7 in test 2 (minimum 11.9 and 14.1), at 49 to 54 °C skin.
 - **Done after this note:**
   - In landscape, the settings that do not fit start a second column towards the scene. `orientation.spec.ts` checks it at 780 × 300 for both hands: every entry on screen, none over the bar's column.
+
+## FN-034 · Crowds on the phone: no frame-rate cost at the low tier, and a row that jumped back after a choice
+
+- **Date:** 2026-12-04, morning. **Device:** FN-001 phone (Chrome 151, ARCore 1.57), on USB to a laptop, battery full. **Place:** a room with a wooden floor, in daylight.
+- **Method:** one guided test, "T11: multitudes de fantasmas", 134 s of 720 × 1600 video and a page sample every second (frame rate, loop and frame percentiles, tier, crowd telemetry, draw calls). hello-ar with the ghost; Settings › Multitud. Skin 41.2 °C before, then 49.7 to 55.4 °C, recorded and the test went on (ADR-018). Times are seconds into the recording.
+- **Label:** measured, unless marked.
+- **The tier:** the session started at `medium` and dropped to `low` ("slow") before the first crowd. The whole crowd part ran at `low`.
+- **Frame rate in the experience, by crowd (medians over the samples):**
+
+  | Crowd                        | Samples | fps (min to max) | loop p90 | frame p90 |
+  | ---------------------------- | ------- | ---------------- | -------- | --------- |
+  | None                         | 27      | 16.8 (15.8–18.9) | 15.1 ms  | 86.9 ms   |
+  | Ring, 16 of 16 (VAT)         | 37      | 17.3 (14.6–21.6) | 13.2 ms  | 83.1 ms   |
+  | Group, 24 of 120 (sway, low) | 49      | 16.7 (12.9–20.7) | 10.3 ms  | 100 ms    |
+
+  The crowds did not lower the frame rate measurably at this tier. The phone was already slow without them, at 50 to 55 °C. Each crowd added 2 draw calls (the ghost's body and eyes), as on desktop.
+
+- **The budget (verified):** the group asked for 120 ghosts and showed 24 at `low`, as CR-02 says; `crowd-size` logged both crowds. No notice appeared, because the tier did not drop while a crowd was shown.
+- **What the video shows (verified):** the ring of 16 stood on the floor around the ghost the person placed, each floating at its own pace, and held its place while the person walked around it (36 to 64 s). The group stood on the floor between furniture (104 to 126 s).
+- **Problem: a choice at the end of a long row jumped out of view.** "Ninguna", "Anillo que flota" and "Grupo que se mece" do not fit 323 px. The person swiped the row to reach "Grupo que se mece" and pressed it. The row jumped back to its start, so the chosen option was cut off at the right edge (about 78 s). Cause, **verified** by reading the code: every repaint of a level set its row's scroll to 0.
+- **"Ninguna" not pressed:** at 108 s the step asked for "Ninguna", and the group stayed to the end. The person says they forgot to press it, and that the button works. On desktop it works (`crowds.spec.ts`); on the phone it was not pressed (**not verified**).
+- **Done after this note:** a repaint of the same level keeps the row's scroll, and opening a level scrolls just enough to show the chosen option. `layout.spec.ts` checks both at 360 px.

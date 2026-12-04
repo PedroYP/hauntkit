@@ -24,8 +24,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - Carried over: a far mark beyond hit-test on the phone, outdoors (task 26; viewer-places 8c, FN-030). Open observations: viewer-surfaces O1 to O6, viewer-places O1 to O5.
 - [ ] 10. Asset contract, loader, LOD and validation CLI
   - _Requirements: R6_
-- [ ] 11. Crowds: instancing, shader sway, VAT playback, formations
+- [x] 11. Crowds: instancing, shader sway, VAT playback, formations
   - _Requirements: R4_
+  - Spec: `viewer-crowds` (ADR-027, CR-01 to CR-03, FN-034). Not measured: the `medium` and `high` budgets on a phone.
 - [ ] 12. Instant drawing to 3D in the browser
   - _Requirements: R6_
 - [ ] 13. Studio pipeline and view standard

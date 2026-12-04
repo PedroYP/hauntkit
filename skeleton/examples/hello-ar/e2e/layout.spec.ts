@@ -180,6 +180,37 @@ test('the settings column closes on a tap outside, and the left hand moves it (U
   await expect.poll(async () => (await gear.boundingBox())?.x ?? 999).toBeLessThan(24);
   await page.evaluate(() => localStorage.removeItem('hk.viewer.hand'));
 });
+test('choosing at the end of a long row keeps it in view, and reopening shows the choice (FN-034)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/?preview&lang=es');
+  await page.locator('.hk-button--primary').click();
+  const gear = page.locator('[data-hk-button="hk-settings"]');
+  const open = async () => {
+    await gear.click();
+    await page.locator('[data-hk-button="hello-crowd"]').click();
+    await expect(page.locator('.hk-level__path')).toHaveText('Multitud');
+  };
+  /** Whether the chosen option lies whole inside the row. */
+  const chosenInView = () =>
+    page.evaluate(() => {
+      const row = document.querySelector('.hk-level .hk-row')?.getBoundingClientRect();
+      const c = document
+        .querySelector('.hk-level .hk-row [aria-checked="true"]')
+        ?.getBoundingClientRect();
+      return !!row && !!c && c.left >= row.left - 1 && c.right <= row.right + 1;
+    });
+  await open();
+  const last = page.locator('.hk-level .hk-button--choice', { hasText: 'Grupo que se mece' });
+  await last.click();
+  await expect(last).toHaveAttribute('aria-checked', 'true');
+  expect(await chosenInView(), 'after choosing').toBe(true);
+  await page.locator('.hk-level__back').click();
+  await open();
+  expect(await chosenInView(), 'after reopening').toBe(true);
+});
+
 test('reset asks first, Cancel keeps the placement, the action resets', async ({ page }) => {
   await page.goto('/?preview&lang=en');
   await page.locator('.hk-button--primary').click();

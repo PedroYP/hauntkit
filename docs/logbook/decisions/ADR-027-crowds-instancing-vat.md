@@ -40,7 +40,7 @@ Option 3 is the only one that keeps draw calls flat and memory small while every
 - An app adds crowds with `createCrowdModule().add({ source, formation, motion, ground })`. `ground: 'floor'` puts members on the known floor even when the content stands on a table.
 - Members share one level of the model: no per-member level of detail yet. Normals keep the rest pose under VAT, so lighting does not follow the deformation.
 - Each crowd copies its level's geometry (light levels, a few hundred kilobytes). A shared buffer could not be released safely, because three.js caches vertex array states per geometry.
-- The budget numbers are not measured yet: FN-034 measures the frame rate on the phone with and without crowds.
+- On the phone at `low`, the crowds did not lower the frame rate measurably: 16.8 fps without a crowd, 17.3 with 16 ghosts and 16.7 with 24 (FN-034, measured). The `medium` and `high` budgets are not measured on a phone yet.
 - The decision is wrong if a crowd of `medium` size lowers the phone's frame rate by more than the tier rules allow, or if members in a large crowd overlap real obstacles the person cannot see past.
 
 ## Sources

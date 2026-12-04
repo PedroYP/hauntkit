@@ -341,6 +341,18 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       )
       .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
+  /** The level whose items the row shows now (undefined at the root). */
+  let shownLevelId: string | undefined;
+  /** Scrolls the row only as far as needed to show its chosen option whole. */
+  const revealChosen = (row: HTMLElement): void => {
+    const chosen = row.querySelector('[aria-checked="true"]');
+    if (!(chosen instanceof HTMLElement)) return;
+    const r = row.getBoundingClientRect();
+    const c = chosen.getBoundingClientRect();
+    if (layout === 'side') {
+      if (c.bottom > r.bottom) row.scrollTop += c.bottom - r.bottom;
+    } else if (c.right > r.right) row.scrollLeft += c.right - r.right;
+  };
   /** The fade on the side that hides more items: across in the bottom bar, down in the column. */
   const updateFades = (row: HTMLElement): void => {
     const side = layout === 'side';
@@ -530,6 +542,7 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
 
     levelView.hidden = !levelVisible;
     rootRow.hidden = levelVisible;
+    if (!levelVisible) shownLevelId = undefined;
     root.classList.toggle('hk-ui--level', levelVisible);
 
     if (level && levelVisible) {
@@ -541,11 +554,24 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       backButton.setAttribute('aria-label', i18n.t('viewer.back.label'));
       backButton.title = i18n.t('viewer.back.label');
       const items = typeof level.items === 'function' ? level.items() : level.items;
+      // A repaint of the same level keeps the row where it is: choosing an option at the
+      // end of a long row must not hide it (FN-034). A new level starts at its beginning,
+      // scrolled just enough to show the chosen option.
+      const sameLevel = shownLevelId === level.id;
+      const keepLeft = levelRow.scrollLeft;
+      const keepTop = levelRow.scrollTop;
       levelRow.replaceChildren(
         ...items.map(renderItem).filter((n): n is HTMLElement => n !== undefined),
       );
-      levelRow.scrollLeft = 0;
-      levelRow.scrollTop = 0;
+      if (sameLevel) {
+        levelRow.scrollLeft = keepLeft;
+        levelRow.scrollTop = keepTop;
+      } else {
+        levelRow.scrollLeft = 0;
+        levelRow.scrollTop = 0;
+        revealChosen(levelRow);
+      }
+      shownLevelId = level.id;
       updateFades(levelRow);
     } else {
       rootRow.replaceChildren(

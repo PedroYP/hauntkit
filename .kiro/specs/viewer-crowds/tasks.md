@@ -9,4 +9,4 @@
 - [x] 7. `hk assets vat` (`float`, `shamble`); the sample ghost's `float` loop
 - [x] 8. hello-ar: Settings › Crowd, `?crowd=`; `crowds.spec.ts`
 - [x] 9. ADR-027; CR-01 to CR-03 in `skeleton/docs/design-rules.md`
-- [ ] 10. Phone check: frame rate with no crowd, the ring and the group at the phone's tier (FN-034)
+- [x] 10. Phone check: frame rate with no crowd, the ring and the group at the phone's tier (FN-034: 16.8, 17.3 and 16.7 fps at `low`)

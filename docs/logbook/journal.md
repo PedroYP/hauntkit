@@ -1035,3 +1035,20 @@ FN-032 records the tests.
 **Evidence:** verified on desktop (unit, property and e2e tests). The frame rate on the phone is **not verified** yet (viewer-crowds task 10, FN-034).
 
 **Next.** The phone check, then task 12 (instant drawing to 3D in the browser).
+
+## 2026-12-04 · T11 · Phone check of the crowds
+
+**What happened.** One guided test on the FN-001 phone (FN-034): the ghost alone, then the floating ring, then the swaying group.
+
+**Findings.**
+
+- **No cost at the low tier.** The phone dropped to `low` before the first crowd. The frame rate was 16.8 fps without a crowd, 17.3 with the ring of 16 and 16.7 with the group (24 of 120 shown), at 50 to 55 °C skin. Each crowd added 2 draw calls.
+- **On the floor.** The ring stood on the floor around the placed ghost, each ghost floating at its own pace, and held its place while the person walked around it.
+- **A row jumped back after a choice.** "Grupo que se mece" sat past the screen's edge. After the person swiped to it and pressed it, the row jumped back to its start and the chosen option was cut off. Every repaint of a level reset its scroll.
+- The person forgot to press "Ninguna" at the end. They say the button works; it is not a fault.
+
+**What was done.** A repaint of the same level keeps the row's scroll, and a level opens showing its chosen option (UI-03 revised). `layout.spec.ts` checks both. Viewer-crowds task 10 is done.
+
+**Evidence:** FN-034 (measured and verified on the phone); `layout.spec.ts` (verified on desktop). The scroll fix is **not verified** on the phone.
+
+**Next.** Task 12 (instant drawing to 3D in the browser).
