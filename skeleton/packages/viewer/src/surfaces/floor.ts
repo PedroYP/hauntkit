@@ -34,6 +34,8 @@ export interface FloorMemory {
    * 30 cm both ways while depth stayed with the real floor (FN-024, FN-025).
    */
   readonly source?: FloorSource;
+  /** Where depth measured the floor (world x, z): mirror images are judged near it (FN-032). */
+  readonly at?: readonly [number, number];
   /** A higher floor waiting for its 10 s of evidence. */
   readonly risingY?: number;
   readonly risingSinceMs?: number;
@@ -108,8 +110,13 @@ export function setUserFloor(y: number): FloorMemory {
 }
 
 /** Depth measured the floor under content resting on it (TR-19); a user floor stays. */
-export function setDepthFloor(mem: FloorMemory, y: number): FloorMemory {
-  return mem.source === 'user' ? mem : settled(y, 'depth');
+export function setDepthFloor(
+  mem: FloorMemory,
+  y: number,
+  at?: readonly [number, number],
+): FloorMemory {
+  if (mem.source === 'user') return mem;
+  return at ? { y, source: 'depth', at } : settled(y, 'depth');
 }
 
 /** Keeps the floor relative to the placed content when the anchor moves (3.1). */

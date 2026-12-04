@@ -77,7 +77,25 @@ export function pointInPolygon(p: P2, poly: Polygon): boolean {
   return inside;
 }
 
-/** Grid cells are never smaller than this, so large floors stay cheap. */
+/** Distance from a point to a polygon: 0 inside, otherwise to its nearest edge. */
+export function distanceToPolygon(p: P2, poly: Polygon): number {
+  if (poly.length === 0) return Infinity;
+  if (poly.length >= 3 && pointInPolygon(p, poly)) return 0;
+  let best = Infinity;
+  for (let i = 0; i < poly.length; i += 1) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    if (!a || !b) continue;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    const t =
+      len2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+    best = Math.min(best, Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)));
+  }
+  return best;
+}
+
 /**
  * World points that do not lie under a higher horizontal surface (its footprint at
  * least `minGapM` above the point). A floor label under a table top would look as

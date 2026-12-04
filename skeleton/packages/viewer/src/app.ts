@@ -108,8 +108,10 @@ import {
   confirmFloorByDepth,
   correctSurfaceKind,
   EMPTY_SURFACES,
+  floorNear,
   forgetSurfaces,
   redetectFloor,
+  reevaluateSurfaces,
   shiftSurfaceFloor,
   snapTargets,
   stepSurfaces,
@@ -542,6 +544,11 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   };
   const visibleKind = (c: ClassifiedSurface | undefined): VisibleKind | undefined =>
     c && c.kind !== 'ignored' ? c.kind : undefined;
+  /** Surfaces the person marked "No es superficie": outlined, and reachable to take it back. */
+  const struckTargets = () =>
+    surfaces.tracker.surfaces
+      .filter((s) => s.stable && s.correction === 'ignored')
+      .map((s) => ({ key: s.key, plane: s.published }));
 
   /** Applies a correction (or `undefined`: back to detection) and says what changed. */
   const applyCorrection = (key: string, kind: Correction | undefined): void => {
@@ -573,10 +580,15 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           type: 'options',
           label: 'viewer.surface.title',
           value: () => surfaceByKey(surfaces, key)?.correction ?? AUTO,
-          choices: [
-            ...options.map((k) => ({ value: k as string, label: `viewer.surface.${k}.label` })),
-            { value: AUTO, label: 'viewer.surface.auto.label' },
-          ],
+          // After "No es superficie", taking it back comes first (FN-032).
+          choices: (() => {
+            const kinds = options.map((k) => ({
+              value: k as string,
+              label: `viewer.surface.${k}.label`,
+            }));
+            const auto = { value: AUTO, label: 'viewer.surface.auto.label' };
+            return surface.correction === 'ignored' ? [auto, ...kinds] : [...kinds, auto];
+          })(),
           onChoose: (value) => {
             bar.menu.close(LEVEL_ID);
             if (value === AUTO) {
@@ -655,6 +667,28 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
             surfaces = redetectFloor(surfaces);
             events.push('surfaces-floor-again');
             bar.notice('viewer.surfaces.floorAgain.toast');
+          },
+        },
+        {
+          type: 'button',
+          icon: '↺',
+          label: 'viewer.surfaces.reevaluate.label',
+          help: 'viewer.surfaces.reevaluate.hint',
+          // Drops every answer: asked first (UI-06), surfaces themselves stay (FN-032).
+          onPress: () => {
+            void bar
+              .confirm({
+                title: 'viewer.confirm.reevaluate.title',
+                text: 'viewer.confirm.reevaluate.legend',
+                action: 'viewer.surfaces.reevaluate.label',
+                icon: '↺',
+              })
+              .then((yes) => {
+                if (!yes) return;
+                surfaces = reevaluateSurfaces(surfaces);
+                events.push('surfaces-reevaluated');
+                bar.notice('viewer.surfaces.reevaluated.toast');
+              });
           },
         },
         {
@@ -1021,6 +1055,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
             cm: Math.round(Math.abs(e.y - e.fromY) * 100),
           });
         else if (e.type === 'floor-cleared') bar.notice('viewer.surface.floorCleared.toast');
+        // An answer about a surface that grew well beyond what was seen (FN-032).
+        else if (e.type === 'surface-renewed') bar.notice('viewer.surface.renewed.toast');
       }
 
       // The effective candidate: grace period, then snapped onto its surface (4.1, 4.3).
@@ -1029,22 +1065,21 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       effective = g.candidate ? snapCandidate(g.candidate, snapTargets(surfaces)) : undefined;
       // Far placement (T09): no hit, a known floor, the centre ray well below the horizon.
       farHitNow = undefined;
+      // The floor under the person, not one remembered across a large space (FN-032).
+      const farFloorY = frame.viewer
+        ? floorNear(surfaces, frame.viewer.position[0], frame.viewer.position[2])
+        : undefined;
       if (
         !effective &&
         manifest.placement.far &&
         !reviewing &&
         frame.viewer &&
-        surfaces.floor.y !== undefined &&
+        farFloorY !== undefined &&
         frame.tracking === 'tracking' &&
         acceptsSurface(aimingSurface() ?? manifest.placement.surface, 'horizontal')
       ) {
         const forward = rotate(frame.viewer.orientation as Quat, [0, 0, -1]);
-        const hit = farHit(
-          frame.viewer.position,
-          forward,
-          surfaces.floor.y,
-          manifest.placement.farMaxM,
-        );
+        const hit = farHit(frame.viewer.position, forward, farFloorY, manifest.placement.farMaxM);
         // Indoors the ray may meet a wall before the floor: never place behind a wall.
         const eye = frame.viewer.position;
         const behindWall =
@@ -1125,10 +1160,18 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           bar.menu.refreshLine();
         }
       }
+      // An area the person marked "No es superficie" stays reachable under the reticle,
+      // so the answer can be taken back with "Volver a evaluar" (FN-032).
+      const struckKey =
+        (scanning || reviewing) && posed && !under && g.candidate
+          ? snapCandidate(g.candidate, struckTargets()).surfaceKey
+          : undefined;
       const nextReticleSurface =
         (scanning || reviewing) && posed && under && under.kind !== 'ignored'
           ? { key: under.key, text: surfaceName(under) }
-          : undefined;
+          : struckKey
+            ? { key: struckKey, text: i18n.t('viewer.surface.ignored.label') }
+            : undefined;
       if (
         nextReticleSurface?.key !== reticleSurface?.key ||
         nextReticleSurface?.text !== reticleSurface?.text
@@ -1156,7 +1199,10 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
           });
         for (const c of surfaces.classified) {
           const s = byKey.get(c.key);
-          const kind = visibleKind(c);
+          // "No es superficie" from the person: an outline only, so the area is not
+          // mistaken for one the camera has not seen (FN-032).
+          const struck = c.kind === 'ignored' && c.reason === 'user';
+          const kind = struck ? 'unknown' : visibleKind(c);
           if (!s || !kind) continue;
           if (want === 'any' || want === c.orientation)
             items.push({
@@ -1165,6 +1211,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
               doubt: c.doubt,
               plane: s.published,
               version: s.version,
+              ...(struck ? { struck: true } : {}),
               d: eye ? distance(eye, s.published.centre) : 0,
             });
           if (c.chip) {
@@ -1561,7 +1608,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         onFloor &&
         (surfaces.floor.source === 'detected' || fromY === undefined || Math.abs(fromY - y) >= 0.01)
       ) {
-        const next = confirmFloorByDepth(surfaces, y);
+        // Measured under the content: mirror images are judged near it (FN-032).
+        const at = content.getWorldPosition(new Vector3());
+        const next = confirmFloorByDepth(surfaces, y, [at.x, at.z]);
         if (next !== surfaces) {
           surfaces = next;
           events.push('floor', {

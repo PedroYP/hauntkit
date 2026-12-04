@@ -884,3 +884,36 @@ FN-032 records the tests.
 **Evidence:** measured (FN-032); the causes are verified by reading the code. Nothing is changed yet.
 
 **Next.** The return to the saved place (test 3), then the approved changes, then T11.
+
+## 2026-12-03 · T06 · Floors are local in a large space, and answers can be taken back
+
+**What happened.** The person approved the changes proposed after FN-032. This entry covers the surfaces.
+
+**Decisions.** Rule TR-20; TR-04, TR-05 and TR-18 revised.
+
+- **Local floors:** a surface's height counts from the nearest floor within 5 m, not from one floor for the whole space.
+- **What stands as a floor on its own:** a surface the person or the platform marked, one 1.0 to 2.2 m below the highest camera point, or one of 4 m² or more at least 0.6 m below it. A candidate with a real level 30 cm or more below it nearby stays furniture.
+- **No large tables:** nothing of 4 m² or more is a table.
+- **Mirror images:** a lower plane counts as a mirror image only under the floor the person marked, or within 2 m of where depth measured the floor.
+- **The floor memory** takes evidence only within 5 m of the camera, and far placement aims at the floor under the person.
+- **Answers that expire:** an answer is dropped when its surface grows beyond twice the area the person saw, and the line says so.
+- **Taking an answer back:**
+  - "Automático" became "Volver a evaluar", first after "No es superficie".
+  - Such an area stays outlined in grey and reachable under the reticle.
+  - Settings › Superficies gains "Volver a evaluar todas", asked first.
+
+**What was done.**
+
+- `LOCAL_FLOOR` and the floor anchors in `surfaces/classify.ts`.
+- `RENEW_GROWTH`, `floorNear`, `reevaluateSurfaces` and local floor evidence in `surfaces/system.ts`.
+- `correctedAreaM2` in `surfaces/tracker.ts`.
+- `distanceToPolygon` in `surfaces/polygon.ts`.
+- The depth floor records where it was measured.
+- The struck outline in `ui/surface-overlay.ts`.
+- Properties S17 to S20 in `surfaces/local.test.ts`, and a new `surfaces.spec.ts` test.
+
+**Numbers.** 223 unit and property tests pass, plus the surfaces, depth, marks and stages e2e suites (13 tests).
+
+**Evidence:** verified on desktop. In a large space on the phone, **not verified** yet (viewer-surfaces task 24).
+
+**Next.** The settings gear with its vertical column, then the orientation option.

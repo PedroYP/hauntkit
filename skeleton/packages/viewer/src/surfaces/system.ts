@@ -5,11 +5,13 @@
 import {
   classifySurfaces,
   isFloorCandidate,
+  LOCAL_FLOOR,
   type ClassifiedSurface,
   type FloorRef,
   type SeenFrom,
   type SurfaceKind,
 } from './classify.ts';
+import { distanceToPolygon } from './polygon.ts';
 import {
   EMPTY_FLOOR,
   setDepthFloor,
@@ -78,14 +80,33 @@ export type SurfaceEvent =
       heightM: number;
     }
   | { type: 'floor'; y: number; source: FloorSource; fromY: number | null }
+  /** A corrected surface grew beyond RENEW_GROWTH: its answer was dropped. */
+  | {
+      type: 'surface-renewed';
+      key: string;
+      correction: Correction;
+      fromAreaM2: number;
+      toAreaM2: number;
+    }
   /** The floor's surface turned out to be a reflection, and nothing else holds a floor. */
   | { type: 'floor-cleared'; fromY: number };
 
 function floorRef(mem: FloorMemory): FloorRef | undefined {
-  return mem.y === undefined || mem.source === undefined
-    ? undefined
-    : { y: mem.y, source: mem.source };
+  if (mem.y === undefined || mem.source === undefined) return undefined;
+  return { y: mem.y, source: mem.source, ...(mem.at ? { at: mem.at } : {}) };
 }
+
+/**
+ * An answer covers the surface as the person saw it (FN-032). The platform merges planes
+ * as it sees more: in one courtyard a floor grew from 2.7 to 72 m² under one key, so an
+ * area marked "No es superficie" could swallow the floor around it. When a corrected
+ * surface grows beyond this factor of its area at the answer, the answer is dropped and
+ * the surface is evaluated again (the viewer says so). The factor is ours.
+ */
+export const RENEW_GROWTH = 2;
+
+/** The floor memory takes evidence only this far (horizontally) from the camera. */
+export const FLOOR_EVIDENCE_RADIUS_M = LOCAL_FLOOR.radiusM;
 
 function signaturesOf(sys: { tracker: TrackerState; floor: FloorMemory; cameraMaxY?: number }): {
   full: string;
@@ -118,10 +139,33 @@ export function stepSurfaces(
 
   let tracker = state.tracker;
   let eyes = state.eyes;
+  let floorMemory = state.floor;
+  let userFloorKey = state.userFloorKey;
   if (input.observations) {
     const r = trackSurfaces(tracker, input.observations, input.nowMs, input.inUse);
     tracker = r.state;
     events.push(...r.events);
+    // Answers about surfaces that have since grown well beyond what the person saw.
+    for (const s of tracker.surfaces) {
+      if (
+        !s.correction ||
+        s.correctedAreaM2 === undefined ||
+        s.published.areaM2 <= RENEW_GROWTH * s.correctedAreaM2
+      )
+        continue;
+      events.push({
+        type: 'surface-renewed',
+        key: s.key,
+        correction: s.correction,
+        fromAreaM2: Math.round(s.correctedAreaM2 * 100) / 100,
+        toAreaM2: Math.round(s.published.areaM2 * 100) / 100,
+      });
+      tracker = correctSurface(tracker, s.key, undefined);
+      if (s.key === userFloorKey) {
+        floorMemory = EMPTY_FLOOR;
+        userFloorKey = undefined;
+      }
+    }
     for (const e of r.events) {
       const surface =
         e.type === 'surface-stable' ? tracker.surfaces.find((s) => s.key === e.key) : undefined;
@@ -139,7 +183,7 @@ export function stepSurfaces(
 
   const partial = {
     tracker,
-    floor: state.floor,
+    floor: floorMemory,
     ...(cameraMaxY !== undefined ? { cameraMaxY } : {}),
     ...(eyes ? { eyes } : {}),
   };
@@ -151,7 +195,7 @@ export function stepSurfaces(
   const classified = reclassify
     ? classifySurfaces(tracker.surfaces, {
         cameraMaxY,
-        floor: floorRef(state.floor),
+        floor: floorRef(floorMemory),
         ...(eyes ? { eyes } : {}),
       })
     : state.classified;
@@ -177,6 +221,16 @@ export function stepSurfaces(
     }
   }
 
+  // The floor memory is the floor around the person: in a large space far planes lie
+  // at other heights (drift, FN-032), and taking the lowest anywhere made it jump.
+  const outlines = new Map(tracker.surfaces.map((s) => [s.key, s.published.outlineXZ]));
+  const nearCamera = (key: string): boolean => {
+    const outline = outlines.get(key);
+    if (!input.camera || !outline) return true;
+    return (
+      distanceToPolygon([input.camera[0], input.camera[2]], outline) <= FLOOR_EVIDENCE_RADIUS_M
+    );
+  };
   const evidence = classified
     .filter(
       (c) =>
@@ -184,13 +238,14 @@ export function stepSurfaces(
         c.kind !== 'ignored' &&
         c.reason !== 'user' &&
         ((c.reason === 'label' && c.kind === 'floor') ||
-          isFloorCandidate(c.heightM, c.areaM2, cameraMaxY)),
+          isFloorCandidate(c.heightM, c.areaM2, cameraMaxY)) &&
+        nearCamera(c.key),
     )
     .map((c) => ({ y: c.heightM, areaM2: c.areaM2 }));
   const rejected = classified
     .filter((c) => c.reason === 'reflection' || c.reason === 'too-low')
     .map((c) => c.heightM);
-  const floor = updateFloor(state.floor, evidence, input.nowMs, rejected);
+  const floor = updateFloor(floorMemory, evidence, input.nowMs, rejected);
   if (floor.y === undefined && state.floor.y !== undefined)
     events.push({ type: 'floor-cleared', fromY: Math.round(state.floor.y * 1000) / 1000 });
   if (floor.y !== undefined && floor.y !== state.floor.y && floor.source)
@@ -209,7 +264,7 @@ export function stepSurfaces(
       signature,
       setSignature,
       classifiedAtMs,
-      ...(state.userFloorKey !== undefined ? { userFloorKey: state.userFloorKey } : {}),
+      ...(userFloorKey !== undefined ? { userFloorKey } : {}),
     },
     events,
   };
@@ -291,11 +346,63 @@ export function forgetSurfaces(state: SurfaceSystem): SurfaceSystem {
   };
 }
 
-/** Depth measured the floor (TR-19): every height is measured from it at once. */
-export function confirmFloorByDepth(state: SurfaceSystem, y: number): SurfaceSystem {
-  const floor = setDepthFloor(state.floor, y);
+/**
+ * Depth measured the floor (TR-19) at world (x, z) `at`: every height is measured from
+ * it at once, and mirror images are judged near where it was measured (FN-032).
+ */
+export function confirmFloorByDepth(
+  state: SurfaceSystem,
+  y: number,
+  at?: readonly [number, number],
+): SurfaceSystem {
+  const floor = setDepthFloor(state.floor, y, at);
   if (floor === state.floor) return state;
   return { ...state, floor, signature: '', setSignature: '' };
+}
+
+/**
+ * Evaluates every surface again (FN-032): every answer the person gave is dropped, a
+ * floor they marked goes back to detection, surfaces and a floor measured by depth stay.
+ */
+export function reevaluateSurfaces(state: SurfaceSystem): SurfaceSystem {
+  const tracker: TrackerState = {
+    ...state.tracker,
+    surfaces: state.tracker.surfaces.map((s) => {
+      if (s.correction === undefined) return s;
+      const copy: { -readonly [K in keyof Surface]?: Surface[K] } = { ...s };
+      delete copy.correction;
+      delete copy.correctedAreaM2;
+      return copy as Surface;
+    }),
+  };
+  const floor = state.floor.source === 'user' ? EMPTY_FLOOR : state.floor;
+  return reclassifyNext(state, { tracker, floor, userFloorKey: undefined });
+}
+
+/**
+ * The floor near a world point (x, z) (FN-032): the nearest sure floor surface within
+ * reach, otherwise the remembered floor. Far placement aims from the camera's floor.
+ */
+export function floorNear(state: SurfaceSystem, x: number, z: number): number | undefined {
+  const byKey = new Map(state.tracker.surfaces.map((s) => [s.key, s]));
+  let best: { d: number; y: number } | undefined;
+  for (const c of state.classified) {
+    if (c.kind !== 'floor' || c.doubt || c.orientation !== 'horizontal') continue;
+    const s = byKey.get(c.key);
+    if (!s) continue;
+    const d = distanceToPolygon([x, z], s.published.outlineXZ);
+    if (d <= LOCAL_FLOOR.radiusM && (!best || d < best.d)) best = { d, y: c.heightM };
+  }
+  // A floor the person marked or depth measured is better than a plane at its level.
+  const f = state.floor;
+  if (
+    best &&
+    f.y !== undefined &&
+    f.source !== 'detected' &&
+    Math.abs(best.y - f.y) <= LOCAL_FLOOR.sameFloorM
+  )
+    return f.y;
+  return best?.y ?? f.y;
 }
 
 export function shiftSurfaceFloor(state: SurfaceSystem, dy: number): SurfaceSystem {

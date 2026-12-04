@@ -100,8 +100,8 @@
   "viewer.aim.useBar.toast": "Usa los botones de abajo, no la pantalla",
   "viewer.space.point2.legend": "Punto 2: a {now} m del 1; guardado a {saved} m",
   "viewer.surface.unknown.label": "¿Suelo o mesa?",
-  "viewer.surface.auto.label": "Automático",
-  "viewer.surface.auto.toast": "Vuelve a la detección automática",
+  "viewer.surface.auto.label": "Volver a evaluar",
+  "viewer.surface.auto.toast": "La evalúo de nuevo",
   "viewer.surface.floorSet.toast": "Suelo marcado: alturas desde él",
   "viewer.surface.floorFound.toast": "Suelo hallado: alturas desde él",
   "viewer.surface.floorMoved.toast": "El suelo cambió {cm} cm; alturas nuevas",
@@ -142,5 +142,11 @@
   "viewer.confirm.replaceSpace.title": "¿Reemplazar el lugar guardado?",
   "viewer.confirm.replaceSpace.legend": "Se pierden sus {n} marcas guardadas",
   "viewer.space.replace.label": "Reemplazar",
-  "viewer.space.movePoint.toast": "Mueve el aro al punto 2"
+  "viewer.space.movePoint.toast": "Mueve el aro al punto 2",
+  "viewer.surface.renewed.toast": "Superficie ampliada: la reevalúo",
+  "viewer.surfaces.reevaluate.label": "Volver a evaluar todas",
+  "viewer.surfaces.reevaluate.hint": "Quita tus respuestas; conserva lo visto",
+  "viewer.surfaces.reevaluated.toast": "Respuestas quitadas: evalúo de nuevo",
+  "viewer.confirm.reevaluate.title": "¿Quitar tus respuestas?",
+  "viewer.confirm.reevaluate.legend": "Cada superficie se evalúa de nuevo"
 }

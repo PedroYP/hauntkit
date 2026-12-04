@@ -39,7 +39,12 @@ export interface OverlayItem {
   readonly doubt: boolean;
   readonly plane: PlaneObservation;
   readonly version: number;
+  /** The person said "not a surface": a faint grey outline, no fill (FN-032). */
+  readonly struck?: boolean;
 }
+
+/** Outline colour of a surface the person marked as not a surface. */
+export const STRUCK_COLOUR = '#9e9e9e';
 
 export interface SurfaceOverlay {
   /** The fills (shown while scanning). */
@@ -103,6 +108,7 @@ export function createSurfaceOverlay(): SurfaceOverlay {
     wall: new Color(SURFACE_COLOURS.wall),
     side: new Color(SURFACE_COLOURS.side),
   };
+  const struck = new Color(STRUCK_COLOUR);
   const entries = new Map<string, Entry>();
 
   const place = (e: Entry, plane: PlaneObservation): void => {
@@ -174,12 +180,13 @@ export function createSurfaceOverlay(): SurfaceOverlay {
           e.builtMs = performance.now();
         }
         place(e, item.plane);
-        e.occluder.visible = item.kind === 'table';
-        const colour = colours[item.kind];
+        e.occluder.visible = item.kind === 'table' && !item.struck;
+        const colour = item.struck ? struck : colours[item.kind];
         e.fill.material.color.copy(colour);
-        e.fill.material.opacity = item.doubt ? 0.1 : 0.18;
+        e.fill.material.opacity = item.struck ? 0 : item.doubt ? 0.1 : 0.18;
+        e.fill.visible = !item.struck;
         e.line.material.color.copy(colour);
-        e.line.material.opacity = item.doubt ? 0.35 : 0.6;
+        e.line.material.opacity = item.struck ? 0.4 : item.doubt ? 0.35 : 0.6;
       }
     },
     setColours(next) {

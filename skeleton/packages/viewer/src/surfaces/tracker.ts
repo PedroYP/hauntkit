@@ -54,6 +54,8 @@ export interface Surface {
   /** Increases every time `published` changes (cache key). */
   readonly version: number;
   readonly correction?: Correction;
+  /** The surface's area when the person answered: an answer covers what was seen then. */
+  readonly correctedAreaM2?: number;
 }
 
 interface Forgotten {
@@ -215,9 +217,10 @@ export function correctSurface(
       if (correction === undefined) {
         const copy: { -readonly [K in keyof Surface]?: Surface[K] } = { ...s };
         delete copy.correction;
+        delete copy.correctedAreaM2;
         return copy as Surface;
       }
-      return { ...s, correction };
+      return { ...s, correction, correctedAreaM2: s.published.areaM2 };
     }),
   };
 }

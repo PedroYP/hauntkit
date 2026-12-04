@@ -82,12 +82,12 @@ test('emulated room: surfaces are classified, shown, corrected and used for plac
   await expect(surfaceButton).toBeVisible({ timeout: 10_000 });
   await surfaceButton.click();
   await expect(page.locator('.hk-level__path')).toHaveText('This surface');
-  // Choices fit the orientation, with "Automatic" to give the surface back (FN-022).
+  // Choices fit the orientation, with "Evaluate again" to give the surface back (FN-022, FN-032).
   await expect(page.locator('.hk-level .hk-button--choice')).toHaveText([
     /Floor/,
     /Table/,
     /Not a surface/,
-    /Automatic/,
+    /Evaluate again/,
   ]);
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Floor' }).click();
   await expect(page.locator('.hk-line')).toHaveText('Floor set: heights from it');
@@ -207,11 +207,11 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
   const fix = page.locator('.hk-level .hk-button').filter({ hasText: /^◇\s*Floor$/ });
   await expect(fix).toBeVisible({ timeout: 10_000 });
   await fix.click();
-  await page.locator('.hk-level .hk-button--choice', { hasText: 'Automatic' }).click();
+  await page.locator('.hk-level .hk-button--choice', { hasText: 'Evaluate again' }).click();
   // Detection takes over at once: it finds the floor again and says so. With the cube on
   // the floor, depth may then confirm that floor (TR-19): either source is detection's.
   await expect(page.locator('.hk-line')).toHaveText(
-    /Back to automatic detection|Floor found: heights from it/,
+    /Evaluating it again|Floor found: heights from it/,
   );
   await expect.poll(async () => (await surfaces(page)).floor.source).toMatch(/^(detected|depth)$/);
   await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
@@ -262,4 +262,55 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
     (window as unknown as Hk).__hk.events().filter((e) => e.type === 'surfaces-review'),
   );
   expect(reviewEvents.length).toBeGreaterThanOrEqual(1);
+});
+
+test('"Not a surface" can be taken back: the area stays outlined and "Evaluate again" comes first (FN-032)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await page.goto('/?emulate&lang=en');
+  await page.getByRole('button', { name: 'Start AR' }).click();
+  await expect.poll(async () => (await state(page)).stage, { timeout: 20_000 }).toBe('scanning');
+  await expect
+    .poll(async () => (await surfaces(page)).list.some((s) => s.kind === 'floor'), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+  await lookDown(page, 80);
+  const surfaceButton = page.locator('[data-hk-button="hk-surface"]');
+  await expect(surfaceButton).toBeVisible({ timeout: 10_000 });
+  await surfaceButton.click();
+  await page.locator('.hk-level .hk-button--choice', { hasText: 'Not a surface' }).click();
+  await expect(page.locator('.hk-line')).toContainText('Surface set to: Not a surface');
+  const struck = (await planes(page)).find((p) => p.correction === 'ignored');
+  expect(struck).toBeDefined();
+
+  // Still under the reticle: the button names it, and the area is outlined, not filled.
+  await expect(surfaceButton).toContainText('Not a surface', { timeout: 10_000 });
+  // A surface drawn as an outline only: its fill hidden, its line shown.
+  const outline = await page.evaluate(() => {
+    type Obj = { visible: boolean; children: Obj[] };
+    const scene = (
+      window as unknown as {
+        __hk: { ctx: { scene: { getObjectByName(n: string): Obj | undefined } } };
+      }
+    ).__hk.ctx.scene;
+    const overlay = scene.getObjectByName('hk-surface-overlay');
+    return (overlay?.children ?? []).some(
+      (g) => g.children[0]?.visible === false && g.children[1]?.visible === true,
+    );
+  });
+  expect(outline).toBe(true);
+
+  // Taking it back: "Evaluate again" is the first choice, and the floor returns.
+  await surfaceButton.click();
+  await expect(page.locator('.hk-level .hk-button--choice').first()).toHaveText(/Evaluate again/);
+  await page.locator('.hk-level .hk-button--choice', { hasText: 'Evaluate again' }).click();
+  await expect(page.locator('.hk-line')).toHaveText('Evaluating it again');
+  await expect
+    .poll(async () => (await planes(page)).find((p) => p.key === struck?.key)?.correction ?? null)
+    .toBeNull();
+  await expect
+    .poll(async () => (await surfaces(page)).list.find((s) => s.key === struck?.key)?.kind)
+    .toBe('floor');
 });

@@ -100,8 +100,8 @@
   "viewer.aim.useBar.toast": "Use the buttons below, not the screen",
   "viewer.space.point2.legend": "Point 2: {now} m from point 1; saved {saved} m",
   "viewer.surface.unknown.label": "Floor or table?",
-  "viewer.surface.auto.label": "Automatic",
-  "viewer.surface.auto.toast": "Back to automatic detection",
+  "viewer.surface.auto.label": "Evaluate again",
+  "viewer.surface.auto.toast": "Evaluating it again",
   "viewer.surface.floorSet.toast": "Floor set: heights from it",
   "viewer.surface.floorFound.toast": "Floor found: heights from it",
   "viewer.surface.floorMoved.toast": "Floor moved {cm} cm: heights updated",
@@ -142,5 +142,11 @@
   "viewer.confirm.replaceSpace.title": "Replace the saved place?",
   "viewer.confirm.replaceSpace.legend": "Its {n} saved marks will be lost",
   "viewer.space.replace.label": "Replace",
-  "viewer.space.movePoint.toast": "Move the ring to point 2"
+  "viewer.space.movePoint.toast": "Move the ring to point 2",
+  "viewer.surface.renewed.toast": "Surface grew: evaluating it again",
+  "viewer.surfaces.reevaluate.label": "Evaluate all again",
+  "viewer.surfaces.reevaluate.hint": "Drops your answers, keeps what was seen",
+  "viewer.surfaces.reevaluated.toast": "Answers dropped: evaluating again",
+  "viewer.confirm.reevaluate.title": "Drop your answers?",
+  "viewer.confirm.reevaluate.legend": "Every surface is evaluated again"
 }

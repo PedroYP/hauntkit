@@ -6,7 +6,13 @@
  */
 import type { Vec3 } from '../geometry.ts';
 import { toLocal, toWorld, type PlaneObservation } from './observation.ts';
-import { coverage, pointInPolygon, polygonCentroid, type P2 } from './polygon.ts';
+import {
+  coverage,
+  distanceToPolygon,
+  pointInPolygon,
+  polygonCentroid,
+  type P2,
+} from './polygon.ts';
 import type { FloorSource } from './floor.ts';
 import type { Surface } from './tracker.ts';
 
@@ -96,7 +102,31 @@ export const SEMANTIC_KINDS: Readonly<
 export interface FloorRef {
   readonly y: number;
   readonly source: FloorSource;
+  /** Where depth measured the floor (world x, z), for a floor of source `depth`. */
+  readonly at?: P2;
 }
+
+/**
+ * Floors are local (FN-032). In a 30 m courtyard the platform reported the same flat
+ * concrete from −1.0 to −1.6 m in one session, so one floor height for the whole space
+ * turned floor patches into "tables" and a floor answer hid five floors as reflections.
+ * Heights are measured from the floor near each surface; the values are ours.
+ */
+export const LOCAL_FLOOR = {
+  /** A floor this close (horizontally) to a surface is the one its height counts from. */
+  radiusM: 5,
+  /** A horizontal surface this large is never a table: it is a floor or another level. */
+  maxTableAreaM2: 4,
+  /**
+   * Below a floor the person marked, a surface is a mirror image only when the marked
+   * floor covers at least this share of it: a reflection lies under the real surface.
+   */
+  mirrorCover: 0.5,
+  /** Below a floor measured by depth, only surfaces this close to the measurement. */
+  depthMirrorRadiusM: 2,
+  /** A floor plane this close to a floor the person marked or depth measured is that floor. */
+  sameFloorM: 0.12,
+} as const;
 
 /** Where the camera was when a surface became stable, and the surface as it was then. */
 export interface SeenFrom {
@@ -177,10 +207,18 @@ export function seenThroughShare(
 
 function withFloorHeight(
   base: Omit<ClassifiedSurface, 'heightAboveFloorM'>,
-  floor: FloorRef | undefined,
+  floorY: number | undefined,
 ): ClassifiedSurface {
-  if (base.kind !== 'table' || !floor) return base;
-  return { ...base, heightAboveFloorM: base.heightM - floor.y };
+  if (base.kind !== 'table' || floorY === undefined) return base;
+  return { ...base, heightAboveFloorM: base.heightM - floorY };
+}
+
+/** Horizontal distance between two footprints (0 when one holds the other's centroid). */
+function footprintDistance(a: PlaneObservation, b: PlaneObservation): number {
+  return Math.min(
+    distanceToPolygon(polygonCentroid(a.outlineXZ), b.outlineXZ),
+    distanceToPolygon(polygonCentroid(b.outlineXZ), a.outlineXZ),
+  );
 }
 
 /** The semantic label's kind, when it is known and fits the surface's orientation. */
@@ -208,6 +246,23 @@ export function classifySurfaces(
     (s) => s.published.areaM2 >= REFLECTION.wallMinAreaM2 && s.correction !== 'ignored',
   );
 
+  // The floors the person marked: a mirror image lies under one of them (FN-032).
+  const marked = horizontals
+    .filter((s) => s.correction === 'floor')
+    .map((s) => s.published.outlineXZ);
+  const underMarkedFloor = (p: PlaneObservation): boolean => {
+    const f = ctx.floor;
+    if (!f || f.source === 'detected') return false;
+    if (f.source === 'depth')
+      return (
+        f.at === undefined || distanceToPolygon(f.at, p.outlineXZ) <= LOCAL_FLOOR.depthMirrorRadiusM
+      );
+    return (
+      marked.length === 0 ||
+      coverage(p.outlineXZ, marked, REFLECTION.cellM) >= LOCAL_FLOOR.mirrorCover
+    );
+  };
+
   // Pass 1: why a horizontal surface is not real (reflections and impossible heights).
   const ignoredWhy = new Map<string, IgnoreReason>();
   for (const s of horizontals) {
@@ -217,11 +272,14 @@ export function classifySurfaces(
     const p = s.published;
     const heightM = p.centre[1];
     let why: IgnoreReason | undefined;
-    // Below a floor the person marked or depth measured: a mirror image (FN-024).
+    // Under a floor the person marked, or near where depth measured it, and below it:
+    // a mirror image (FN-024). Only there: elsewhere in a large space a lower plane is
+    // the same floor measured with drift (FN-032).
     if (
       ctx.floor !== undefined &&
       ctx.floor.source !== 'detected' &&
-      heightM < ctx.floor.y - FLOOR_RULES.sameLevelM
+      heightM < ctx.floor.y - FLOOR_RULES.sameLevelM &&
+      underMarkedFloor(p)
     )
       why = 'reflection';
     else if (ctx.cameraMaxY !== undefined && ctx.cameraMaxY - heightM > FLOOR_RULES.maxDropM)
@@ -258,6 +316,53 @@ export function classifySurfaces(
     )
     .map((s) => ({ key: s.key, y: s.published.centre[1] }));
 
+  // Floors that stand on their own (FN-032): the person's or the platform's floor, a
+  // surface well below the camera, or a large one below it. A candidate with a real
+  // level well below it nearby is furniture (a low table), not a floor.
+  const dropOf = (y: number): number | undefined =>
+    ctx.cameraMaxY === undefined ? undefined : ctx.cameraMaxY - y;
+  const fixedFloor = (s: Surface): boolean => s.correction === 'floor' || labelKind(s) === 'floor';
+  const anchorCandidates = horizontals.filter((s) => {
+    if (fixedFloor(s)) return true;
+    if (s.correction || labelKind(s) || ignoredWhy.has(s.key)) return false;
+    const y = s.published.centre[1];
+    const drop = dropOf(y);
+    return (
+      isFloorCandidate(y, s.published.areaM2, ctx.cameraMaxY) ||
+      (s.published.areaM2 >= LOCAL_FLOOR.maxTableAreaM2 &&
+        drop !== undefined &&
+        drop >= FLOOR_RULES.doubtMinDropM)
+    );
+  });
+  const anchors = anchorCandidates.filter(
+    (s) =>
+      fixedFloor(s) ||
+      !anchorCandidates.some(
+        (o) =>
+          o !== s &&
+          o.published.areaM2 >= FLOOR_RULES.levelMinAreaM2 &&
+          o.published.centre[1] <= s.published.centre[1] - FLOOR_RULES.levelGapM &&
+          footprintDistance(o.published, s.published) <= LOCAL_FLOOR.radiusM,
+      ),
+  );
+  const anchorKeys = new Set(anchors.map((a) => a.key));
+  /** A floor plane at a floor the person marked or depth measured counts at that height. */
+  const anchorY = (a: Surface): number => {
+    const y = a.published.centre[1];
+    const f = ctx.floor;
+    return f && f.source !== 'detected' && Math.abs(y - f.y) <= LOCAL_FLOOR.sameFloorM ? f.y : y;
+  };
+  /** The floor a surface's height counts from: the nearest floor within reach, else the memory. */
+  const localFloorY = (s: Surface): number | undefined => {
+    let best: { d: number; y: number } | undefined;
+    for (const a of anchors) {
+      if (a.key === s.key) continue;
+      const d = footprintDistance(a.published, s.published);
+      if (d <= LOCAL_FLOOR.radiusM && (!best || d < best.d)) best = { d, y: anchorY(a) };
+    }
+    return best?.y ?? ctx.floor?.y;
+  };
+
   return stable.map((s): ClassifiedSurface => {
     const p = s.published;
     const heightM = p.centre[1];
@@ -268,14 +373,14 @@ export function classifySurfaces(
       const kind: SurfaceKind = s.correction;
       return withFloorHeight(
         { ...base, kind, doubt: false, chip: kind !== 'ignored', reason: 'user' },
-        ctx.floor,
+        localFloorY(s),
       );
     }
     const lk = labelKind(s);
     if (lk) {
       return withFloorHeight(
         { ...base, kind: lk, doubt: false, chip: lk !== 'ignored', reason: 'label' },
-        ctx.floor,
+        localFloorY(s),
       );
     }
 
@@ -296,15 +401,29 @@ export function classifySurfaces(
     const why = ignoredWhy.get(s.key);
     if (why) return ignored(why);
 
-    const floor = ctx.floor;
-    if (floor) {
-      if (Math.abs(heightM - floor.y) <= FLOOR_RULES.sameLevelM)
+    // A floor on its own: sure when well below the camera, "Floor?" when only large.
+    if (anchorKeys.has(s.key))
+      return {
+        ...base,
+        kind: 'floor',
+        doubt: !isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY),
+        chip: true,
+      };
+    // Large surfaces are floors or other levels, never tables (FN-032: an 18 m² "table").
+    const tableOrLevel = (doubt: boolean): ClassifiedSurface =>
+      p.areaM2 >= LOCAL_FLOOR.maxTableAreaM2
+        ? { ...base, kind: 'floor', doubt: true, chip: true }
+        : { ...base, kind: 'table', doubt, chip: true };
+
+    const floorY = localFloorY(s);
+    if (floorY !== undefined) {
+      if (Math.abs(heightM - floorY) <= FLOOR_RULES.sameLevelM)
         return { ...base, kind: 'floor', doubt: false, chip: true };
-      if (heightM > floor.y + FLOOR_RULES.lowSurfaceMaxM)
-        return withFloorHeight({ ...base, kind: 'table', doubt: false, chip: true }, floor);
-      if (heightM > floor.y + FLOOR_RULES.sameLevelM)
+      if (heightM > floorY + FLOOR_RULES.lowSurfaceMaxM)
+        return withFloorHeight(tableOrLevel(false), floorY);
+      if (heightM > floorY + FLOOR_RULES.sameLevelM)
         return { ...base, kind: 'floor', doubt: true, chip: true };
-      // Below a detected floor: a lower floor (the memory may follow) or noise.
+      // Below the floor near it: a lower floor (the memory may follow) or noise.
       if (isFloorCandidate(heightM, p.areaM2, ctx.cameraMaxY))
         return { ...base, kind: 'floor', doubt: true, chip: true };
       return ignored('below-floor');
@@ -315,8 +434,7 @@ export function classifySurfaces(
     // below this surface, so it is not the floor; or something lies well above it, so
     // it is the lower one, probably the floor (FN-022).
     const others = levels.filter((l) => l.key !== s.key);
-    if (others.some((l) => l.y <= heightM - FLOOR_RULES.levelGapM))
-      return { ...base, kind: 'table', doubt: true, chip: true };
+    if (others.some((l) => l.y <= heightM - FLOOR_RULES.levelGapM)) return tableOrLevel(true);
     if (others.some((l) => l.y >= heightM + FLOOR_RULES.levelGapM))
       return { ...base, kind: 'floor', doubt: true, chip: true };
     const drop = ctx.cameraMaxY === undefined ? undefined : ctx.cameraMaxY - heightM;
@@ -330,7 +448,9 @@ export function classifySurfaces(
       // and says so instead of guessing "Table?" on the floor (FN-022).
       return { ...base, kind: 'unknown', doubt: true, chip: true };
     }
-    // Close under the camera: a table, with doubt (2.3).
+    // Close under the camera: a table, with doubt (2.3); never one this large.
+    if (p.areaM2 >= LOCAL_FLOOR.maxTableAreaM2)
+      return { ...base, kind: 'unknown', doubt: true, chip: true };
     return { ...base, kind: 'table', doubt: true, chip: true };
   });
 }

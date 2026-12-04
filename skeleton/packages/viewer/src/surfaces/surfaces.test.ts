@@ -15,6 +15,7 @@ import {
   classifySurfaces,
   FLOOR_RULES,
   isFloorCandidate,
+  LOCAL_FLOOR,
   REFLECTION,
   type FloorRef,
 } from './classify.ts';
@@ -326,11 +327,20 @@ describe('classification with doubt (S5)', () => {
             }
             const y = s.published.centre[1];
             if (cameraMaxY - y > FLOOR_RULES.maxDropM) expect(c.kind).toBe('ignored');
-            if (floor?.source === 'user' && y < floor.y - FLOOR_RULES.sameLevelM)
+            // Below a floor the person marked, and under it: a mirror image. Elsewhere in
+            // the space a lower plane is the same floor measured with drift (FN-032).
+            const marked = surfaces
+              .filter((m) => m.correction === 'floor')
+              .map((m) => m.published.outlineXZ);
+            const underMarked =
+              marked.length === 0 ||
+              coverage(s.published.outlineXZ, marked, REFLECTION.cellM) >= LOCAL_FLOOR.mirrorCover;
+            if (floor?.source === 'user' && y < floor.y - FLOOR_RULES.sameLevelM && underMarked)
               expect(c.kind).toBe('ignored');
-            // Without a floor nothing but a floor candidate is sure: tables and
-            // "floor or table" carry doubt (FN-022).
-            if (!floor && c.kind !== 'floor' && c.kind !== 'ignored') {
+            // Without a floor nothing but a floor is sure: tables and "floor or table"
+            // carry doubt (FN-022), unless a sure floor nearby gives them a height.
+            const sureFloor = out.some((o) => o.kind === 'floor' && !o.doubt);
+            if (!floor && !sureFloor && c.kind !== 'floor' && c.kind !== 'ignored') {
               expect(['table', 'unknown']).toContain(c.kind);
               expect(c.doubt).toBe(true);
             }
@@ -395,10 +405,12 @@ describe('classification with doubt (S5)', () => {
           const [c] = classifySurfaces([big], { cameraMaxY: 1.2, floor: undefined });
           const below = drop >= FLOOR_RULES.doubtMinDropM;
           const doubtFloor = below && side * side >= FLOOR_RULES.doubtAreaM2;
+          const huge = side * side >= LOCAL_FLOOR.maxTableAreaM2;
           // Large and well below: "Floor?"; well below: "Floor or table?" (FN-022);
-          // close under the camera: "Table?". Never a sure floor.
+          // close under the camera: "Table?", or "Floor or table?" when too large for a
+          // table (FN-032). Never a sure floor.
           expect(c).toMatchObject({
-            kind: doubtFloor ? 'floor' : below ? 'unknown' : 'table',
+            kind: doubtFloor ? 'floor' : below || huge ? 'unknown' : 'table',
             doubt: true,
           });
           expect(isFloorCandidate(1.2 - drop, side * side, 1.2)).toBe(false);

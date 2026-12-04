@@ -24,6 +24,13 @@
 - [x] 20. A floor measured by depth (10.4, S16; TR-19)
 - [x] 18. Phone session: the floor seen standing (FN-023) and from a chair (FN-024), an answer against the heights (FN-024), the Surfaces section after placing (FN-023), placing again after a loss (FN-024)
 
+## Follow-up after the large-space sessions (FN-032, TR-20)
+
+- [x] 21. Local floors: floor anchors, heights from the floor within 5 m, no table of 4 m² or more, floor evidence near the camera, far placement from the floor under the person (S17, S19)
+- [x] 22. Mirror images only under the marked floor, or within 2 m of where depth measured it (S18)
+- [x] 23. Answers renewed when their surface grows beyond twice its area; "Volver a evaluar" first after "No es superficie", grey outline, reachable under the reticle; "Volver a evaluar todas" (S20; `surfaces.spec.ts`)
+- [ ] 24. Phone session in a large space: no floor patch read as a table, a floor answer that hides no distant floor, an area marked "No es superficie" taken back
+
 ## Open observations (not blocking; seen on the phone)
 
 - [ ] O1. A hit through a part of the table that is not yet a plane lands on the floor plane under it: the surface button names the floor, and floor chips show over the table (FN-024 seated, FN-029: a "No es superficie" answer went to the floor). Depth could refuse a hit that lies far behind the real surface.
