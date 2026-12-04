@@ -1,8 +1,5 @@
 {
   "app.title.title": "Hello AR",
-  "app.settings.label": "Settings",
-  "app.settings.title": "Settings",
-  "app.settings.legend": "Choose what to change.",
   "app.spin.label": "Spin",
   "app.colour.label": "Colour",
   "app.colour.title": "Colour",

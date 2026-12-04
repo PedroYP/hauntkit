@@ -78,7 +78,8 @@ for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       await page.goto(`/?preview&lang=${lang}`);
       await page.locator('.hk-button--primary').click();
-      await expect(page.locator('[data-hk-button="hello-settings"]')).toBeVisible();
+      const gear = page.locator('[data-hk-button="hk-settings"]');
+      await expect(gear).toBeVisible();
 
       const root = await measure(page);
       expect(root.rowsWrap, 'root row wraps').toBe(false);
@@ -86,8 +87,35 @@ for (const viewport of VIEWPORTS) {
       expect(root.overflowing, 'text overflow (root)').toEqual([]);
       expect(root.smallTargets, 'targets under 44 px (root)').toEqual([]);
 
-      await page.locator('[data-hk-button="hello-settings"]').click();
-      await expect(page.locator('.hk-level')).toBeVisible();
+      // The gear sits in the bottom-right corner, outside the scrolling row (UI-12).
+      const g = await gear.boundingBox();
+      const row = await page.locator('.hk-row--root').boundingBox();
+      expect((g?.x ?? 0) + (g?.width ?? 0)).toBeGreaterThan(viewport.width - 24);
+      expect(g?.x ?? 0).toBeGreaterThanOrEqual((row?.x ?? 0) + (row?.width ?? 0));
+      await expect(gear).toHaveAttribute('aria-label', lang === 'en' ? /^Settings/ : /^Ajustes/);
+
+      // The column unfolds above the bar, inside the screen, with full-size targets.
+      await gear.click();
+      await expect(page.locator('.hk-settings')).toBeVisible();
+      await expect(gear).toHaveAttribute('aria-expanded', 'true');
+      const open = await measure(page);
+      expect(open.overflowing, 'text overflow (settings)').toEqual([]);
+      expect(open.smallTargets, 'targets under 44 px (settings)').toEqual([]);
+      const col = await page.locator('.hk-settings').boundingBox();
+      const rows = await page.locator('.hk-rows').boundingBox();
+      expect(col?.x ?? -1).toBeGreaterThanOrEqual(0);
+      expect((col?.x ?? 0) + (col?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+      expect((col?.y ?? 0) + (col?.height ?? 0)).toBeLessThanOrEqual(rows?.y ?? 0);
+      expect(col?.y ?? -1).toBeGreaterThanOrEqual(0);
+
+      // A submenu in the column opens its level in the bar, and the column steps aside.
+      const colour = page
+        .locator('.hk-settings .hk-button--submenu')
+        .filter({ hasText: lang === 'en' ? 'Colour' : 'Color' });
+      await expect(colour).toContainText(lang === 'en' ? 'Colour: Orange' : 'Color: Naranja');
+      await colour.click();
+      await expect(page.locator('.hk-settings')).toBeHidden();
+      await expect(page.locator('.hk-level__path')).toHaveText(lang === 'en' ? 'Colour' : 'Color');
       const level = await measure(page);
       expect(level.rowsWrap, 'level row wraps').toBe(false);
       expect(level.dockHeight / viewport.height, 'dock share of the screen').toBeLessThanOrEqual(
@@ -95,40 +123,61 @@ for (const viewport of VIEWPORTS) {
       );
       expect(level.overflowing, 'text overflow (level)').toEqual([]);
       expect(level.smallTargets, 'targets under 44 px (level)').toEqual([]);
-
-      // Submenu shows its current value and opens a child level with breadcrumbs.
-      const submenu = page
-        .locator('.hk-button--submenu')
-        .filter({ hasText: lang === 'en' ? 'Colour' : 'Color' });
-      await expect(submenu).toContainText(lang === 'en' ? 'Colour: Orange' : 'Color: Naranja');
-      await submenu.click();
-      await expect(page.locator('.hk-level__path')).toHaveText(
-        lang === 'en' ? 'Settings › Colour' : 'Ajustes › Color',
-      );
       await page.locator('.hk-level__back').click();
-      await expect(page.locator('.hk-level__path')).toHaveText(
-        lang === 'en' ? 'Settings' : 'Ajustes',
-      );
+      await expect(page.locator('.hk-level')).toBeHidden();
 
       // The kit's Surfaces section fits the same budgets (FN-022).
+      await gear.click();
       await page
-        .locator('.hk-button--submenu')
+        .locator('.hk-settings .hk-button--submenu')
         .filter({ hasText: lang === 'en' ? 'Surfaces' : 'Superficies' })
         .click();
       await expect(page.locator('.hk-level__path')).toHaveText(
-        lang === 'en' ? 'Settings › Surfaces' : 'Ajustes › Superficies',
+        lang === 'en' ? 'Surfaces' : 'Superficies',
       );
       const review = await measure(page);
       expect(review.rowsWrap, 'surfaces row wraps').toBe(false);
       expect(review.overflowing, 'text overflow (surfaces)').toEqual([]);
       expect(review.smallTargets, 'targets under 44 px (surfaces)').toEqual([]);
       await page.locator('.hk-level__back').click();
-      await page.locator('.hk-level__back').click();
       await expect(page.locator('.hk-level')).toBeHidden();
     });
   }
 }
 
+test('the settings column closes on a tap outside, and the left hand moves it (UI-12)', async ({
+  page,
+}) => {
+  await page.goto('/?preview&lang=en');
+  await page.locator('.hk-button--primary').click();
+  const gear = page.locator('[data-hk-button="hk-settings"]');
+  await gear.click();
+  await expect(page.locator('.hk-settings')).toBeVisible();
+  // A toggle acts in place: the column stays open.
+  await page.locator('[data-hk-button="hello-spin"]').click();
+  await expect(page.locator('[data-hk-button="hello-spin"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.hk-settings')).toBeVisible();
+  // A tap on the scene closes it and places nothing.
+  await page.mouse.click(60, 200);
+  await expect(page.locator('.hk-settings')).toBeHidden();
+  await expect(gear).toHaveAttribute('aria-expanded', 'false');
+
+  // Left hand: the gear and the column move to the left corner, and the choice is kept.
+  await gear.click();
+  await page.locator('[data-hk-button="hk-hand"]').click();
+  const g = await gear.boundingBox();
+  expect(g?.x ?? 999).toBeLessThan(24);
+  const col = await page.locator('.hk-settings').boundingBox();
+  expect(col?.x ?? 999).toBeLessThan(24);
+  expect(await page.evaluate(() => localStorage.getItem('hk.viewer.hand'))).toBe('left');
+  await page.reload();
+  await page.locator('.hk-button--primary').click();
+  expect((await gear.boundingBox())?.x ?? 999).toBeLessThan(24);
+  await page.evaluate(() => localStorage.removeItem('hk.viewer.hand'));
+});
 test('reset asks first, Cancel keeps the placement, the action resets', async ({ page }) => {
   await page.goto('/?preview&lang=en');
   await page.locator('.hk-button--primary').click();
@@ -167,7 +216,8 @@ test('a notice replaces the level legend for its duration, then the legend retur
 }) => {
   await page.goto('/?preview&lang=en');
   await page.locator('.hk-button--primary').click();
-  await page.locator('[data-hk-button="hello-settings"]').click();
+  await page.locator('[data-hk-button="hk-settings"]').click();
+  await page.locator('[data-hk-button="hello-colour"]').click();
   const line = page.locator('.hk-line');
   await expect(line).toHaveClass(/hk-line--legend/);
   const legend = (await line.textContent()) ?? '';
@@ -183,8 +233,8 @@ test('a notice replaces the level legend for its duration, then the legend retur
   });
   await expect(line).toHaveText('Test notice');
   await expect(line).toHaveClass(/hk-line--notice/);
-  // A repaint of the level (toggling an item) must not overwrite the notice (UI-05).
-  await page.locator('.hk-level .hk-button--toggle').click();
+  // A repaint of the level (choosing an option) must not overwrite the notice (UI-05).
+  await page.locator('.hk-level .hk-button--choice', { hasText: 'Blue' }).click();
   await expect(line).toHaveText('Test notice');
   await expect(line).toHaveText(legend, { timeout: 3000 });
   await expect(line).not.toHaveClass(/hk-line--notice/);
@@ -309,7 +359,8 @@ test('an arrow at the bottom edge stays above the dock when a level opens (FN-01
     page.evaluate(() => document.querySelector('.hk-dock')?.getBoundingClientRect().top ?? NaN);
   await expect(page.locator('.hk-edge').last()).toBeVisible();
   expect(await arrowBottom()).toBeLessThanOrEqual(await dockTop());
-  await page.locator('[data-hk-button="hello-settings"]').click();
+  await page.locator('[data-hk-button="hk-settings"]').click();
+  await page.locator('[data-hk-button="hello-colour"]').click();
   await expect(page.locator('.hk-level')).toBeVisible();
   await expect.poll(async () => (await arrowBottom()) <= (await dockTop())).toBe(true);
 });

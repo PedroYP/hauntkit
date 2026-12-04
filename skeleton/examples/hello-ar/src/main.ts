@@ -10,6 +10,7 @@ import {
   createDepthModule,
   createMarksModule,
   createSpacesModule,
+  type SettingItem,
 } from '@hauntkit/viewer';
 import '@hauntkit/viewer/styles.css';
 import {
@@ -220,66 +221,66 @@ await createARApp({
       ],
     });
 
-    ctx.ui.button({
-      id: 'hello-settings',
-      icon: '⚙',
-      label: 'app.settings.label',
-      onPress: () =>
-        ctx.ui.menu.open({
-          id: 'hello-settings',
-          title: 'app.settings.title',
-          legend: 'app.settings.legend',
-          items: () => [
-            {
-              type: 'toggle',
-              icon: '⟳',
-              label: 'app.spin.label',
-              checked: () => settings.spin,
-              onToggle: (next) => {
-                settings.spin = next;
-              },
-            },
-            {
-              type: 'submenu',
-              icon: '👻',
-              label: 'app.model.label',
-              valueLabel: () => ctx.i18n.t(`app.model.${settings.model}.label`),
-              level: modelLevel,
-            },
-            {
-              type: 'submenu',
-              icon: '🎨',
-              label: 'app.colour.label',
-              valueLabel: () => ctx.i18n.t(`app.colour.${settings.colour}.label`),
-              level: colourLevel,
-            },
-            {
-              type: 'slider',
-              label: 'app.size.label',
-              min: 0.5,
-              max: 3,
-              step: 0.25,
-              value: () => settings.size,
-              format: (v) => `${Math.round(modelHeightM() * 100 * v)} cm`,
-              onInput: (v) => {
-                settings.size = v;
-                applySize();
-              },
-            },
-            {
-              type: 'toggle',
-              icon: '◐',
-              label: 'app.occlusion.label',
-              help: 'app.occlusion.hint',
-              checked: () => depth.occlusion(),
-              onToggle: (next) => depth.setOcclusion(next),
-              hidden: () => depth.status() === 'unavailable',
-            },
-            // The kit's Surfaces section: review, correct, find the floor again (FN-022).
-            ctx.ui.surfaces.item(),
-          ],
-        }),
-    });
+    // hello-ar's settings, in the viewer's gear column (UI-12), next to the kit's own
+    // (the camera dimmer, Surfaces, the hand). Lower orders sit closer to the gear.
+    const settingsItems: SettingItem[] = [
+      {
+        id: 'hello-spin',
+        order: 10,
+        type: 'toggle',
+        icon: '⟳',
+        label: 'app.spin.label',
+        checked: () => settings.spin,
+        onToggle: (next) => {
+          settings.spin = next;
+        },
+      },
+      {
+        id: 'hello-model',
+        order: 20,
+        type: 'submenu',
+        icon: '👻',
+        label: 'app.model.label',
+        valueLabel: () => ctx.i18n.t(`app.model.${settings.model}.label`),
+        level: modelLevel,
+      },
+      {
+        id: 'hello-colour',
+        order: 30,
+        type: 'submenu',
+        icon: '🎨',
+        label: 'app.colour.label',
+        valueLabel: () => ctx.i18n.t(`app.colour.${settings.colour}.label`),
+        level: colourLevel,
+      },
+      {
+        id: 'hello-size',
+        order: 40,
+        type: 'slider',
+        label: 'app.size.label',
+        min: 0.5,
+        max: 3,
+        step: 0.25,
+        value: () => settings.size,
+        format: (v) => `${Math.round(modelHeightM() * 100 * v)} cm`,
+        onInput: (v) => {
+          settings.size = v;
+          applySize();
+        },
+      },
+      {
+        id: 'hello-occlusion',
+        order: 50,
+        type: 'toggle',
+        icon: '◐',
+        label: 'app.occlusion.label',
+        help: 'app.occlusion.hint',
+        checked: () => depth.occlusion(),
+        onToggle: (next) => depth.setOcclusion(next),
+        hidden: () => depth.status() === 'unavailable',
+      },
+    ];
+    for (const item of settingsItems) ctx.ui.settings.add(item);
 
     // An arrow on the screen edge when the model is out of view (UI-09).
     const world = new Vector3();

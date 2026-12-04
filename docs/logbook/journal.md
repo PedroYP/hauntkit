@@ -917,3 +917,35 @@ FN-032 records the tests.
 **Evidence:** verified on desktop. In a large space on the phone, **not verified** yet (viewer-surfaces task 24).
 
 **Next.** The settings gear with its vertical column, then the orientation option.
+
+## 2026-12-03 · T05 · Settings behind one gear in the bottom corner
+
+**What happened.** The person asked for:
+
+- the settings as a gear in the bottom-right corner, only the icon, unfolding its options vertically;
+- the camera dimmer inside that list;
+- an option for the left hand.
+
+**Decisions.** ADR-025 (it supersedes ADR-022's placement); rule UI-12 added, UI-11 revised.
+
+- **The gear belongs to the viewer:** every app gets the same control in the same place, and adds its settings to it.
+- **The column:**
+  - it grows upwards from the gear, the dimmer closest, with a short staggered rise;
+  - toggles, choices and sliders act in place;
+  - entries with a level open it in the bar, and the column steps aside;
+  - a touch outside closes it and places nothing.
+- **"Mano izquierda"** moves the gear and the column to the left corner, and the choice is kept on the device.
+- **What it costs:** the column covers the scene's lower corner while open. ADR-022 had rejected that; ADR-025 accepts it because the person opens the column on purpose.
+
+**What was done.**
+
+- `bar.settings` and `paintSettings` in `ui/bar.ts`: opening or closing the column never rebuilds the row, so a closing touch on a root button still reaches it. This bug was found by `stages.spec.ts`.
+- `ctx.ui.settings.add`, and the viewer's entries `hk-dim`, `hk-surfaces` and `hk-hand`.
+- hello-ar's settings moved into the column.
+- `layout.spec.ts` measures the column at three widths in both languages; a new test covers the touch outside and the left hand.
+
+**Numbers.** The e2e suites pass one spec at a time (39 tests). The disk had 0.1 GB free during the first full run, and Node ran out of memory.
+
+**Evidence:** verified on desktop. On the phone, **not verified** yet (viewer-ui task 13).
+
+**Next.** The orientation option.

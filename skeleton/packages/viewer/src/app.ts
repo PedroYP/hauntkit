@@ -121,7 +121,14 @@ import {
 } from './surfaces/system.ts';
 import type { Correction } from './surfaces/tracker.ts';
 import { applyTheme } from './theme.ts';
-import { createBar, type Bar, type Item, type Level } from './ui/bar.ts';
+import {
+  createBar,
+  type Bar,
+  type Hand,
+  type Item,
+  type Level,
+  type SettingItem,
+} from './ui/bar.ts';
 import { createEdgeIndicators, type EdgeTarget } from './ui/edge-indicators.ts';
 import { createReticle } from './ui/reticle.ts';
 import { createDimmer, dimAlpha, dimLevels, nextDimLevel } from './ui/dimmer.ts';
@@ -269,6 +276,21 @@ export interface ViewerUI {
     open(): void;
     reviewing(): boolean;
   };
+  /**
+   * The settings gear (UI-12): the app adds its settings to the column the ⚙ unfolds,
+   * next to the viewer's own (the camera dimmer, Surfaces, the hand). Returns a remover.
+   */
+  settings: { add(item: SettingItem): () => void };
+}
+
+/** Which corner holds the settings gear, kept on this device. */
+const HAND_STORAGE_KEY = 'hk.viewer.hand';
+function storedHand(): Hand {
+  try {
+    return window.localStorage.getItem(HAND_STORAGE_KEY) === 'left' ? 'left' : 'right';
+  } catch {
+    return 'right';
+  }
 }
 
 function storedLanguage(): string | null {
@@ -786,19 +808,49 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       if (reticleSurface) openSurfaceLevel(reticleSurface.key);
     },
   });
-  // The camera dimmer, pinned at the right end of the row (UI-11): one tap, one step.
-  bar.pin({
+  // The viewer's settings, in the column the gear unfolds (UI-12). The camera dimmer
+  // sits closest to the gear (UI-11): one tap, one step, the value in its label.
+  bar.settings.add({
     id: 'hk-dim',
+    type: 'button',
     icon: '◐',
     label: () =>
-      i18n.t('viewer.dim.label', { pct: Math.round((1 - (dimSteps[dimIndex] ?? 0)) * 100) }),
+      i18n.t('viewer.dim.setting.label', {
+        pct: Math.round((1 - (dimSteps[dimIndex] ?? 0)) * 100),
+      }),
     help: 'viewer.dim.hint',
     phase: 'experience',
+    order: 0,
     hidden: () => dimSteps.length < 2 || adapter.kind === 'preview',
-    pressed: () => dimIndex > 0,
     onPress: () => {
       dimIndex = nextDimLevel(dimIndex, dimSteps.length);
       events.push('dim', { level: dimSteps[dimIndex] ?? 0 });
+      bar.menu.refresh();
+    },
+  });
+  // The kit's Surfaces section, the same in every app (TR-18).
+  const surfacesSetting = surfacesUI.item();
+  if (surfacesSetting.type !== 'node')
+    bar.settings.add({ ...surfacesSetting, id: 'hk-surfaces', order: 90 });
+  // The other hand: the gear and its column move to the left corner (UI-12).
+  bar.settings.setHand(storedHand());
+  bar.settings.add({
+    id: 'hk-hand',
+    type: 'toggle',
+    icon: '✋',
+    label: 'viewer.hand.label',
+    help: 'viewer.hand.hint',
+    order: 100,
+    checked: () => bar.settings.hand() === 'left',
+    onToggle: (left) => {
+      const hand: Hand = left ? 'left' : 'right';
+      bar.settings.setHand(hand);
+      try {
+        window.localStorage.setItem(HAND_STORAGE_KEY, hand);
+      } catch {
+        // storage blocked: the choice lasts until the page closes
+      }
+      events.push('hand', { hand });
     },
   });
   // After 5 s without tracking, placing again is offered next to Exit (requirement 1.3).
@@ -1635,6 +1687,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       hint: (h) => bar.hint(h),
       edge: { track: (id, target) => edges.track(id, target) },
       surfaces: surfacesUI,
+      settings: { add: (item) => bar.settings.add(item) },
     },
   };
 

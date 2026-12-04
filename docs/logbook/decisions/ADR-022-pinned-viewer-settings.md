@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. 2026-12-03. Tasks: T09 follow-up (viewer-ui requirement 8). Adds to ADR-015 (one bar with levels).
+Accepted. 2026-12-03. Tasks: T09 follow-up (viewer-ui requirement 8). Adds to ADR-015 (one bar with levels). Placement superseded by ADR-025: the dimmer now sits in the settings column behind the gear; its steps and its rules about when it applies stay.
 
 ## Context
 

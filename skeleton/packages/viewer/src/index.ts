@@ -84,7 +84,17 @@ export type { PlatformChoice, PlatformProbe, PreviewReason } from './platform/se
 export { WebXRAdapter } from './platform/webxr.ts';
 export type { WebXRAdapterOptions } from './platform/webxr.ts';
 export { applyTheme, THEME_VARIABLES, themeToCssVariables } from './theme.ts';
-export type { Bar, ConfirmOptions, HintHandle, Item, Level, RootButton, Text } from './ui/bar.ts';
+export type {
+  Bar,
+  ConfirmOptions,
+  Hand,
+  HintHandle,
+  Item,
+  Level,
+  RootButton,
+  SettingItem,
+  Text,
+} from './ui/bar.ts';
 export { edgePlacement, isOnScreen } from './ui/edge.ts';
 export type { EdgeInput, EdgePlacement, Insets } from './ui/edge.ts';
 export type { EdgeTarget } from './ui/edge-indicators.ts';

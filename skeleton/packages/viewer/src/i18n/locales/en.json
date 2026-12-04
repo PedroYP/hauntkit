@@ -133,7 +133,6 @@
   "viewer.space.wasOn.legend": "Point {n}: it was on {surface}",
   "viewer.space.wasOnHeight.legend": "Point {n}: it was on {surface}, {cm} cm up",
   "viewer.space.choose.toast": "2 fixed corners: table, tile or door",
-  "viewer.dim.label": "{pct} %",
   "viewer.dim.hint": "Darken the camera so models stand out",
   "viewer.space.returnOn.legend": "Point {n} · {surface}: the same as before",
   "viewer.space.notYet.legend": "Point {n} was on {surface}: aim there",
@@ -148,5 +147,10 @@
   "viewer.surfaces.reevaluate.hint": "Drops your answers, keeps what was seen",
   "viewer.surfaces.reevaluated.toast": "Answers dropped: evaluating again",
   "viewer.confirm.reevaluate.title": "Drop your answers?",
-  "viewer.confirm.reevaluate.legend": "Every surface is evaluated again"
+  "viewer.confirm.reevaluate.legend": "Every surface is evaluated again",
+  "viewer.settings.label": "Settings",
+  "viewer.settings.hint": "Viewer and app options",
+  "viewer.dim.setting.label": "Dim: {pct} %",
+  "viewer.hand.label": "Left hand",
+  "viewer.hand.hint": "Moves settings to the left corner"
 }

@@ -43,7 +43,8 @@ test('emulated AR: losses, the recovery strip, an announced move and an idle end
   await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
   await expect.poll(() => contentVisible(page)).toBe(true);
   const line = page.locator('.hk-line');
-  const settings = page.locator('[data-hk-button="hello-settings"]');
+  // App and viewer settings live behind the gear (UI-12); it steps aside without tracking.
+  const settings = page.locator('[data-hk-button="hk-settings"]');
   await expect(settings).toBeVisible();
 
   // A short loss (0.7 s): no strip, no notice, the content returns at once (1.1).

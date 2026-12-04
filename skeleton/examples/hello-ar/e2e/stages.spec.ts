@@ -63,7 +63,7 @@ test('emulated AR: scan, see a candidate, tap to place, exit', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Start AR' })).toBeVisible();
 });
 
-test('the camera dimmer: one pinned control, three steps, never while scanning (UI-11)', async ({
+test('the camera dimmer: in the settings column, three steps, never while scanning (UI-11, UI-12)', async ({
   page,
 }) => {
   // Two placements and seven presses: with software WebGL (CI) the page runs at about
@@ -80,45 +80,46 @@ test('the camera dimmer: one pinned control, three steps, never while scanning (
   await page.goto('/?emulate&lang=en');
   await page.getByRole('button', { name: 'Start AR' }).click();
   await expect.poll(async () => (await state(page)).candidate, { timeout: 20_000 }).toBe(true);
-  // Scanning: the room is never dimmed, and the control is not offered.
-  const pin = page.locator('[data-hk-button="hk-dim"]');
-  await expect(pin).toHaveCount(0);
+  const gear = page.locator('[data-hk-button="hk-settings"]');
+  const dimmer = page.locator('[data-hk-button="hk-dim"]');
+  // Scanning: the gear is there (Surfaces, the hand), the dimmer is not offered.
+  await gear.click();
+  await expect(page.locator('[data-hk-button="hk-surfaces"]')).toBeVisible();
+  await expect(dimmer).toHaveCount(0);
+  await gear.click();
+  await expect(page.locator('.hk-settings')).toBeHidden();
+  await page.waitForTimeout(900);
   await page.mouse.click(196, 300);
   await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
-
-  // Placed: the control sits at the right end of the row, 44 px, with its value as label.
-  await expect(pin).toBeVisible();
-  await expect(pin).toHaveText('◐100 %');
-  const box = await pin.boundingBox();
-  const row = await page.locator('.hk-row--root').boundingBox();
+  // Placed: the dimmer sits closest to the gear, 44 px, with its value in its label.
+  await gear.click();
+  await expect(dimmer).toBeVisible();
+  await expect(dimmer).toHaveText('◐Dim: 100 %');
+  const box = await dimmer.boundingBox();
+  const top = await page.locator('.hk-settings__item').last().boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan((row?.x ?? 0) + (row?.width ?? 0));
-  await pin.click();
-  await expect(pin).toHaveText('◐65 %');
-  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  // The column grows upwards from the gear: the dimmer is lowest, the last entry highest.
+  expect(box?.y ?? 0).toBeGreaterThan(top?.y ?? 0);
+  await dimmer.click();
+  await expect(dimmer).toHaveText('◐Dim: 65 %');
   await expect.poll(dim).toBe(0.35);
-  await pin.click();
-  await expect(pin).toHaveText('◐35 %');
+  await dimmer.click();
+  await expect(dimmer).toHaveText('◐Dim: 35 %');
   await expect.poll(dim).toBe(0.65);
-
-  // It stays in place while a level is open.
-  await page.locator('[data-hk-button="hello-settings"]').click();
-  await expect(pin).toBeVisible();
-  await page.locator('.hk-level__back').click();
-
   // Placing again returns to scanning: the room shows in full, and the choice is kept.
   await page.locator('[data-hk-button="hk-reset"]').click();
+  await expect(page.locator('.hk-settings')).toBeHidden();
   await page.locator('.hk-level .hk-button--danger').click();
   await expect.poll(async () => (await state(page)).stage).toBe('scanning');
   await expect.poll(dim).toBe(0);
-  await expect(pin).toHaveCount(0);
   await expect.poll(async () => (await state(page)).candidate, { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(900);
   await page.mouse.click(196, 300);
   await expect.poll(async () => (await state(page)).placed, { timeout: 10_000 }).toBe(true);
   await expect.poll(dim).toBe(0.65);
-  await pin.click();
-  await expect(pin).toHaveText('◐100 %');
+  await gear.click();
+  await dimmer.click();
+  await expect(dimmer).toHaveText('◐Dim: 100 %');
   await expect.poll(dim).toBe(0);
   expect(
     await page.evaluate(

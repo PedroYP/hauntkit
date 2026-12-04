@@ -133,7 +133,6 @@
   "viewer.space.wasOn.legend": "Punto {n}: estaba en {surface}",
   "viewer.space.wasOnHeight.legend": "Punto {n}: estaba en {surface}, a {cm} cm",
   "viewer.space.choose.toast": "2 esquinas fijas: de mesa o de puerta",
-  "viewer.dim.label": "{pct} %",
   "viewer.dim.hint": "Oscurece la cámara para resaltar los modelos",
   "viewer.space.returnOn.legend": "Punto {n} · {surface}: el mismo de antes",
   "viewer.space.notYet.legend": "Punto {n} estaba en {surface}: apunta ahí",
@@ -148,5 +147,10 @@
   "viewer.surfaces.reevaluate.hint": "Quita tus respuestas; conserva lo visto",
   "viewer.surfaces.reevaluated.toast": "Respuestas quitadas: evalúo de nuevo",
   "viewer.confirm.reevaluate.title": "¿Quitar tus respuestas?",
-  "viewer.confirm.reevaluate.legend": "Cada superficie se evalúa de nuevo"
+  "viewer.confirm.reevaluate.legend": "Cada superficie se evalúa de nuevo",
+  "viewer.settings.label": "Ajustes",
+  "viewer.settings.hint": "Opciones del visor y de la app",
+  "viewer.dim.setting.label": "Atenuar: {pct} %",
+  "viewer.hand.label": "Mano izquierda",
+  "viewer.hand.hint": "Lleva los ajustes a la esquina izquierda"
 }

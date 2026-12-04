@@ -116,8 +116,8 @@ test('Settings › Model shows the credit, and the cube stays the default', asyn
   expect((await shown()).cube).toBe('hello-model');
   await expect.poll(async () => (await events(page, 'asset-loaded')).length).toBe(1);
 
-  await page.locator('[data-hk-button="hello-settings"]').click();
-  await page.locator('.hk-level .hk-button--submenu', { hasText: 'Model' }).click();
+  await page.locator('[data-hk-button="hk-settings"]').click();
+  await page.locator('[data-hk-button="hello-model"]').click();
   const line = page.locator('.hk-line');
   await expect(line).toHaveText('The cube is part of hello-ar (MIT)');
   await page.locator('.hk-level .hk-button--choice', { hasText: 'Ghost' }).click();

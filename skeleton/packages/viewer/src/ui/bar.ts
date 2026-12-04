@@ -3,10 +3,10 @@
  * the experience (rule UI-01). Bottom of the screen, within thumb reach:
  *   [one line: notice / status / legend]
  *   [level: breadcrumbs with a fixed back control]
- *   [one scrollable row: root buttons, or the open level's items] [pinned]
- * Pinned controls (UI-11) are viewer settings that act at once, such as the
- * camera dimmer: they keep their place at the right end of the row, at the
- * root and in levels, and never scroll away.
+ *   [one scrollable row: root buttons, or the open level's items] [pinned] [⚙]
+ * Pinned controls keep their place at the right end of the row, at the root and in
+ * levels, and never scroll away. The last one is the settings gear (UI-12): it unfolds
+ * a column of the viewer's and the app's settings above itself, the camera dimmer first.
  * Pure rules live in level-stack.ts and phase.ts.
  */
 import type { Translator } from '../i18n/strings.ts';
@@ -92,6 +92,18 @@ export interface PinnedButton extends RootButton {
   pressed?: () => boolean;
 }
 
+/**
+ * One entry of the settings column (UI-12): any item, with an id (`data-hk-button`),
+ * a phase like root buttons, and an order (lower sits closer to the gear).
+ */
+export type SettingItem = Exclude<Item, { type: 'node' }> & {
+  id: string;
+  phase?: Phase;
+  order?: number;
+};
+
+export type Hand = 'right' | 'left';
+
 export interface ConfirmOptions {
   title: Text;
   /** One line: what is lost. */
@@ -111,6 +123,19 @@ export interface Bar {
   button(button: RootButton): () => void;
   /** Adds a pinned control at the right end of the row (UI-11); returns a remover. */
   pin(button: PinnedButton): () => void;
+  /**
+   * The settings gear (UI-12): a ⚙ pinned at the bottom corner of the bar that unfolds
+   * a vertical column of the viewer's and the app's settings.
+   */
+  readonly settings: {
+    add(item: SettingItem): () => void;
+    open(): void;
+    close(): void;
+    isOpen(): boolean;
+    /** Which bottom corner holds the gear: the right (default) or the left. */
+    setHand(hand: Hand): void;
+    hand(): Hand;
+  };
   readonly menu: {
     open(level: Level): void;
     back(): void;
@@ -189,7 +214,12 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
   pinSlot.hidden = true;
   const rows = el('div', 'hk-rows');
   rows.append(rowsMain, pinSlot);
-  dock.append(hintLine, line, rows);
+  // The settings column unfolds above the gear, over the scene's lower corner (UI-12).
+  const column = el('div', 'hk-settings');
+  column.id = 'hk-settings';
+  column.hidden = true;
+  column.setAttribute('role', 'group');
+  dock.append(column, hintLine, line, rows);
   root.append(dock);
   overlay.appendChild(root);
 
@@ -198,14 +228,29 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
     target instanceof Element &&
     target.closest('button, input, select, a, [data-hk-control]') !== null;
   const onBeforeSelect = (e: Event): void => {
-    if (isControl(e.target) || (e.target instanceof Element && dock.contains(e.target)))
+    // While the settings column is open, a touch on the scene only closes it.
+    if (
+      settingsOpen ||
+      isControl(e.target) ||
+      (e.target instanceof Element && dock.contains(e.target))
+    )
       e.preventDefault();
   };
   const onPointerDown = (e: PointerEvent): void => {
     if (isControl(e.target)) options.onControlTouch(performance.now());
+    const inside =
+      e.target instanceof Element &&
+      (column.contains(e.target) || e.target.closest('[data-hk-button="hk-settings"]') !== null);
+    if (settingsOpen && !inside) {
+      // The closing touch must not place content either.
+      options.onControlTouch(performance.now());
+      setSettingsOpen(false);
+    }
   };
   overlay.addEventListener('beforexrselect', onBeforeSelect);
-  overlay.addEventListener('pointerdown', onPointerDown, { capture: true });
+  // On the document: in the 3D view the canvas is outside the overlay, and a touch there
+  // must close the settings column too.
+  document.addEventListener('pointerdown', onPointerDown, { capture: true });
 
   let stack: LevelStack = EMPTY_STACK;
   const levels = new Map<string, Level>();
@@ -221,6 +266,26 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let activeHint: { icon: string; text: Text; gesture: string } | undefined;
   let confirmCount = 0;
+  const settingItems: SettingItem[] = [];
+  let settingsOpen = false;
+  let hand: Hand = 'right';
+  /** Open levels and the settings column both capture taps on the scene. */
+  const captureDepth = (): number => stack.length + (settingsOpen ? 1 : 0);
+  const setSettingsOpen = (open: boolean): void => {
+    if (open === settingsOpen) return;
+    settingsOpen = open;
+    emit(open ? 'ui-open' : 'ui-close', { level: 'hk-settings', depth: captureDepth() });
+    options.onDepthChange(captureDepth());
+    paintSettings();
+  };
+  const visibleSettings = (): SettingItem[] =>
+    settingItems
+      .filter(
+        (s) =>
+          isPhaseVisible(s.phase ?? 'session', context.stage, context.tracking) &&
+          !(s.hidden?.() ?? false),
+      )
+      .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
   const updateFades = (row: HTMLElement): void => {
     const max = row.scrollWidth - row.clientWidth;
@@ -349,6 +414,38 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
     }
   };
 
+  /**
+   * The column and the gear's state only. Opening or closing the column never rebuilds
+   * the row: a touch that closes it may be landing on a root button (UI-12).
+   */
+  function paintSettings(): void {
+    pinSlot
+      .querySelector('[data-hk-button="hk-settings"]')
+      ?.setAttribute('aria-expanded', String(settingsOpen));
+    column.hidden = !settingsOpen;
+    column.setAttribute('aria-label', i18n.t('viewer.settings.label'));
+    column.classList.toggle('hk-settings--open', settingsOpen);
+    if (!settingsOpen) {
+      column.replaceChildren();
+      return;
+    }
+    column.replaceChildren(
+      ...visibleSettings().flatMap((s, i) => {
+        const node = renderItem(s);
+        if (!node) return [];
+        const wrap = el('div', 'hk-settings__item');
+        wrap.style.setProperty('--i', String(i));
+        if (node instanceof HTMLButtonElement) node.dataset.hkButton = s.id;
+        wrap.dataset.hkSetting = s.id;
+        // A level opens in the bar: the column steps aside.
+        if (s.type === 'submenu') node.addEventListener('click', () => setSettingsOpen(false));
+        node.addEventListener('click', () => emit('ui-press', { button: s.id }));
+        wrap.append(node);
+        return [wrap];
+      }),
+    );
+  }
+
   function paintLine(): void {
     const top = topLevel(stack);
     const level = top ? levels.get(top.id) : undefined;
@@ -416,20 +513,45 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
         isPhaseVisible(b.phase ?? 'experience', context.stage, context.tracking) &&
         !(b.hidden?.() ?? false),
     );
-    pinSlot.replaceChildren(
-      ...pinned.map((b) => {
-        const node = makeButton(tr(b.label), b.icon, tr(b.help), 'hk-button--pin');
-        node.dataset.hkButton = b.id;
-        if (b.pressed) node.setAttribute('aria-pressed', String(b.pressed()));
-        node.addEventListener('click', () => {
-          emit('ui-press', { button: b.id });
-          b.onPress();
-          paint();
-        });
-        return node;
-      }),
-    );
-    pinSlot.hidden = pinned.length === 0;
+    const pinnedNodes = pinned.map((b) => {
+      const node = makeButton(tr(b.label), b.icon, tr(b.help), 'hk-button--pin');
+      node.dataset.hkButton = b.id;
+      if (b.pressed) node.setAttribute('aria-pressed', String(b.pressed()));
+      node.addEventListener('click', () => {
+        emit('ui-press', { button: b.id });
+        b.onPress();
+        paint();
+      });
+      return node;
+    });
+
+    // The gear (UI-12): only its icon; its name is spoken and shown as the tooltip.
+    const settings = visibleSettings();
+    if (settings.length === 0 && settingsOpen) {
+      settingsOpen = false;
+      options.onDepthChange(captureDepth());
+    }
+    if (settings.length > 0) {
+      const gear = makeButton(
+        i18n.t('viewer.settings.label'),
+        '⚙',
+        i18n.t('viewer.settings.hint'),
+        'hk-button--pin hk-button--gear',
+      );
+      // The name stays as aria-label and tooltip; only the icon shows.
+      gear.querySelector('.hk-button__label')?.remove();
+      gear.dataset.hkButton = 'hk-settings';
+      gear.setAttribute('aria-expanded', String(settingsOpen));
+      gear.setAttribute('aria-controls', column.id);
+      gear.addEventListener('click', () => {
+        emit('ui-press', { button: 'hk-settings' });
+        setSettingsOpen(!settingsOpen);
+      });
+      pinnedNodes.push(gear);
+    }
+    pinSlot.replaceChildren(...pinnedNodes);
+    pinSlot.hidden = pinnedNodes.length === 0;
+    paintSettings();
 
     const showHint = activeHint !== undefined && !levelVisible && !lost;
     hintLine.hidden = !showHint;
@@ -452,7 +574,7 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       emit('ui-close', { level: id, depth: stack.length });
       level?.onClose?.();
     }
-    if (depthBefore !== stack.length) options.onDepthChange(stack.length);
+    if (depthBefore !== stack.length) options.onDepthChange(captureDepth());
     paint();
   }
 
@@ -483,6 +605,26 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
         if (i >= 0) pins.splice(i, 1);
         paint();
       };
+    },
+    settings: {
+      add(item) {
+        settingItems.push(item);
+        paint();
+        return () => {
+          const i = settingItems.indexOf(item);
+          if (i >= 0) settingItems.splice(i, 1);
+          paint();
+        };
+      },
+      open: () => setSettingsOpen(true),
+      close: () => setSettingsOpen(false),
+      isOpen: () => settingsOpen,
+      setHand(next) {
+        hand = next;
+        root.classList.toggle('hk-ui--left', hand === 'left');
+        paint();
+      },
+      hand: () => hand,
     },
     menu: {
       open(level) {
@@ -615,7 +757,7 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       window.removeEventListener('resize', onResize);
       if (noticeTimer) clearTimeout(noticeTimer);
       overlay.removeEventListener('beforexrselect', onBeforeSelect);
-      overlay.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      document.removeEventListener('pointerdown', onPointerDown, { capture: true });
       root.remove();
     },
   };

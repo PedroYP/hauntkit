@@ -1,8 +1,5 @@
 {
   "app.title.title": "Hola AR",
-  "app.settings.label": "Ajustes",
-  "app.settings.title": "Ajustes",
-  "app.settings.legend": "Elige qué cambiar.",
   "app.spin.label": "Girar",
   "app.colour.label": "Color",
   "app.colour.title": "Color",

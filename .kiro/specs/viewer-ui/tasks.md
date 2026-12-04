@@ -11,3 +11,5 @@
 - [x] 9. Phone session with recording; fix what the contact sheet shows (FN-010: root row width, edge arrow on the right edge, UI events in the log)
 - [x] 10. Pinned controls in the bar and the camera dimmer (8.1 to 8.4, UI-11, ADR-022): `ui/dimmer.ts`, `bar.pin`, manifest `dimmer`; P6; `stages.spec.ts`
 - [x] 11. Phone check of the dimmer: content bright, room darkened, frame rate unchanged (FN-028)
+- [x] 12. The settings gear and its column (UI-12, ADR-025): `bar.settings`, `ctx.ui.settings.add`, the dimmer as its first entry, Surfaces and "Mano izquierda" from the viewer; hello-ar's settings moved there; `layout.spec.ts`, `stages.spec.ts`
+- [ ] 13. Phone check of the gear: found without help, the column readable over the camera, the left hand

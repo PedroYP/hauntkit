@@ -197,9 +197,9 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
       () => (window as unknown as { __hkAnchorDeletes: number }).__hkAnchorDeletes,
     ),
   ).toBe(0);
-  await page.locator('[data-hk-button="hello-settings"]').click();
-  await page.locator('.hk-level .hk-button--submenu', { hasText: 'Surfaces' }).click();
-  await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
+  await page.locator('[data-hk-button="hk-settings"]').click();
+  await page.locator('[data-hk-button="hk-surfaces"]').click();
+  await expect(page.locator('.hk-level__path')).toHaveText('Surfaces');
   await expect(page.locator('.hk-chip:not([hidden])').first()).toBeVisible();
   expect((await state(page)).placed).toBe(true);
 
@@ -214,7 +214,7 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
     /Evaluating it again|Floor found: heights from it/,
   );
   await expect.poll(async () => (await surfaces(page)).floor.source).toMatch(/^(detected|depth)$/);
-  await expect(page.locator('.hk-level__path')).toHaveText('Settings › Surfaces');
+  await expect(page.locator('.hk-level__path')).toHaveText('Surfaces');
 
   // Find the floor again: the floor is chosen again from what the camera sees.
   const floorEventsBefore = await page.evaluate(
@@ -254,9 +254,9 @@ test('Relocate keeps surfaces and corrections; the Surfaces section reviews them
   for (const p of await planes(page)) expect(Number(p.key.slice(1))).toBeGreaterThan(maxKey);
   expect((await state(page)).placed).toBe(true);
 
-  // Leaving the section ends the review: no chips over the experience.
+  // Leaving the section (one level, opened from the gear) ends the review: no chips.
   await page.locator('.hk-level__back').click();
-  await page.locator('.hk-level__back').click();
+  await expect(page.locator('.hk-level')).toBeHidden();
   await expect(page.locator('.hk-chip:not([hidden])')).toHaveCount(0);
   const reviewEvents = await page.evaluate(() =>
     (window as unknown as Hk).__hk.events().filter((e) => e.type === 'surfaces-review'),
