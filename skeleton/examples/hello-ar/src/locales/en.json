@@ -16,5 +16,14 @@
   "app.occlusion.hint": "Still objects in front hide the cube (uses depth)",
   "app.mark.hazard.label": "Hazard",
   "app.mark.exit.label": "Exit",
-  "app.mark.note.label": "Note"
+  "app.mark.note.label": "Note",
+  "app.model.label": "Model",
+  "app.model.title": "Model",
+  "app.model.cube.label": "Cube",
+  "app.model.ghost.label": "Ghost",
+  "app.model.credit.legend": "Credits: {line}",
+  "app.model.cubeCredit.legend": "The cube is part of hello-ar (MIT)",
+  "app.model.loading.toast": "Loading the ghost…",
+  "app.model.ready.toast": "The ghost is ready",
+  "app.model.failed.toast": "Ghost unavailable; the cube stays"
 }

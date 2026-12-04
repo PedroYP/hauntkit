@@ -11,7 +11,7 @@ Each rule has:
 - **Verified by**: the test or measurement that checks it, with its status: **verified** (an automated test or a session we ran), **measured** (with the number) or **not verified**.
 - **Derby Dozen**: the heuristic of the Derby Dozen checklist the rule belongs to (Derby, Aros, Chaparro 2025, https://doi.org/10.3389/frvir.2025.1700915; the 11 categories of the 2022 checklist on p. 2, plus Privacy, added on p. 3). The evaluation in task 30 uses these categories.
 
-Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `PL-` marks, spaces and far placement (from task 9), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
+Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `PL-` marks, spaces and far placement (from task 9), `AS-` assets (from task 10), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
 
 To add a rule: give it the next free ID, a source, the code that enforces it and a test that verifies it. A rule without a verification is a proposal, not a rule; list it under [Planned](#planned).
 
@@ -52,6 +52,9 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | PL-01 | Far placement says how far and how sure, never behind a wall                                 | F1 to F3 in `places.test.ts`; `marks.spec.ts`        |
 | PL-02 | Marks come from the bar, at the reticle; undo is always there                                | M1; `marks.spec.ts`                                  |
 | PL-03 | A space comes back from the same two points, checked and with its error                      | A1 to A6; `marks.spec.ts`                            |
+| AS-01 | A model comes in at its real size, standing on its base, facing the person                   | AS3, AS4; `cli.test.ts`; `assets.spec.ts`            |
+| AS-02 | Every model says who made it and under what license                                          | AS5, AS7; `cli.test.ts`; `assets.spec.ts`            |
+| AS-03 | Models stay within a phone's budget, and detail follows their size on screen                 | AS1, AS2, AS6; `cli.test.ts`; `assets.spec.ts`       |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -340,6 +343,34 @@ Phone WebXR has no persistent anchors and hit-test reaches only a few metres. Th
 - **Enforced by:** `frameFromPoints`, `pairMatches`, `expectedErrorM` and `returnErrorM` in [`places/align.ts`](../packages/viewer/src/places/align.ts) (`ALIGN`); [`places/space-schema.ts`](../packages/viewer/src/places/space-schema.ts); `createSpacesModule` in [`places/spaces-module.ts`](../packages/viewer/src/places/spaces-module.ts).
 - **Verified by:** A1 (exact taps bring every point back, distances kept), A2 (round trip), A3 (mismatch threshold), A4 (minimum separation), A5 (error estimate), A6 (an accepted difference never lowers the estimate); `marks.spec.ts` (a space saved from two points with the generic wording and the surfaces recorded, the page reloaded, "it was on Floor", the ring shown, a pair off by more than 20 cm refused without "Use anyway", the same two points aimed again: the mark returns within 3 cm). **Verified** on desktop. On the phone (FN-029), a place saved from two door-frame corners on the floor came back in a new AR session with a 0 cm difference, and the person saw every mark they looked for in its place; the error at the marks is **not measured**.
 - **Derby Dozen:** User Interaction; Help & Documentation.
+
+## Assets (AS, task 10)
+
+Every model an app places comes with an `asset.json` file (ADR-024). The contract and its checks are in `packages/assets/src/` (pure: `schema.ts`, `check.ts`, `lod.ts`, `credits.ts`; browser: `loader.ts`); the Node side is the `hk` command in `tools/cli/`. Properties are in [`assets.test.ts`](../packages/assets/src/assets.test.ts) and [`cli.test.ts`](../tools/cli/src/cli.test.ts); the browser test is [`examples/hello-ar/e2e/assets.spec.ts`](../examples/hello-ar/e2e/assets.spec.ts).
+
+### AS-01 · A model comes in at its real size, standing on its base, facing the person
+
+- **Rule:** an asset declares its real size (`sizeM`) and uses glTF's axes: metres, +Y up, the front facing +Z, with the pivot at the centre of the base. Each GLB's bounds must match the declared size within 3 % per axis (at least 5 mm). The base must lie at y = 0 and its centre at x = z = 0, within 2 % of the size (at least 5 mm). A model exported Z-up, or in centimetres or millimetres, is named as such, with the fix. The loader never corrects a model at run time.
+- **Why:** glTF 2.0, section 3.4 (metres, +Y up, front facing +Z), and Scene Viewer's "1 unit = 1 meter" (sources.md, section 8). The 3 % tolerance is ADR-004's for drawn heights; the pivot tolerance is ours.
+- **Enforced by:** `checkScale` and `checkPivot` in [`check.ts`](../packages/assets/src/check.ts); `npm run hk -- assets validate`, the hook `validate-asset-on-save` and `npm run assets:check` in `verify` and CI.
+- **Verified by:** AS3 (scale per axis, Z-up, units) and AS4 (pivot); `cli.test.ts` (the ghost passes; turned Z-up, it is named Z-up with the fix); `assets.spec.ts` (the ghost's hem rests on the model's origin within 2 mm). **Verified** on desktop.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds; Consistency & Standards.
+
+### AS-02 · Every model says who made it and under what license
+
+- **Rule:** an asset needs an SPDX license and an author. CC BY licenses also need the source or the attribution text. Non-commercial and no-derivatives licenses get a warning, and a no-derivatives model cannot have simplified levels. Each loaded asset gives its credit line: the license's attribution text, or "title · author · license" with the source's host. An app shows it where the person chooses the model.
+- **Why:** ADR-008. CC BY requires attribution, and simplified levels are adapted material, which ND licenses forbid sharing.
+- **Enforced by:** `checkLicense` in [`check.ts`](../packages/assets/src/check.ts); `buildLevels` refuses ND licenses; `creditOf` and `creditLine` in [`credits.ts`](../packages/assets/src/credits.ts); hello-ar's Settings › Model.
+- **Verified by:** AS5 (license rules) and AS7 (credit line); `cli.test.ts` (no levels for CC-BY-ND-4.0); `assets.spec.ts` ("Credits: Ghost · HauntKit contributors · CC0-1.0"). **Verified** on desktop.
+- **Derby Dozen:** Help & Documentation.
+
+### AS-03 · Models stay within a phone's budget, and detail follows their size on screen
+
+- **Rule:** more than 100,000 triangles in any level, more than 15 MB in a file, or an extension the loader does not handle are errors. More than 50,000 triangles in the most detailed level, more than 10 MB, more than 10 materials, textures above 2048 px, or more than 10,000 triangles in a single level are warnings. Levels go from most to least detailed. Each says from what share of the view's height it shows, and the last one from 0. The loader turns the shares into distances for the camera's own field of view, with 15 % hysteresis. It loads the least detailed level first and shows it at once. Geometry is Meshopt-compressed (`hk assets lod`); KTX2 textures are refused until the Studio needs them (T13).
+- **Why:** Scene Viewer's model requirements (100,000 triangles recommended at most, 30,000 to 50,000 ideal, 10 materials, 2048 px, 10 MB recommended and 15 MB at most; sources.md, section 8). Engines switch detail by screen height (Unity's LOD Group). The 50,000 warning, the shares (0.25 and 0.08 by default) and the hysteresis are ours.
+- **Enforced by:** `checkBudget` in [`check.ts`](../packages/assets/src/check.ts); `levelDistances` in [`lod.ts`](../packages/assets/src/lod.ts); `loadAsset` in [`loader.ts`](../packages/assets/src/loader.ts); `buildLevels` in `tools/cli/src/assets.ts`.
+- **Verified by:** AS1 (order of levels), AS2 (distances give back their shares) and AS6 (budgets at their limits); `cli.test.ts` (three compressed levels, each lighter than the last); `assets.spec.ts` (three levels at the computed distances, the right level near, in between and far). **Verified** on desktop. Whether the switches are seen on the phone is **not verified** yet.
+- **Derby Dozen:** Device Maintainability; Feedback.
 
 ## Planned
 

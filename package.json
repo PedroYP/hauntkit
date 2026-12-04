@@ -25,9 +25,11 @@
     "check:refs": "node --disable-warning=ExperimentalWarning scripts/check-refs.ts",
     "logbook:check": "node --disable-warning=ExperimentalWarning scripts/logbook-check.ts",
     "i18n:check": "node --disable-warning=ExperimentalWarning scripts/i18n-check.ts",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check && npm run logbook:check",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check && npm run assets:check && npm run logbook:check",
     "milestone": "node --disable-warning=ExperimentalWarning scripts/milestone.ts",
-    "device:smoke": "node --disable-warning=ExperimentalWarning skeleton/tools/device-mcp/src/smoke.ts"
+    "device:smoke": "node --disable-warning=ExperimentalWarning skeleton/tools/device-mcp/src/smoke.ts",
+    "hk": "node --disable-warning=ExperimentalWarning skeleton/tools/cli/src/cli.ts",
+    "assets:check": "node --disable-warning=ExperimentalWarning skeleton/tools/cli/src/cli.ts assets validate"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

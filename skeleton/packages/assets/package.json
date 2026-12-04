@@ -1,0 +1,23 @@
+{
+  "name": "@hauntkit/assets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HauntKit assets: the asset.json contract, its checks, levels of detail by screen share, credits and the browser loader.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts",
+    "./asset.schema.json": "./asset.schema.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

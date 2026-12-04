@@ -175,3 +175,10 @@ Repository and report: https://github.com/Tencent-Hunyuan/Hunyuan3D-2 (read 2026
 
 - OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0: https://www.openstreetmap.org/copyright
 - OSM wiki, `emergency=assembly_point`: https://wiki.openstreetmap.org/wiki/Tag:emergency=assembly_point
+
+## 8. 3D assets
+
+- Khronos, glTF 2.0 specification, section 3.4 "Coordinate System and Units": https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html (read 2026-12-03). Right-handed, +Y up, the front of an asset faces +Z, linear distances in metres. **Applied:** the fixed `axes` of `asset.json` and the scale and pivot checks (AS-01, ADR-024).
+- Google ARCore, Scene Viewer, "File requirements for models": https://developers.google.com/ar/develop/scene-viewer (read 2026-12-03). Recommended at most 100,000 triangles, with 30,000 to 50,000 as the ideal range; 10 materials; textures up to 2048 × 2048; 10 MB recommended and 15 MB at most; "1 unit = 1 meter"; the front faces +Z. **Applied:** `ASSET_RULES` in `skeleton/packages/assets/src/check.ts` (AS-03).
+- Unity manual, LOD Group, "Transition (% Screen Size)": https://docs.unity.com/en-us/engine/current/manual/analysis/graphics-performance-profiling/lod/lod-group/class-lodgroup (read 2026-12-03). A level becomes active at a share of the screen height the object fills. **Applied:** each level's `screen` share and `levelDistances` in `lod.ts` (AS-03).
+- glTF Transform 4.5.1 (Don McCurdy), `simplify`, `meshopt`, `weld` and `getBounds`: https://gltf-transform.dev (read 2026-12-03 through Context7); meshoptimizer 1.3.0 (Arseny Kapoulkine), the simplifier and the Meshopt codec: https://meshoptimizer.org/. **Applied:** `hk assets lod` and the inspector in `skeleton/tools/cli/` (AS-03).

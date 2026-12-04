@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../../packages/assets/asset.schema.json",
+  "version": 1,
+  "id": "ghost",
+  "title": "Ghost",
+  "sizeM": {
+    "width": 0.221,
+    "height": 0.3,
+    "depth": 0.221
+  },
+  "axes": {
+    "units": "m",
+    "up": "+Y",
+    "forward": "+Z",
+    "pivot": "base-centre"
+  },
+  "levels": [
+    {
+      "file": "ghost-lod0.glb",
+      "triangles": 22816,
+      "screen": 0.25
+    },
+    {
+      "file": "ghost-lod1.glb",
+      "triangles": 5880,
+      "screen": 0.08
+    },
+    {
+      "file": "ghost-lod2.glb",
+      "triangles": 1654,
+      "screen": 0
+    }
+  ],
+  "provenance": {
+    "origin": "code",
+    "license": "CC0-1.0",
+    "author": "HauntKit contributors",
+    "notes": "Written by \"hk assets sample ghost\" (skeleton/tools/cli/src/ghost.ts)."
+  }
+}

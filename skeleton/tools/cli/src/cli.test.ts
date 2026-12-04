@@ -1,0 +1,98 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { parseAsset } from '@hauntkit/assets/contract';
+import { buildLevels, defaultScreens, findAssets, sampleGhost, validateAsset } from './assets.ts';
+import { boundsOf, GHOST, ghostBody, ghostEye } from './ghost.ts';
+import { gltfIO, inspectGlb } from './inspect.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
+const tmp = mkdtempSync(join(tmpdir(), 'hk-assets-'));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+describe('the sample ghost geometry', () => {
+  it('follows the contract by construction: base at y = 0, centred, 30 cm tall, normals out', () => {
+    const body = ghostBody();
+    const eyes = [ghostEye(-1), ghostEye(1)];
+    const { min, max } = boundsOf([body, ...eyes]);
+    expect(min[1]).toBeCloseTo(0, 6);
+    expect(max[1]).toBeCloseTo(GHOST.heightM, 6);
+    expect(Math.abs(min[0] + max[0])).toBeLessThan(1e-6);
+    expect(Math.abs(min[2] + max[2])).toBeLessThan(1e-3);
+    // Body normals point away from the axis (or up on the round top).
+    let inward = 0;
+    for (let i = 0; i < body.positions.length; i += 3) {
+      const [x = 0, y = 0, z = 0] = body.positions.subarray(i, i + 3);
+      const [nx = 0, ny = 0, nz = 0] = body.normals.subarray(i, i + 3);
+      const top = y > GHOST.heightM - GHOST.radiusM;
+      const d = top
+        ? nx * x + ny * (y - (GHOST.heightM - GHOST.radiusM)) + nz * z
+        : nx * x + nz * z;
+      if (d < 0) inward += 1;
+    }
+    expect(inward).toBe(0);
+    expect(body.indices.length / 3).toBe(GHOST.segments * (2 * GHOST.rings - 1));
+  });
+});
+
+describe('hk assets', () => {
+  it('writes the ghost with three levels that pass every check (3.1, 2.7)', async () => {
+    const dir = join(tmp, 'ghost');
+    const asset = await sampleGhost(dir, ROOT);
+    expect(asset.levels.map((l) => l.file)).toEqual([
+      'ghost-lod0.glb',
+      'ghost-lod1.glb',
+      'ghost-lod2.glb',
+    ]);
+    expect(asset.levels.map((l) => l.screen)).toEqual(defaultScreens(3));
+    const [l0, l1, l2] = asset.levels.map((l) => l.triangles);
+    expect(l1).toBeLessThan((l0 ?? 0) * 0.3);
+    expect(l2).toBeLessThan((l1 ?? 0) * 0.5);
+    const { problems } = await validateAsset(join(dir, 'asset.json'));
+    expect(problems).toEqual([]);
+    // Every level is Meshopt-compressed.
+    const s = await inspectGlb(join(dir, 'ghost-lod1.glb'));
+    expect(s.extensions).toContain('EXT_meshopt_compression');
+    expect(findAssets([tmp])).toEqual([join(dir, 'asset.json')]);
+  }, 60_000);
+
+  it('finds a model turned Z-up and a wrong declared count, with their fixes', async () => {
+    const dir = join(tmp, 'ghost');
+    const io = await gltfIO();
+    // Turn level 2 by +90° about X: the height now lies along z.
+    const doc = await io.read(join(dir, 'ghost-lod2.glb'));
+    const s = Math.SQRT1_2;
+    for (const node of doc.getRoot().listNodes()) node.setRotation([s, 0, 0, s]);
+    await io.write(join(dir, 'ghost-lod2.glb'), doc);
+    const path = join(dir, 'asset.json');
+    const json = JSON.parse(readFileSync(path, 'utf8')) as {
+      levels: { triangles: number }[];
+    };
+    const level1 = json.levels[1];
+    if (level1) level1.triangles += 1;
+    writeFileSync(path, JSON.stringify(json));
+    const { problems } = await validateAsset(path);
+    const codes = problems.map((p) => `${p.code}:${p.file}`);
+    expect(codes).toContain('z-up:ghost-lod2.glb');
+    expect(codes).toContain('triangles-declared:ghost-lod1.glb');
+    expect(problems.find((p) => p.code === 'z-up')?.message).toMatch(/−90° about X/);
+  }, 60_000);
+
+  it('refuses simplified levels for a no-derivatives license', async () => {
+    const dir = join(tmp, 'ghost');
+    const path = join(dir, 'asset.json');
+    const parsed = parseAsset(JSON.parse(readFileSync(path, 'utf8')));
+    if (!parsed.ok) throw new Error(parsed.issues.join('\n'));
+    const asset = {
+      ...parsed.asset,
+      provenance: {
+        ...parsed.asset.provenance,
+        license: 'CC-BY-ND-4.0',
+        sourceUrl: 'https://example.org/m',
+      },
+    };
+    writeFileSync(path, JSON.stringify(asset));
+    await expect(buildLevels(path)).rejects.toThrow(/forbids changed versions/);
+  });
+});

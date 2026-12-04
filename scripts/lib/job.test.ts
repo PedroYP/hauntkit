@@ -36,6 +36,7 @@ describe('job arguments', () => {
       'typecheck',
       'test',
       'i18n',
+      'assets',
       'refs',
       'logbook',
       'format-check',

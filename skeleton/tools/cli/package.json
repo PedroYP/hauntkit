@@ -1,0 +1,23 @@
+{
+  "name": "@hauntkit/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The hk command: validate assets against their asset.json, build levels of detail with Meshopt, write the contract's JSON Schema, and generate sample assets.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "hk": "src/cli.ts"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@hauntkit/assets": "*",
+    "meshoptimizer": "1.3.0",
+    "prettier": "3.10.1"
+  }
+}

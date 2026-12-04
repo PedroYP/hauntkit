@@ -32,6 +32,7 @@ export function verifySteps(opts: { fix: boolean; build: boolean; e2e: boolean }
     npm('typecheck', 'run', 'typecheck'),
     { name: 'test', script: 'node_modules/vitest/vitest.mjs', args: ['run', '--reporter=dot'] },
     npm('i18n', 'run', 'i18n:check'),
+    npm('assets', 'run', 'assets:check'),
     npm('refs', 'run', 'check:refs'),
     npm('logbook', 'run', 'logbook:check'),
     { name: 'format-check', script: prettier, args: ['--check', '.'] },

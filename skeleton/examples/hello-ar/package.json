@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@hauntkit/assets": "*",
     "@hauntkit/viewer": "*",
     "three": "0.187.0"
   }

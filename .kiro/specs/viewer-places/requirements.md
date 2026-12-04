@@ -19,7 +19,7 @@ Three generic abilities the proof apps need (ADR-005, ADR-007):
 
 ### 1. Far placement
 
-1.1 WHEN the manifest sets `placement.far` AND a floor is known AND hit-test gives no candidate AND the screen-centre ray points at least 3° below the horizon THE viewer SHALL offer a far candidate where the ray meets the floor, up to `placement.farMaxM` (default 60 m), unless the point lies, seen from the camera, behind a stable wall of at least 0.3 m² (indoors the ray meets a wall before the floor).
+1.1 WHEN the manifest sets `placement.far` AND a floor is known AND hit-test gives no candidate AND the screen-centre ray points at least 3° below the horizon THE viewer SHALL offer a far candidate where the ray meets the floor, up to `placement.farMaxM` (default 60 m), unless the point lies, seen from the camera, behind a stable wall of at least 0.3 m² (indoors the ray meets a wall before the floor), or, where depth is available, depth around the point is closer than it by more than max(0.5 m, 25 %) (a wall not yet found as a plane, FN-030).
 1.2 The far candidate SHALL carry its distance and its uncertainty from a 0.5° pitch error; the bar's line SHALL say "≈ 23 m ± 2 m".
 1.3 A far placement SHALL be anchored freely at the candidate (no hit to anchor to) and SHALL report the surface `floor` and `far: true`.
 

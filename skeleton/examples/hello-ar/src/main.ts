@@ -1,8 +1,10 @@
 /**
  * hello-ar: the smallest HauntKit app. A 10 cm cube whose faces are labelled
  * (+Z is "FRONT", facing the user) so scale and orientation can be checked,
- * plus a settings level that exercises every kind of bar item.
+ * plus a settings level that exercises every kind of bar item. Settings › Model
+ * swaps the cube for a ghost loaded from its asset.json (T10, ADR-024).
  */
+import { creditLine, loadAsset, type LoadedAsset } from '@hauntkit/assets';
 import {
   createARApp,
   createDepthModule,
@@ -13,6 +15,7 @@ import '@hauntkit/viewer/styles.css';
 import {
   BoxGeometry,
   CanvasTexture,
+  Group,
   Mesh,
   MeshStandardMaterial,
   SRGBColorSpace,
@@ -74,7 +77,24 @@ function labelledCube(): { mesh: Mesh; setFrontColour: (hex: string) => void } {
 }
 
 const cube = labelledCube();
-const settings = { spin: false, size: 1, colour: 'orange' };
+const MODELS = ['cube', 'ghost'] as const;
+type ModelId = (typeof MODELS)[number];
+const GHOST_URL = './models/ghost/asset.json';
+const settings: { spin: boolean; size: number; colour: string; model: ModelId } = {
+  spin: false,
+  size: 1,
+  colour: 'orange',
+  // `?model=ghost` starts with the ghost (5.2).
+  model: new URLSearchParams(location.search).get('model') === 'ghost' ? 'ghost' : 'cube',
+};
+/** What is placed: the cube or the ghost, both resting on their base at the group's origin. */
+const model = new Group();
+model.name = 'hello-model';
+model.add(cube.mesh);
+cube.mesh.position.y = CUBE_SIZE_M / 2; // pivot at the base: it rests on the surface
+let ghost: LoadedAsset | undefined;
+let lastLevel = -1;
+const levelAt = new Vector3();
 // Real things in front hide the cube when the phone gives depth (T08); without depth it does nothing.
 // hello-ar demonstrates occlusion, so it keeps depth even at the low quality tier.
 const depth = createDepthModule({ occlusion: true, lowTier: 'keep' });
@@ -89,10 +109,12 @@ const marks = createMarksModule({
 // The kit's default points ask for any fixed detail: hello-ar runs in any room.
 const space = createSpacesModule({ id: 'room', marks });
 const applySize = (): void => {
-  cube.mesh.scale.setScalar(settings.size);
-  cube.mesh.position.y = (CUBE_SIZE_M * settings.size) / 2; // pivot at the base: it rests on the surface
+  model.scale.setScalar(settings.size);
 };
 applySize();
+/** The shown model's real height, for the size slider's label. */
+const modelHeightM = (): number =>
+  settings.model === 'ghost' && ghost ? ghost.manifest.sizeM.height : CUBE_SIZE_M;
 
 await createARApp({
   manifest: {
@@ -106,7 +128,79 @@ await createARApp({
   strings: { en, es },
   modules: [depth, marks, space],
   build(ctx) {
-    ctx.content.add(cube.mesh);
+    ctx.content.add(model);
+    const show = (id: ModelId): void => {
+      settings.model = id;
+      model.clear();
+      model.add(id === 'ghost' && ghost ? ghost.object : cube.mesh);
+    };
+    // The ghost loads in the background; its least detailed level is enough to show it.
+    const startedMs = performance.now();
+    const ghostLoad = loadAsset(GHOST_URL).then(
+      (asset) => {
+        ghost = asset;
+        ctx.events.push('asset-loaded', {
+          id: asset.manifest.id,
+          firstMs: Math.round(performance.now() - startedMs),
+        });
+        void asset.ready.then((r) =>
+          ctx.events.push('asset-ready', {
+            id: asset.manifest.id,
+            ok: r.ok,
+            levels: asset.loaded(),
+            ms: Math.round(performance.now() - startedMs),
+            ...(r.ok ? {} : { reason: r.error.reason }),
+          }),
+        );
+        if (settings.model === 'ghost') show('ghost');
+        return asset;
+      },
+      (e: unknown) => {
+        ctx.events.push('asset-failed', { url: GHOST_URL, reason: String(e) });
+        if (settings.model === 'ghost') {
+          show('cube');
+          ctx.ui.notice('app.model.failed.toast');
+        }
+        return undefined;
+      },
+    );
+    // Nothing in silence: choosing the ghost before it arrives says so, and so does a failure.
+    const choose = (id: ModelId): void => {
+      if (id === 'cube' || ghost) {
+        show(id);
+        return;
+      }
+      settings.model = 'ghost';
+      ctx.ui.notice('app.model.loading.toast');
+      void ghostLoad.then((asset) => {
+        if (settings.model !== 'ghost') return;
+        if (asset) {
+          show('ghost');
+          ctx.ui.notice('app.model.ready.toast');
+        } else {
+          show('cube');
+          ctx.ui.notice('app.model.failed.toast');
+        }
+      });
+    };
+    const modelLevel = () => ({
+      id: 'hello-model',
+      title: 'app.model.title',
+      // The chosen model's credit (5.1): what its license asks to show.
+      legend: () =>
+        settings.model === 'ghost' && ghost
+          ? ctx.i18n.t('app.model.credit.legend', { line: creditLine(ghost.credit) })
+          : ctx.i18n.t('app.model.cubeCredit.legend'),
+      items: [
+        {
+          type: 'options' as const,
+          label: 'app.model.label',
+          value: () => settings.model,
+          choices: MODELS.map((m) => ({ value: m, label: `app.model.${m}.label` })),
+          onChoose: (value: string) => choose(value === 'ghost' ? 'ghost' : 'cube'),
+        },
+      ],
+    });
 
     const colourLevel = () => ({
       id: 'hello-colour',
@@ -147,6 +241,13 @@ await createARApp({
             },
             {
               type: 'submenu',
+              icon: '👻',
+              label: 'app.model.label',
+              valueLabel: () => ctx.i18n.t(`app.model.${settings.model}.label`),
+              level: modelLevel,
+            },
+            {
+              type: 'submenu',
               icon: '🎨',
               label: 'app.colour.label',
               valueLabel: () => ctx.i18n.t(`app.colour.${settings.colour}.label`),
@@ -159,7 +260,7 @@ await createARApp({
               max: 3,
               step: 0.25,
               value: () => settings.size,
-              format: (v) => `${Math.round(CUBE_SIZE_M * 100 * v)} cm`,
+              format: (v) => `${Math.round(modelHeightM() * 100 * v)} cm`,
               onInput: (v) => {
                 settings.size = v;
                 applySize();
@@ -180,14 +281,33 @@ await createARApp({
         }),
     });
 
-    // An arrow on the screen edge when the cube is out of view (UI-09).
+    // An arrow on the screen edge when the model is out of view (UI-09).
     const world = new Vector3();
     ctx.ui.edge.track('hello-cube', {
       label: 'app.cube.label',
-      position: () => cube.mesh.getWorldPosition(world),
+      position: () => (cube.mesh.parent ? cube.mesh.getWorldPosition(world) : undefined),
+    });
+    ctx.ui.edge.track('hello-ghost', {
+      label: 'app.model.ghost.label',
+      position: () =>
+        ghost && ghost.object.parent ? ghost.object.getWorldPosition(world) : undefined,
     });
   },
-  onFrame(_ctx, frame) {
-    if (settings.spin) cube.mesh.rotation.y += (frame.deltaMs / 1000) * 0.8;
+  onFrame(ctx, frame) {
+    if (settings.spin) model.rotation.y += (frame.deltaMs / 1000) * 0.8;
+    if (!ghost) return;
+    // The phone's own field of view sets the switching distances (3.2).
+    ghost.fitToCamera(ctx.camera);
+    const level = ghost.level();
+    if (ghost.object.parent && level !== lastLevel) {
+      lastLevel = level;
+      ctx.events.push('asset-level', {
+        id: ghost.manifest.id,
+        level,
+        distanceM:
+          Math.round(ctx.camera.position.distanceTo(ghost.object.getWorldPosition(levelAt)) * 100) /
+          100,
+      });
+    }
   },
 });

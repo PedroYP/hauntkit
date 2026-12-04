@@ -16,5 +16,14 @@
   "app.occlusion.hint": "Objetos quietos delante tapan el cubo",
   "app.mark.hazard.label": "Peligro",
   "app.mark.exit.label": "Salida",
-  "app.mark.note.label": "Nota"
+  "app.mark.note.label": "Nota",
+  "app.model.label": "Modelo",
+  "app.model.title": "Modelo",
+  "app.model.cube.label": "Cubo",
+  "app.model.ghost.label": "Fantasma",
+  "app.model.credit.legend": "Créditos: {line}",
+  "app.model.cubeCredit.legend": "El cubo es parte de hello-ar (MIT)",
+  "app.model.loading.toast": "Cargando el fantasma…",
+  "app.model.ready.toast": "El fantasma está listo",
+  "app.model.failed.toast": "Fantasma no disponible; queda el cubo"
 }

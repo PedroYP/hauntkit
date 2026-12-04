@@ -38,6 +38,14 @@ Hooks were created with Kiro's hook tool, so the files follow the current `versi
 
 Spec `viewer-core/` (requirements with EARS clauses, design with the module map, tasks with property IDs P1 to P8) drove the implementation; every property became a fast-check test.
 
+### Added in T10
+
+| Hook                     | Trigger                                        | Action                                                   | Why                                                                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `validate-asset-on-save` | PostFileSave, matcher `(^\|[\\/])asset\.json$` | command: `skeleton/tools/cli/src/cli.ts assets validate` | A model's `asset.json` is checked against its GLB files when it is saved: real size, pivot, license, triangle counts, budgets. The drawing pipeline and the `ar-guide` agent write these files (ADR-024) |
+
+Spec `assets/` (requirements, design with properties AS1 to AS7, tasks) drove the contract, the `hk` command and the loader. Context7 supplied the glTF Transform 4.5.1 API for simplification, Meshopt compression and bounds.
+
 ### Added in T03
 
 - Spec `viewer-ar/`: requirements for session, stages, placement, emulation and publishing; a sequence diagram in the design; properties P1 to P5 turned into fast-check tests over random sequences of taps, captures and outcomes.
