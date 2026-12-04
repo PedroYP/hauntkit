@@ -541,3 +541,27 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - Aimed through the door and along the flat, hit-test reached the floor plane up to 6.8 m away, so no far target was needed. The person's mark at 76 s was a near hit at 4.1 m.
 - **What this shows:** indoors, hit-test covers the floor in view, and far targets matter only outdoors, as ADR-007 plans for the beach waterline 20 to 40 m away. A far mark beyond hit-test on the phone is **not verified**. It moves to roadmap task 26, "Z-Day Drill: beach AR".
 - **Test design:** a step's text covers the bar's line for 8 s. A step that asks the person to wait for a line must leave that line visible.
+
+## FN-031 · The ghost on the phone: loaded in 88 ms, at its real size, with distances from the phone's own field of view
+
+- **Date:** 2026-12-03. **Device:** FN-001 phone, charging, on USB.
+- **Method:** guided test "Fantasma: carga y nivel de detalle", 100 s, on a concrete floor. Page served by the dev server over `adb reverse`, with a 720 × 1600 video and a page sample every second. The event log was read over the DevTools protocol after the test. Skin 44.4 to 55.6 °C, recorded (ADR-018).
+- **Label:** measured, unless marked.
+- **Loading (ADR-024):**
+  - The least detailed level showed 88 ms after the app started loading, and all three levels were in after 131 ms. Total size: 166 KB.
+  - Both times are over USB from the computer, not over a phone network: they show the loader's own cost, not a download.
+- **The ghost in the scene, verified on the phone (video, 20 to 98 s):**
+  - It stood on the floor at its real size, about 30 cm, with its face and eyes towards the person, and the wavy hem on the ground.
+  - The room's light estimate lit it: brighter under the ceiling light, darker when the notification shade dimmed the view at 50 s.
+  - Out of view, the edge arrow said "Fantasma" (72 and 76 s).
+  - Settings › Modelo offered "Cubo" and "Fantasma" (89 s).
+- **Levels of detail:**
+  - Read from the phone's own projection, the switching distances were 0.86 m (level 0 to 1) and 2.69 m (level 1 to 2). They match a vertical field of view of about 70°, against 1.04 and 3.25 m for the 60° assumed before AR. `fitToCamera` applied the phone's own view: **verified**.
+  - The camera stayed 1.3 to 2.1 m from the ghost for the whole test, so level 1 showed throughout, as the distances say.
+  - The person did not get closer than 1.3 m or farther than 2.1 m. The USB cable to the computer limits how far the person can walk. So switching between levels on the phone, and whether it is seen, is **not verified**.
+  - At placement the log shows level 0, then level 1 0.3 s later: the level before three.js's first update. That one frame was not seen in the video (**not verified** at frame level).
+- **Other:**
+  - The floor memory jumped 57 cm before placement, on this floor too (viewer-surfaces O3).
+  - The support check moved the ghost up 9 cm onto the floor that depth measured (TR-19), and announced it.
+  - Frame rate: 12 to 19 per second, frame p90 70 to 100 ms, at the low tier and 53 to 56 °C. That is the same range as the cube in FN-029 and FN-030 at the same heat. That the ghost costs no frames is **not verified**, because heat and tier confound it.
+- **Next:** a level-switch test with room to walk, over Wi-Fi debugging instead of the cable.

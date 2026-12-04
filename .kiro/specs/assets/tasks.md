@@ -8,4 +8,5 @@
 - [x] 6. hello-ar: the ghost generated and validated in `public/models/ghost/`; Settings › Model with its credit line; `?model=ghost`
 - [x] 7. e2e: the ghost loads and rests on the surface, three levels switch at the computed distances, the credit line shows, the cube stays the default
 - [x] 8. Design rules AS-01 to AS-03
-- [ ] 9. Phone session: load time, frame rate with the ghost, level switches while walking away
+- [x] 9. Phone session (FN-031): load time (88 ms first level, 131 ms all, over USB), the ghost at its real size facing the person, distances from the phone's own field of view (0.86 and 2.69 m)
+- [ ] 10. Phone: level switches while walking 0.5 to 4 m away, with room to walk (Wi-Fi debugging instead of the USB cable), and whether a switch is seen
