@@ -119,9 +119,21 @@ test('members move, and stand on the floor under the model on its table (CR-03)'
     if (kind !== 'none')
       await expect.poll(async () => (await crowd(page))?.members).toBeGreaterThan(0);
     await page.waitForTimeout(800);
-    const a = await page.screenshot({ clip: scene });
-    await page.waitForTimeout(600);
-    const b = await page.screenshot({ clip: scene });
+    // On a slow runner (CI) the viewer may change its quality tier, and with it the 3D
+    // view's pixel ratio, between two screenshots: such a pair is taken again.
+    const qualitySteps = () =>
+      page.evaluate(
+        () => (window as unknown as Hk).__hk.events().filter((e) => e.type === 'quality').length,
+      );
+    let a = Buffer.alloc(0);
+    let b = Buffer.alloc(0);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const before = await qualitySteps();
+      a = await page.screenshot({ clip: scene });
+      await page.waitForTimeout(600);
+      b = await page.screenshot({ clip: scene });
+      if ((await qualitySteps()) === before) break;
+    }
     // Without a crowd nothing in the scene moves: the difference comes from the members.
     if (kind === 'none') expect(a.equals(b), 'a still scene').toBe(true);
     else expect(a.equals(b), `${kind}: members move`).toBe(false);
