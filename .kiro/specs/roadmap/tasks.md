@@ -28,8 +28,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
 - [x] 11. Crowds: instancing, shader sway, VAT playback, formations
   - _Requirements: R4_
   - Spec: `viewer-crowds` (ADR-027, CR-01 to CR-03, FN-034). Not measured: the `medium` and `high` budgets on a phone.
-- [ ] 12. Instant drawing to 3D in the browser
+- [x] 12. Instant drawing to 3D in the browser
   - _Requirements: R6_
+  - Spec: `drawing` (ADR-028, DW-01 to DW-05, FN-035). Not seen on the phone: a crowd of a drawing (verified on desktop).
 - [ ] 13. Studio pipeline and view standard
   - _Requirements: R6_
   - Reduced scope (2026-12-04): the view standard and a visual hull from 2 to 4 views; no part-aware inflation.

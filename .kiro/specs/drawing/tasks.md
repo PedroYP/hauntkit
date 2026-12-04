@@ -6,4 +6,4 @@
 - [x] 4. Viewer: `links` in the manifest, on the start screen, keeping the language
 - [x] 5. hello-ar: `drawing.html` and `drawing-page.ts`; "Mi dibujo" in Settings › Modelo; a crowd of the drawing; `drawing.spec.ts`
 - [x] 6. ADR-028; DW-01 to DW-05
-- [ ] 7. Phone check: a real drawing photographed with the phone, the time to build, the model in AR, a crowd of it (FN-035)
+- [x] 7. Phone check: a real drawing photographed with the phone, the time to build (577 ms), the model in AR (FN-035). The back's colours fixed after it. Not seen on the phone: a crowd of the drawing.

@@ -13,7 +13,37 @@ export const TEXTURE = {
   bleedPasses: 6,
   /** Blur radius of the back, as a share of the longest side. */
   backBlur: 0.05,
+  /** A pixel this much darker than the brightest nearby (radius 3) is a line, not a fill. */
+  lineDarkness: 0.6,
+  /** Passes filling the lines with the colours around them (lines up to about 2 × this wide). */
+  lineFillPasses: 8,
 } as const;
+
+/** Pixels inside the drawing that are fills (1), not lines: lines are much darker than nearby. */
+function notLines(img: RgbaImage, inside: Uint8Array): Uint8Array {
+  const { width: w, height: h, data } = img;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i += 1)
+    lum[i] =
+      0.299 * (data[i * 4] ?? 0) + 0.587 * (data[i * 4 + 1] ?? 0) + 0.114 * (data[i * 4 + 2] ?? 0);
+  const out = new Uint8Array(w * h);
+  const r = 3;
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const i = y * w + x;
+      if (!inside[i]) continue;
+      let max = 0;
+      for (let dy = -r; dy <= r; dy += 1)
+        for (let dx = -r; dx <= r; dx += 1) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h && inside[yy * w + xx])
+            max = Math.max(max, lum[yy * w + xx] ?? 0);
+        }
+      out[i] = (lum[i] ?? 0) >= TEXTURE.lineDarkness * max ? 1 : 0;
+    }
+  return out;
+}
 
 /** Spreads colours from inside the mask to the pixels around it. */
 function bleed(img: RgbaImage, inside: Uint8Array, passes: number): void {
@@ -104,7 +134,12 @@ export function drawingAtlas(
       inside[y * fw + x] = mask[my * segWidth + mx] ?? 0;
     }
   bleed(front, inside, TEXTURE.bleedPasses);
-  const back = blur(front, Math.max(fw, fh) * TEXTURE.backBlur);
+  // The back: the fill colours without the lines. Blurred lines darken the colours they
+  // cross (FN-035: a yellow cat's back came out olive), so line pixels take their
+  // neighbours' fill before the blur.
+  const fills = { width: fw, height: fh, data: Uint8ClampedArray.from(front.data) };
+  bleed(fills, notLines(front, inside), TEXTURE.lineFillPasses);
+  const back = blur(fills, Math.max(fw, fh) * TEXTURE.backBlur);
   const data = new Uint8ClampedArray(fw * 2 * fh * 4);
   for (let y = 0; y < fh; y += 1) {
     data.set(front.data.subarray(y * fw * 4, (y + 1) * fw * 4), y * fw * 2 * 4);

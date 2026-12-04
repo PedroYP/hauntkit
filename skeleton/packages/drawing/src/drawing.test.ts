@@ -242,6 +242,27 @@ describe('DW-02 and DW-03: the model follows the asset contract', () => {
     expect(t.data[mid + 1] ?? 0).toBeGreaterThan((t.data[mid] ?? 0) + 60);
   });
 
+  it('the back keeps the fill colour, without the dark lines (FN-035)', () => {
+    // A yellow face with thick black lines across it, as in the phone test's cat.
+    const face = ellipse(128, 120, 90, 100);
+    const img = photo(256, 240, face, { fill: [230, 210, 60], outline: 3 });
+    for (let y = 60; y < 180; y += 1)
+      for (let x = 60; x < 196; x += 1)
+        if (face(x, y) && (y % 24 < 5 || x % 30 < 4))
+          img.data.set([25, 25, 30, 255], (y * 256 + x) * 4);
+    const t = drawingToModel(img, { heightM: 0.3 }).texture;
+    const half = t.width / 2;
+    const at = (x: number): number[] => {
+      const i = ((t.height >> 1) * t.width + x) * 4;
+      return [t.data[i] ?? 0, t.data[i + 1] ?? 0, t.data[i + 2] ?? 0];
+    };
+    // The middle of the back half: still yellow (red and green high, blue low).
+    const [r, g, b] = at(Math.round(half + half / 2));
+    expect(r).toBeGreaterThan(170);
+    expect(g).toBeGreaterThan(150);
+    expect(b).toBeLessThan(110);
+  });
+
   it('gives the same model for the same photo', () => {
     const img = photo(200, 220, ellipse(100, 110, 50, 80), { outline: 2 });
     const a = drawingToModel(img, { heightM: 1.7 });

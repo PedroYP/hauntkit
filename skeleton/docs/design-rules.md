@@ -464,10 +464,10 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 
 ### DW-04 · The colours are the person's drawing; the back keeps them without the face
 
-- **Rule:** the front shows the photo of the drawing, with its colours spread past the outline so no paper shows at the edges. The back shows the same photo blurred (5 % of its size), so it keeps the colours but not the eyes. The sides read the drawing 1.5 cells inside the outline. One atlas of at most 1024 × 512 px.
+- **Rule:** the front shows the photo of the drawing, with its colours spread past the outline so no paper shows at the edges. The back shows the same photo blurred (5 % of its size) after its lines take the fill colour around them, so it keeps the colours but not the eyes or the lines (FN-035). The sides read the drawing 1.5 cells inside the outline. One atlas of at most 1024 × 512 px.
 - **Why:** ADR-003 keeps the child's drawing recognisable: colours come from the drawing, never from a model's guess. A face on the back would be wrong for most figures. The numbers are ours (the first screenshots had paper-coloured stripes on the sides).
 - **Enforced by:** `drawingAtlas` and `blur` in [`drawing/src/texture.ts`](../packages/drawing/src/texture.ts); the UVs of `buildMesh`.
-- **Verified by:** `drawing.test.ts` (the front surface uses the left half of the atlas; the middle of the texture is the drawing's green). **Verified** on desktop.
+- **Verified by:** `drawing.test.ts` (the front surface uses the left half of the atlas; the middle of the texture is the drawing's green; a yellow face crossed by black lines keeps a yellow back). **Verified** on desktop. **Verified** on the phone: a child's cat recognisable from the front (FN-035); the back fix is **not verified** on the phone.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds.
 
 ### DW-05 · Every problem the person can fix is named, before AR

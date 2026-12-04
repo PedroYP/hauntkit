@@ -32,13 +32,13 @@ Option 3.
   - the outline is smoothed in 3 passes;
   - the declared height is exact, and lighter levels take the main level's width and depth;
   - the base's centre is at the origin, with the drawing facing +Z.
-- **Texture (DW-04):** one atlas, at most 512 px per half. The front is the photo, with its colours spread past the outline so no paper shows at the edges. The back is the photo blurred: colours kept, face lost. The wall reads its colour 1.5 cells inside the outline.
+- **Texture (DW-04):** one atlas, at most 512 px per half. The front is the photo, with its colours spread past the outline so no paper shows at the edges. The back is the photo blurred, after the lines take the fill colour around them: colours kept, face and lines lost (FN-035). The wall reads its colour 1.5 cells inside the outline.
 - **Problems named (DW-05):** no drawing, touches the photo's edge, too small, faint lines, an unreadable photo. Each comes with what to do.
 - **Where it runs:** the pure core in `@hauntkit/drawing/core` (browser and Node, no three.js), and three.js helpers in `@hauntkit/drawing`. hello-ar has a drawing page reached from the start screen (`links` in the manifest), before AR, because the camera app or the file picker would end an AR session.
 
 ## Consequences
 
-- A drawing becomes a model in about 0.3 s on desktop (measured with a 600 × 800 figure: 10,400 and 1,696 triangles). On the phone the time is **not verified** yet.
+- A drawing becomes a model in about 0.3 s on desktop (measured with a 600 × 800 figure: 10,400 and 1,696 triangles), and in 0.58 s on the team's phone (FN-035, measured: a child's cat at 1.72 m).
 - The same model makes a crowd: the lighter level with the code-written `shamble` loop, baked in the browser (ADR-027).
 - The model is a rounded "plush" version of the drawing, with no skeleton. The Studio (T13) adds more views (a visual hull), and Blender (T15) adds rigging.
 - Holes inside a drawing, such as the gap between an arm and the body, are filled when the outline closes around them.

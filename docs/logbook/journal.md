@@ -1104,3 +1104,15 @@ FN-032 records the tests.
 **Evidence:** verified on desktop. On the phone, **not verified** yet (drawing task 7, FN-035).
 
 **Next.** The phone check with a real drawing, then T13 (Studio, reduced).
+
+## 2026-12-04 · T12 · Phone check of the drawing
+
+**What happened.** The person photographed a child's drawing of a cat on the phone and set it at 1.72 m (FN-035).
+
+**Findings.** The phone rebuilt the model in 577 ms. The cat stood on the floor at life size, recognisable from the front, and held its place as the person walked around it. From behind it was olive, not yellow: the blur mixed the black lines into the fill. No crowd was made in this test.
+
+**What was done.** Before the blur, line pixels take the fill colour around them. A new test fails without the change. Drawing task 7 is done; the crowd of a drawing stays verified on desktop only.
+
+**Evidence:** FN-035 (measured and verified on the phone); `drawing.test.ts` (verified on desktop).
+
+**Next.** T13 (Studio, reduced).

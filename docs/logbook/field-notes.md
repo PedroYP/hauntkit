@@ -660,3 +660,18 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **Problem: a choice at the end of a long row jumped out of view.** "Ninguna", "Anillo que flota" and "Grupo que se mece" do not fit 323 px. The person swiped the row to reach "Grupo que se mece" and pressed it. The row jumped back to its start, so the chosen option was cut off at the right edge (about 78 s). Cause, **verified** by reading the code: every repaint of a level set its row's scroll to 0.
 - **"Ninguna" not pressed:** at 108 s the step asked for "Ninguna", and the group stayed to the end. The person says they forgot to press it, and that the button works. On desktop it works (`crowds.spec.ts`); on the phone it was not pressed (**not verified**).
 - **Done after this note:** a repaint of the same level keeps the row's scroll, and opening a level scrolls just enough to show the chosen option. `layout.spec.ts` checks both at 360 px.
+
+## FN-035 · A child's drawing of a cat became a 1.72 m model in 0.58 s on the phone
+
+- **Date:** 2026-12-04, midday. **Device:** FN-001 phone (Chrome 151, ARCore 1.57), on USB to a laptop. **Place:** a room with a wooden floor, in daylight.
+- **Method:** one guided test, "T12: tu dibujo en 3D y en AR". The person photographed their own drawing on the phone's drawing page, which is not recorded, then opened AR, which is recorded: 119 s of 720 × 1600 video and a page sample every second. Skin 53.1 to 56.2 °C, recorded and the test went on (ADR-018).
+- **Label:** measured, unless marked.
+- **The drawing:** a cat drawn with crayons and a black outline: a large yellow face with pink ears, a red nose, whiskers and a smile, on thin crossed legs.
+- **Building on the phone:** rebuilding the model from the kept photo took 577 ms (`drawing-loaded`): decoding, segmentation, both levels and the texture. No problem was named. The person set 1.72 m, and the model came out 0.70 m thick (round cross-sections, DW-02). Levels: 11,688 and 2,016 triangles.
+- **In AR (verified in the video):**
+  - The cat stood on the floor at life size and was recognisable from the front: face, colours, whiskers and outline as drawn.
+  - The person walked in front of it and around it, and the model held its place.
+  - Frame rate median 14.9 per second (11.8 to 19.5) at the `low` tier.
+- **Problem: the back was olive, not yellow.** Seen from behind (about 1:31 to 1:38) the cat was dark olive. Cause, **verified** by reading the code: the back is the photo blurred, and blurring mixed the black lines and whiskers into the yellow.
+- **Not seen:** no crowd was made. The samples show no "Multitud" level and no crowd at any time (**not verified** why). A system screenshot preview appeared at 46 s.
+- **Done after this note:** before the blur, line pixels (much darker than their neighbours) take the fill colour around them. A test with a yellow face crossed by thick black lines checks that the back stays yellow. It fails without the change.
