@@ -75,8 +75,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R4, R5_
 - [ ] 28. Dental models with clear licenses
   - _Requirements: R8_
-- [ ] 29. Plaque Attack, authored by the dentistry student
+- [x] 29. Plaque Attack, authored by the dentistry student
   - _Requirements: R5, R8_
+  - Demo scope (2026-12-04): built by Kiro on the team's brief, without changes in `skeleton/`; a procedural mouth instead of licensed dental models (task 28 stays open). Authoring with the `ar-guide` agent is not done.
 - [ ] 30. Design rules closure, UX synthesis and evaluation
   - _Requirements: R11, R12_
 - [ ] 31. Kiro Power and Kiro usage documentation

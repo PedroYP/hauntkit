@@ -1216,3 +1216,24 @@ FN-032 records the tests.
 - **The zone doubled back.** The zone card now says the zone goes at the end of the route.
 
 **Next.** A second recorded take with the drill, then Plaque Attack.
+
+## 2026-12-04 · T29 · Plaque Attack: brushing lessons, a plaque game and a tooth explorer on a giant mouth
+
+**What happened.** The team asked for the second proof app, simpler than Z-Day Drill but very visual and interactive, with English as the default language. It is in `apps/plaque-attack/` and changes nothing in `skeleton/`.
+
+**Decisions.**
+
+- **A mouth built from code.** No dental model with a clear licence exists in the repository (task 28), so `mouth.ts` builds 28 permanent teeth on two U-shaped arches, with pink gums and jaws that open on a hinge. Each crown takes its shape from its type: chisel incisors, pointed canines, two-cusp premolars and four-cusp molars. Crown sizes are rounded textbook values, scaled ten times, so the mouth is about 55 cm across.
+- **English by default.** The menu uses the `?lang=` link, then the stored choice, then English, and never the browser's language. The AR page always carries `?lang=`.
+- **Guide cards.** Each mode opens with a guide card, as in Z-Day Drill (ADR-031).
+
+**What was done.**
+
+- **Learn to brush.** A 3D toothbrush and glowing arrows show each motion on the mouth. Modified Bass has 8 steps: 45° to the gum line, short strokes, the sweep to the biting edge, moving on, the inner surfaces, the inner front teeth upright, the chewing surfaces, and 2 minutes twice a day. Fones has 5 steps: teeth closed, big circles, small circles inside, the chewing surfaces, and an adult's help. The bar has Back, Next and the switch between techniques.
+- **Plaque Attack game.** 12 purple plaque blobs with eyes sit near the gum line. Holding the centre circle on a blob for 0.9 s brushes it away, and the brush and an arrow show the stroke away from the gum. Sparkles burst when a blob goes. The game lasts 60 s, keeps a best time, and an edge arrow points to the nearest blob. The clock waits while tracking is lost.
+- **Meet your teeth.** Pointing at a tooth lights it and shows its name, its FDI number and its job. A toggle colours the teeth by type, with a key.
+- **The rest.** A menu with three cards, our own SVG drawings, and en/es strings.
+
+**Evidence:** typecheck, lint, the i18n check and the Vite build pass (verified). The look of the mouth and the brush in AR is **not verified**: the first phone run comes next.
+
+**Next.** A first phone run, then fixes.

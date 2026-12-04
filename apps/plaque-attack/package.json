@@ -1,0 +1,21 @@
+{
+  "name": "@hauntkit/plaque-attack",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plaque Attack: learn to brush (modified Bass and Fones) on a giant mouth in AR, chase plaque away, and meet your teeth.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hauntkit/viewer": "*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

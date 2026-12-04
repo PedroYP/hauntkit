@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c1114" />
+    <title>Plaque Attack</title>
+    <link rel="stylesheet" href="./src/guide.css" />
+    <style>
+      :root {
+        --ink: #f1f6f5;
+        --dim: #93a4a1;
+        --line: rgba(241, 246, 245, 0.12);
+        --mint: #3fd8c2;
+        --bg: #0c1114;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      .menu {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto;
+        box-sizing: border-box;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .menu__top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .menu__kicker {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--mint);
+      }
+      .menu__langs {
+        display: flex;
+        gap: 4px;
+      }
+      .menu__lang {
+        min-width: 44px;
+        min-height: 44px;
+        border: 0;
+        background: none;
+        color: var(--dim);
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .menu__lang[aria-pressed='true'] {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .menu__head {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .menu__title {
+        margin: 0;
+        font-size: 48px;
+        font-weight: 900;
+        line-height: 0.95;
+        letter-spacing: -0.03em;
+      }
+      .menu__lead {
+        margin: 0;
+        color: var(--dim);
+        font-size: 17px;
+      }
+      .menu__cards {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .menu__card {
+        display: grid;
+        grid-template-columns: 92px 1fr 20px;
+        gap: 14px;
+        align-items: center;
+        padding: 12px 16px 12px 10px;
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--tone);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.03);
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .menu__card:active {
+        background: rgba(255, 255, 255, 0.07);
+      }
+      .menu__card:focus-visible {
+        outline: 3px solid var(--tone);
+        outline-offset: 2px;
+      }
+      .menu__art {
+        width: 92px;
+        aspect-ratio: 4 / 3;
+        border-radius: 12px;
+        background: radial-gradient(
+          closest-side,
+          color-mix(in srgb, var(--tone) 26%, #121a1d),
+          #121a1d
+        );
+      }
+      .menu__words {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .menu__h {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      .menu__p {
+        margin: 0;
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .menu__go {
+        color: var(--tone);
+        font-size: 22px;
+        font-weight: 800;
+      }
+      .menu__best {
+        margin: 0;
+        font-size: 14px;
+      }
+      .menu__note {
+        margin: 0;
+        font-size: 14px;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <main id="menu" class="menu"></main>
+    <script type="module" src="./src/menu.ts"></script>
+  </body>
+</html>
