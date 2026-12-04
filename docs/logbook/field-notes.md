@@ -603,4 +603,9 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
 - **Landscape:**
   - The viewer has no orientation handling: it neither locks nor adapts.
   - During test 1's step that asked to turn the phone, the page stayed 392 × 872, portrait-primary. Whether the person turned the phone, and what Chrome does with an AR session when it is turned, are **not verified**.
-- **Videos kept** for the demo (`sessions/`, git-ignored): `2026-12-03T22-42-50-universidad-1-…` and `2026-12-03T22-53-26-universidad-2-…`.
+- **Test 3, the return** ("Universidad 3: volver al lugar guardado", 147.5 s, run later after a second launch):
+  - The session started in a dark corridor. Within 22 s the floor memory moved from −1.58 to −1.12 m. The floor by the door read "Mesa · 35 cm" (video 0:14).
+  - The person marked that surface as the floor and confirmed it at the second question ("Marcar igual"). Every height then counted from −0.84 m, and lower floor planes lost their names.
+  - The pair was tapped 0.87 m apart, against 1.02 m saved (−15 cm). "Casi coinciden" offered "Usar igual" first, and the person took it. The line said "Alineado: ±55 cm en la marca más lejana", which counts the difference (A6, FN-029).
+  - All five marks came back. The video shows "• Nota" (1:12), "🚪 Salida" (1:34) and "⚠ Peligro" by the bike rack (1:42). Whether each stood where it had been put is **not verified**: the person left before saying.
+- **Videos kept** for the demo (`sessions/`, git-ignored): `2026-12-03T22-42-50-universidad-1-…`, `2026-12-03T22-53-26-universidad-2-…` and `2026-12-03T23-27-43-universidad-3-…`.

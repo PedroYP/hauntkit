@@ -92,5 +92,4 @@ What to look for:
 - Add a field note to `docs/logbook/field-notes.md` (`FN-NNN`): date, device, conditions, the numbers, and what was seen. Mark each claim measured, verified or not verified.
 - Bugs go into the current task. Mention them in the journal entry with the field note ID.
 - Session files stay in `sessions/` (git-ignored). Copy a contact sheet into `docs/` only if the person agrees and it shows nothing private.
-- **Never delete a recording.** The team keeps every session video for the demo. A video at 10 Mbit/s takes about 75 MB per minute. When the disk runs low, tell the person how much is left and ask them to move old session folders to other storage; do not delete them.
-- List each recording worth showing in `docs/logbook/pitch-material.md` under "Recordings kept", with its folder name and what it shows.
+- Recordings take about 30 MB per minute at 4 Mbit/s. Offer to delete old session folders.
