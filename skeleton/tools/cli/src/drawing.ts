@@ -37,6 +37,8 @@ export interface DrawingBuild {
   author: string;
   license: string;
   sourceUrl?: string;
+  /** The credit text; for a CC BY drawing without a source, "<title>" by <author>. */
+  attribution?: string;
   motion?: Motion;
 }
 
@@ -46,6 +48,8 @@ export interface DrawingBuildResult {
   /** What each drawing showed that the person can fix (DW-05). */
   drawingProblems: string[];
   ms: number;
+  /** The model in memory, for renders and scores (T14). */
+  model: DrawingModel;
 }
 
 /** One level as a GLB document: positions, normals, UVs and the drawings as a PNG texture. */
@@ -122,6 +126,12 @@ export async function buildDrawingAsset(dir: string, b: DrawingBuild): Promise<D
     provenance: {
       ...base.provenance,
       ...(b.sourceUrl ? { sourceUrl: b.sourceUrl } : {}),
+      // The person's own drawing: credited as its title by its author unless told otherwise.
+      ...(b.attribution
+        ? { attribution: b.attribution }
+        : b.license.startsWith('CC-BY') && !b.sourceUrl
+          ? { attribution: `"${b.title}" by ${b.author}` }
+          : {}),
       notes: `Built by "hk drawing build" from ${have.join(', ')} (ADR-028, ADR-029).`,
     },
   };
@@ -149,5 +159,6 @@ export async function buildDrawingAsset(dir: string, b: DrawingBuild): Promise<D
     problems,
     drawingProblems: [...model.problems],
     ms: Math.round(performance.now() - started),
+    model,
   };
 }

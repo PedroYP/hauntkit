@@ -8,3 +8,4 @@
 - [x] 6. ADR-028; DW-01 to DW-05
 - [x] 7. Phone check: a real drawing photographed with the phone, the time to build (577 ms), the model in AR (FN-035). The back's colours fixed after it. Not seen on the phone: a crowd of the drawing.
 - [x] 8. T13 (reduced scope, ADR-029): `views.ts` (the view standard as data), `hull.ts` (fitted inflation, surface nets, a top view as a hull cut), `multiview.ts` (colours by facing view, one atlas), `hk drawing build` (PNG and JPEG with orientation, validated asset folder, optional crowd motion); `hull.test.ts`, `cli.test.ts`; DW-06
+- [x] 9. T14: `render.ts` (five views without a GPU, outline IoU), `studio.ts` (`interpretation.json` and `review.json` contracts, gates), `hk drawing studio` (asset, renders, `report.json`, `review.html`) and `hk drawing check`; the `asset-artist` agent, the `drawing-to-3d` skill and the `validate-studio-on-save` hook; DW-07. Tried on the FN-035 cat: front IoU 0.958

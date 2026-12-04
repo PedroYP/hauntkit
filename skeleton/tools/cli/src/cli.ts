@@ -11,6 +11,8 @@
  *   hk drawing build <dir> --front f.jpg [--side s.jpg] [--top t.jpg] [--back b.jpg]
  *        --height 1.7 [--depth 0.3] --id zombie --title Zombie --author name --license CC0-1.0
  *        [--source url] [--motion shamble]  drawings to a validated asset folder (T13)
+ *   hk drawing studio <folder> --out <asset dir> --author name --license CC0-1.0
+ *                                          interpretation.json to an asset, renders, scores and review.html (T14)
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +20,8 @@ import { parseArgs } from 'node:util';
 import { buildLevels, sampleGhost, validateCommand, writeSchema } from './assets.ts';
 import { bakeVat, MOTIONS } from './vat.ts';
 import { buildDrawingAsset } from './drawing.ts';
+import { runStudio } from './studio.ts';
+import { checkStudioFiles } from './studio-check.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 
@@ -29,7 +33,9 @@ const HELP = `Usage:
   hk assets vat <asset.json> --motion float|shamble [--level N] [--frames 24] [--fps 12] [--name x]
   hk drawing build <dir> --front f.jpg [--side s.jpg] [--top t.jpg] [--back b.jpg]
        --height 1.7 [--depth 0.3] --id zombie --title Zombie --author name --license CC0-1.0
-       [--source url] [--motion shamble]`;
+       [--source url] [--motion shamble]
+  hk drawing studio <folder> --out <asset dir> --author name --license CC0-1.0 [--height 1.7] [--motion shamble]
+  hk drawing check [paths...]`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -54,10 +60,43 @@ async function main(argv: string[]): Promise<number> {
       author: { type: 'string' },
       license: { type: 'string' },
       source: { type: 'string' },
+      attribution: { type: 'string' },
+      out: { type: 'string' },
       help: { type: 'boolean' },
     },
   });
   const [group, command, ...rest] = positionals;
+  if (group === 'drawing' && command === 'check') return checkStudioFiles(rest);
+  if (group === 'drawing' && command === 'studio') {
+    const folder = rest[0];
+    const out = values.out;
+    const motion =
+      values.motion === undefined ? undefined : MOTIONS.find((m) => m === values.motion);
+    if (
+      !folder ||
+      !out ||
+      !values.author ||
+      !values.license ||
+      (values.motion !== undefined && !motion)
+    ) {
+      console.log(HELP);
+      return 2;
+    }
+    const r = await runStudio(folder, {
+      out,
+      author: values.author,
+      license: values.license,
+      ...(values.source ? { sourceUrl: values.source } : {}),
+      ...(values.attribution ? { attribution: values.attribution } : {}),
+      ...(values.height ? { heightM: Number(values.height) } : {}),
+      ...(motion ? { motion } : {}),
+    });
+    console.log(`iou: ${JSON.stringify(r.iou)}`);
+    for (const p of [...r.problems, ...r.build.problems])
+      console.log(`   ${p.severity.padEnd(7)} ${p.file}: ${p.message}`);
+    console.log(`review page: ${folder}/review.html`);
+    return [...r.problems, ...r.build.problems].some((p) => p.severity === 'error') ? 1 : 0;
+  }
   if (group === 'drawing' && command === 'build') {
     const dir = rest[0];
     const heightM = Number(values.height);
@@ -93,6 +132,7 @@ async function main(argv: string[]): Promise<number> {
       author: values.author,
       license: values.license,
       ...(values.source ? { sourceUrl: values.source } : {}),
+      ...(values.attribution ? { attribution: values.attribution } : {}),
       ...(motion ? { motion } : {}),
     });
     for (const p of r.drawingProblems) console.log(`drawing: ${p}`);

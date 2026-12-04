@@ -31,6 +31,8 @@ export interface ViewPhotos {
 export interface MultiviewModel extends DrawingModel {
   /** The problems of each view, by view. */
   readonly viewProblems: Readonly<Partial<Record<ViewKind, readonly DrawingProblem[]>>>;
+  /** Where each drawing was found, for scoring the model's outlines against them. */
+  readonly views: Readonly<Partial<Record<ViewKind, Segmentation>>>;
 }
 
 /** Bilinear resize to exactly w × h. */
@@ -177,6 +179,7 @@ export function drawingFromViews(
     problems: problems.length > 0 ? problems : ['no-drawing'],
     sizeM: { width: 0, height: 0, depth: 0 },
     viewProblems,
+    views: segs,
   };
   if (
     !front ||
@@ -353,5 +356,6 @@ export function drawingFromViews(
     problems,
     sizeM: main?.sizeM ?? { width: 0, height: 0, depth: 0 },
     viewProblems,
+    views: segs,
   };
 }

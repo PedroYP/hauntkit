@@ -67,6 +67,7 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | DW-04 | The colours are the person's drawing; the back keeps them without the face                   | `drawing.test.ts`                                    |
 | DW-05 | Every problem the person can fix is named, before AR                                         | `drawing.test.ts`; `drawing.spec.ts`                 |
 | DW-06 | More drawings make the shape truer, each asked with its reason; the result is an asset       | `hull.test.ts`; `cli.test.ts`                        |
+| DW-07 | Kiro interprets and reviews; outline scores and a person decide                              | `studio.test.ts`; `cli.test.ts`                      |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -486,6 +487,14 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 - **Enforced by:** `VIEW_STANDARD`, `nextView`, `sizesToAsk` in [`drawing/src/views.ts`](../packages/drawing/src/views.ts); `hullField` and `surfaceNets` in [`drawing/src/hull.ts`](../packages/drawing/src/hull.ts); `drawingFromViews` in `multiview.ts`; `buildDrawingAsset` in `tools/cli/src/drawing.ts`.
 - **Verified by:** `hull.test.ts` (a front circle and a side circle give a sphere within 6 % of its volume; the side sets the thickness; a top view cuts it; closed meshes for random ellipses; the view standard's limits); `drawing.test.ts` (width from the front, depth from the side, the contract's checks); `cli.test.ts` (a front and a side PNG become a validated asset with a `shamble` loop; one view without a thickness is refused; a phone's orientation tag is applied). **Verified** on desktop.
 - **Derby Dozen:** Device Maintainability; Help & Documentation.
+
+### DW-07 · Kiro interprets and reviews; outline scores and a person decide
+
+- **Rule:** in the Studio, Kiro's `asset-artist` agent reads the drawings and writes `interpretation.json`: the subject's class, which file is which view, a suggested height with its reason, flat parts, and the next drawing worth asking for. The Studio renders the model from the front, the side, the back, the top and three-quarters, without a GPU. It scores each view's outline against its drawing (intersection over union). The agent writes `review.json`: findings per view and a verdict. A view below 0.85 is an error and below 0.92 a warning. A verdict of "looks right" cannot list an error. Only the person approves, after the review page, and an approval cannot pass a failing score. Both files are checked by their schemas on save.
+- **Why:** ADR-003. Language models see and judge well but cannot be checked on geometry. So geometry comes from deterministic code, judgement from Kiro, and the decision from a deterministic gate and a person. The thresholds are ours.
+- **Enforced by:** `interpretationSchema`, `reviewSchema`, `studioProblems` in [`drawing/src/studio.ts`](../packages/drawing/src/studio.ts); `renderView`, `silhouetteIoU` in `render.ts`; `runStudio` and `checkStudioFiles` in `tools/cli/src/`; the `asset-artist` agent; the `validate-studio-on-save` hook.
+- **Verified by:** `studio.test.ts` (outlines at IoU > 0.9 for a front and a side; another drawing scores below 0.85; the gates; the schema); `cli.test.ts` (a Studio folder gives the asset, five renders, `report.json` and a page "Not approved yet"; an approval past a failing score is refused). **Verified** on desktop, and on a real drawing: the child's cat from FN-035 scored 0.958 on the front.
+- **Derby Dozen:** Help & Documentation; Feedback.
 
 ## Planned
 

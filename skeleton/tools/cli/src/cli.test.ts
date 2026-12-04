@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { gltfIO, inspectGlb } from './inspect.ts';
 import { MOTIONS, moveVertex } from './vat.ts';
 import { buildDrawingAsset } from './drawing.ts';
 import { encodePng, orient } from './image-io.ts';
+import { runStudio } from './studio.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 const tmp = mkdtempSync(join(tmpdir(), 'hk-assets-'));
@@ -121,6 +122,64 @@ describe('hk assets', () => {
         license: 'CC0-1.0',
       }),
     ).rejects.toThrow(/thickness/);
+  }, 60_000);
+
+  it('runs a Studio folder: asset, renders, scores, report and review page (T14)', async () => {
+    const folder = join(tmp, 'studio-zombie');
+    mkdirSync(folder, { recursive: true });
+    const draw = (name: string, inside: (x: number, y: number) => boolean): void => {
+      const w = 300;
+      const h = 400;
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y += 1)
+        for (let x = 0; x < w; x += 1) {
+          const p = 236 - (30 * x) / w;
+          data.set(inside(x, y) ? [90, 170, 80, 255] : [p, p, p, 255], (y * w + x) * 4);
+        }
+      writeFileSync(join(folder, name), encodePng({ width: w, height: h, data }));
+    };
+    draw('front.png', (x, y) => ((x - 150) / 70) ** 2 + ((y - 200) / 170) ** 2 <= 1);
+    draw('side.png', (x, y) => ((x - 150) / 35) ** 2 + ((y - 200) / 170) ** 2 <= 1);
+    // What the asset-artist agent writes after reading the drawings.
+    writeFileSync(
+      join(folder, 'interpretation.json'),
+      JSON.stringify({
+        version: 1,
+        subject: 'humanoid',
+        title: 'Test zombie',
+        views: { front: 'front.png', side: 'side.png' },
+        height: { suggestedM: 1.7, reason: 'As tall as an adult.' },
+        sideFacesRight: true,
+      }),
+    );
+    const out = join(tmp, 'studio-asset');
+    const r = await runStudio(folder, { out, author: 'Test', license: 'CC0-1.0' });
+    expect(r.iou.front ?? 0).toBeGreaterThan(0.9);
+    expect(r.iou.side ?? 0).toBeGreaterThan(0.9);
+    expect(r.problems.filter((p) => p.severity === 'error')).toEqual([]);
+    for (const v of ['front', 'side', 'back', 'top', 'three-quarter'])
+      expect(existsSync(join(folder, 'renders', `${v}.png`))).toBe(true);
+    const report = JSON.parse(readFileSync(join(folder, 'report.json'), 'utf8')) as {
+      asset: string;
+      iou: unknown;
+    };
+    expect(report.iou).toEqual(r.iou);
+    expect(existsSync(join(folder, report.asset))).toBe(true);
+    const page = readFileSync(join(folder, 'review.html'), 'utf8');
+    expect(page).toContain('Not approved yet');
+    expect(page).toContain('renders/three-quarter.png');
+    // A review that approves while a gate fails is refused.
+    writeFileSync(
+      join(folder, 'review.json'),
+      JSON.stringify({
+        version: 1,
+        iou: { front: 0.5 },
+        findings: [{ severity: 'error', text: 'The arms are missing.' }],
+        verdict: 'looks-right',
+      }),
+    );
+    const again = await runStudio(folder, { out, author: 'Test', license: 'CC0-1.0' });
+    expect(again.problems.map((p) => p.file)).toContain('review.json');
   }, 60_000);
 
   it('reads the orientation a phone wrote into a photo', () => {

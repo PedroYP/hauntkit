@@ -34,8 +34,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
 - [x] 13. Studio pipeline and view standard
   - _Requirements: R6_
   - Reduced scope (2026-12-04): the view standard and a visual hull from 2 to 4 views; no part-aware inflation. Done as fitted inflation (ADR-029, DW-06), with `hk drawing build`.
-- [ ] 14. Kiro vision tasks, asset-artist agent and Studio page
+- [x] 14. Kiro vision tasks, asset-artist agent and Studio page
   - _Requirements: R6_
+  - DW-07; `hk drawing studio` writes `review.html`; the `asset-artist` agent, the `drawing-to-3d` skill, the `validate-studio-on-save` hook.
 - [ ] 15. Headless Blender scripts (and optional Blender MCP)
   - _Requirements: R6_
 - [ ] 16. Local GPU shape provider

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check Studio files on save",
+      "trigger": "PostFileSave",
+      "description": "When interpretation.json or review.json is saved in a Studio folder, checks it against its contract and the deterministic gates (DW-07): views, height, verdict, and that no approval passes a failing outline score.",
+      "matcher": "(^|[\\\\/])(interpretation|review)\\.json$",
+      "action": {
+        "type": "command",
+        "command": "node --disable-warning=ExperimentalWarning skeleton/tools/cli/src/cli.ts drawing check",
+        "timeout": 60
+      }
+    }
+  ]
+}

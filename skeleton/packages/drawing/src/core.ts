@@ -26,3 +26,15 @@ export {
   VIEWS_MAX,
 } from './views.ts';
 export type { Subject, ViewGain, ViewKind, ViewStep } from './views.ts';
+export { renderView, silhouette, silhouetteIoU } from './render.ts';
+export type { RenderView } from './render.ts';
+export {
+  findingSchema,
+  interpretationJsonSchema,
+  interpretationSchema,
+  reviewJsonSchema,
+  reviewSchema,
+  STUDIO,
+  studioProblems,
+} from './studio.ts';
+export type { Interpretation, Review, StudioProblem } from './studio.ts';

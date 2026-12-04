@@ -40,6 +40,14 @@ A photo of a drawing on paper becomes a rounded 3D model at the real size the pe
 4.3 Each face SHALL take its colours from the view it faces.
 4.4 `hk drawing build` SHALL write a validated asset folder from PNG or JPEG photos (with the camera's orientation applied), require the thickness with one view, refuse an unacceptable license before writing, and bake a crowd motion when asked.
 
+### 5. Kiro in the Studio (Task 14; ADR-003)
+
+5.1 THE `asset-artist` agent SHALL read the drawings and write `interpretation.json`; it SHALL never invent views or geometry, and it SHALL ask for at most one more drawing at a time with its reason.
+5.2 THE Studio SHALL render five views without a GPU and score each view's outline against its drawing.
+5.3 `review.json` SHALL hold Kiro's findings and verdict; a verdict "looks-right" SHALL NOT list an error; only a person SHALL approve, and an approval SHALL NOT pass a failing score.
+5.4 THE Studio SHALL write `review.html`, the page the person opens: drawings, renders, scores, checks, Kiro's review and the next drawing.
+5.5 Both files SHALL be checked against their schemas when saved.
+
 ## Correctness properties
 
 - DW1 Segmentation: IoU ≥ 0.9 for random ellipses, outlined or filled, under a shadow; a stray mark is left out.
@@ -47,6 +55,7 @@ A photo of a drawing on paper becomes a rounded 3D model at the real size the pe
 - DW3 Contract: `checkScale` and `checkPivot` find nothing for every level; the height (and the thickness, when given) is exact.
 - DW4 Thickness follows width: a body 20 cells wide is more than 3 times thicker than an arm 4 cells wide, and the arm's height is about half its width.
 - DW5 Determinism.
+- DW7 Studio: a model's outlines match their drawings at IoU > 0.9; a different drawing scores below 0.85; the gates refuse a looks-right verdict with an error and an approval past a failing score.
 - DW6 Views: a front circle and a side circle give a sphere within 6 % of its volume (the plain hull gives +27 %); the side sets the thickness; a top view lowers the volume; meshes are closed.
 
 ## Non-goals for T12

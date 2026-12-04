@@ -60,7 +60,7 @@ Spec `assets/` (requirements, design with properties AS1 to AS7, tasks) drove th
 
 ## Not yet used (planned)
 
-Custom agents (`ar-guide`, `asset-artist`), authoring skills (`new-ar-app`, `model-import`, `drawing-to-3d`, `geo-scenario`, `ar-ux-review`), the optional Blender MCP server and a Power. The device skill, the device and Context7 MCP servers and the milestone Stop hook arrived in T04 (below).
+The custom agent `ar-guide`, authoring skills (`new-ar-app`, `model-import`, `geo-scenario`, `ar-ux-review`), the optional Blender MCP server and a Power. The device skill, the device and Context7 MCP servers and the milestone Stop hook arrived in T04 (below).
 
 ### Added in T04
 
@@ -92,3 +92,14 @@ The hook scripts and the MCP server run on Node's built-in TypeScript support. N
 - Kiro's documentation agent (`introspect`) answered where `.kiroignore` must live and how `autoApprove` matches tool names, with the doc URLs. Its answer showed that the person's copy of `.kiroignore` sat in `.kiro/`, where it covers only that folder, and that the Context7 approval entry named an old tool. The agent may not write either file (https://kiro.dev/docs/permissions), so it fixed the examples and asked the person. After the person moved `.kiroignore` to the root and listed it in "Agent Ignore Files", the agent's attempt to read a file under `node_modules/` was blocked, with `.kiroignore` named as the source (verified). Both files are now in the repository.
 - With PowerShell 7 and Kiro's shell integration turned on by the person, the agent's terminal reported real exit codes and finished waits before returning (FN-015). Long runs still go through `scripts/job.ts`.
 - The device MCP server's `record_start` gained a stills mode for guided tests, so the agent can watch a test without the phone running its video encoder.
+
+### Added in T12 to T14
+
+| Feature             | File                                       | Why                                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Custom agent        | `.kiro/agents/asset-artist.md`             | Reads the person's drawings (vision), writes `interpretation.json`, runs the Studio, reviews the renders against the drawings in `review.json`, and asks the person to approve. It loads ADR-003, ADR-004, ADR-029 and the contracts as resources. It never invents views, and it never approves on its own (DW-07). |
+| Skill               | `.kiro/skills/drawing-to-3d/SKILL.md`      | Both paths, the instant browser page and the Studio, for a non-technical person: how to draw, which drawings to ask for and why, crowd motions, licenses and limits. Invoked as `/drawing-to-3d`.                                                                                                                    |
+| Hook (PostFileSave) | `.kiro/hooks/validate-studio-on-save.json` | Checks `interpretation.json` and `review.json` against their schemas and gates on every save, so neither a malformed interpretation nor an approval past a failing outline score lands.                                                                                                                              |
+| Documentation agent | `introspect`                               | Answered the current format of IDE agents (`.kiro/agents/*.md` with YAML frontmatter, `resources` with `skill://`, no `hooks` field in the IDE), with kiro.dev URLs, before the agent was written.                                                                                                                   |
+
+The agent's flow was tried on a real drawing: the child's cat from FN-035. The agent wrote the interpretation and the Studio built the asset. The front outline scored 0.958, and the review listed a warning for the streaked sides, with the side drawing that would fix them.

@@ -1136,3 +1136,23 @@ FN-032 records the tests.
 **Evidence:** verified on desktop. The command has no phone part; the Studio page is T14.
 
 **Next.** T14 (Kiro vision tasks, the asset-artist agent, the Studio page).
+
+## 2026-12-04 · T14 · Kiro in the Studio: the asset-artist agent, renders, outline scores and the review page
+
+**What happened.** ADR-003 gives Kiro two jobs in the Studio: interpret the drawings and review the renders. T14 builds both, and keeps the decision with deterministic gates and a person.
+
+**Decisions.** Rule DW-07. No new ADR: this implements ADR-003. Before writing the agent, Kiro's documentation agent gave the current IDE agent format.
+
+**What was done.**
+
+- `render.ts`: five views without a GPU (a rasteriser with texture and light), and each view's outline scored against its drawing.
+- `studio.ts`: the `interpretation.json` and `review.json` contracts and the gates. A view below 0.85 is an error, "looks right" cannot list an error, and an approval cannot pass a failing score.
+- `hk drawing studio` builds the asset, renders, scores and writes `report.json` and `review.html`. `hk drawing check` checks the files, and the `validate-studio-on-save` hook runs it on save.
+- The `asset-artist` agent, the `drawing-to-3d` skill, and attribution for CC BY drawings ("<title>" by <author>).
+- Tests: 3 in `studio.test.ts`, 1 more in `cli.test.ts`.
+
+**Tried on a real drawing.** The child's cat from FN-035, copied from the phone's storage (it stays outside git). Interpreted as a humanoid, 1.54 m. Built in 631 ms with 11,696 and 2,020 triangles; front outline 0.958. The review warned that with one drawing the sides and the top stretch the front's colours, and asked for a side drawing.
+
+**Evidence:** verified on desktop, and on a real drawing (measured: IoU 0.958).
+
+**Next.** T15 (headless Blender scripts).
