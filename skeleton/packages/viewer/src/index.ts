@@ -98,6 +98,8 @@ export type {
 export { edgePlacement, isOnScreen } from './ui/edge.ts';
 export type { EdgeInput, EdgePlacement, Insets } from './ui/edge.ts';
 export type { EdgeTarget } from './ui/edge-indicators.ts';
+export { barLayout, rotateTo, screenShape } from './ui/orientation.ts';
+export type { BarLayout, OrientationOption, ScreenShape } from './ui/orientation.ts';
 export { backLevel, breadcrumbs, closeLevel, openLevel } from './ui/level-stack.ts';
 export type { LevelEntry, LevelStack } from './ui/level-stack.ts';
 export { isPhaseVisible } from './ui/phase.ts';

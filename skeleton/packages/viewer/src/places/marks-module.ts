@@ -218,11 +218,6 @@ export function createMarksModule(options: MarksModuleOptions): MarksModule {
       ctx = c;
       c.scene.add(root);
       chips = createSurfaceChips(c.overlay);
-      const dock = c.overlay.querySelector('.hk-dock');
-      if (dock)
-        new ResizeObserver(() =>
-          chips?.setBottomInset(dock.getBoundingClientRect().height || 120),
-        ).observe(dock);
       c.ui.button({
         id: LEVEL_ID,
         icon: '📍',
@@ -266,6 +261,8 @@ export function createMarksModule(options: MarksModuleOptions): MarksModule {
           g.scale.setScalar(m.far ? Math.max(1, Math.hypot(w[0] - cam.x, w[2] - cam.z) / 1.5) : 1);
       }
       items.sort((a, b) => a.d - b.d);
+      // Labels keep out of the bar, at the bottom or on a side (UI-09, UI-13).
+      chips.setInsets(c.ui.insets());
       chips.update(c.camera, items.slice(0, MAX_LABELS), c.stage() !== 'intro');
     },
     onSessionEnd() {

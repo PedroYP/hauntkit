@@ -63,6 +63,12 @@ export const manifestSchema = z
         }),
       ])
       .default({ steps: [0.35, 0.65] }),
+    /**
+     * How the phone is held (UI-13, ADR-026). Chrome keeps the orientation an AR session
+     * starts in, so with `portrait` or `landscape` the start screen asks the person to turn
+     * the phone first. `any` follows the phone. In landscape the bar is a side column.
+     */
+    orientation: z.enum(['portrait', 'landscape', 'any']).default('portrait'),
   })
   .superRefine((m, ctx) => {
     const both = m.capabilities.required.filter((c) => m.capabilities.optional.includes(c));

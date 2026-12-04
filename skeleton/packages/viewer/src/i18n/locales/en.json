@@ -152,5 +152,10 @@
   "viewer.settings.hint": "Viewer and app options",
   "viewer.dim.setting.label": "Dim: {pct} %",
   "viewer.hand.label": "Left hand",
-  "viewer.hand.hint": "Moves settings to the left corner"
+  "viewer.hand.hint": "Moves settings to the left corner",
+  "viewer.rotate.portrait.legend": "Turn the phone upright to start.",
+  "viewer.rotate.landscape.legend": "Turn the phone sideways to start.",
+  "viewer.rotate.locked.legend": "Not turning? Switch on auto-rotate.",
+  "viewer.rotate.portrait.hint": "Turn the phone upright",
+  "viewer.rotate.landscape.hint": "Turn the phone sideways"
 }

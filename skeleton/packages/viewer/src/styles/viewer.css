@@ -67,6 +67,9 @@ body[data-platform='emulated'] .hk-overlay {
   padding: 24px 20px calc(28px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, transparent 0%, var(--hk-background) 55%);
   box-sizing: border-box;
+  /* A landscape phone is about 360 px tall: the screen scrolls rather than cut its top. */
+  overflow-y: auto;
+  justify-content: safe flex-end;
 }
 
 .hk-start__title {
@@ -87,6 +90,16 @@ body[data-platform='emulated'] .hk-overlay {
   line-height: 1.4;
   color: var(--hk-text-2);
   max-width: 34em;
+}
+
+/* The request to turn the phone (UI-13): a mark and weight, never colour alone. */
+.hk-start__rotate {
+  color: var(--hk-text);
+  font-weight: 600;
+}
+.hk-start__rotate::before {
+  content: '↻ ';
+  color: var(--hk-accent);
 }
 
 .hk-start__pre {
@@ -577,4 +590,107 @@ body[data-tracking='lost'] .hk-chips {
   .hk-settings__item {
     animation: none;
   }
+}
+
+/* ---------------------------------------------------------------
+   Landscape (UI-13): the same bar as a column on the side edge of the gear's hand.
+   Crumbs and back on top, the row scrolling down, pinned controls and the gear at the
+   bottom corner. The line and the hint run along the bottom of the scene.
+   --------------------------------------------------------------- */
+.hk-ui--side .hk-dock {
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  column-gap: 8px;
+  row-gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+    calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+}
+.hk-ui--side .hk-rows,
+.hk-ui--left.hk-ui--side .hk-rows {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  width: max-content;
+  max-width: 40vw;
+}
+.hk-ui--side .hk-rows__main,
+.hk-ui--side .hk-level {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.hk-ui--side .hk-row {
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hk-ui--side .hk-row .hk-button {
+  justify-content: flex-start;
+}
+.hk-ui--side .hk-options {
+  flex-direction: column;
+}
+.hk-ui--side .hk-slider__input {
+  width: 120px;
+}
+.hk-ui--side .hk-pin {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.hk-ui--side .hk-hint,
+.hk-ui--side .hk-line {
+  grid-column: 1;
+  justify-self: center;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.hk-ui--side .hk-hint {
+  grid-row: 2;
+}
+.hk-ui--side .hk-line {
+  grid-row: 3;
+}
+.hk-ui--side .hk-settings {
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  right: calc(var(--hk-side-w, 0px) + 16px + env(safe-area-inset-right));
+  max-height: calc(100% - 16px);
+}
+.hk-row--more-down {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+.hk-row--more-up {
+  mask-image: linear-gradient(to top, #000 calc(100% - 36px), transparent);
+}
+.hk-row--more-up.hk-row--more-down {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 36px,
+    #000 calc(100% - 36px),
+    transparent
+  );
+}
+/* Left hand in landscape: the column stands on the left edge, the settings open to its right. */
+.hk-ui--left.hk-ui--side .hk-dock {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.hk-ui--left.hk-ui--side .hk-rows {
+  grid-column: 1;
+}
+.hk-ui--left.hk-ui--side .hk-hint,
+.hk-ui--left.hk-ui--side .hk-line {
+  grid-column: 2;
+}
+.hk-ui--left.hk-ui--side .hk-pin {
+  align-items: flex-start;
+}
+.hk-ui--left.hk-ui--side .hk-settings {
+  right: auto;
+  left: calc(var(--hk-side-w, 0px) + 16px + env(safe-area-inset-left));
 }

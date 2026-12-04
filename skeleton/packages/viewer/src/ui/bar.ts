@@ -7,7 +7,10 @@
  * Pinned controls keep their place at the right end of the row, at the root and in
  * levels, and never scroll away. The last one is the settings gear (UI-12): it unfolds
  * a column of the viewer's and the app's settings above itself, the camera dimmer first.
- * Pure rules live in level-stack.ts and phase.ts.
+ * On a landscape screen the same parts stand as a column on the side edge, crumbs on
+ * top, the row scrolling down, the gear at the bottom corner; the line runs along the
+ * bottom of the scene (UI-13). The DOM is the same; only the stylesheet changes.
+ * Pure rules live in level-stack.ts, phase.ts and orientation.ts.
  */
 import type { Translator } from '../i18n/strings.ts';
 import type { TrackingState } from '../platform/adapter.ts';
@@ -24,6 +27,11 @@ import {
   type LevelStack,
 } from './level-stack.ts';
 import { isPhaseVisible, type Phase } from './phase.ts';
+import type { Insets } from './edge.ts';
+import type { BarLayout } from './orientation.ts';
+
+/** In the side layout, the line runs along the bottom of the scene: one line and a margin. */
+export const SIDE_LINE_RESERVE_PX = 56;
 
 /** An i18n key, or a function returning text that is already translated. */
 export type Text = string | (() => string);
@@ -160,6 +168,17 @@ export interface Bar {
   ): void;
   hint(options: { icon: string; text: Text; gesture?: 'tap' | 'swipe-up' | 'drag' }): HintHandle;
   setContext(context: { stage: Stage; tracking: TrackingState }): void;
+  /**
+   * Along the bottom edge (default), or as a column on the side edge of the hand that
+   * holds the gear, for landscape screens (UI-13).
+   */
+  setLayout(layout: BarLayout): void;
+  layout(): BarLayout;
+  /**
+   * Space the bar takes at each screen edge, in CSS px: arrows and labels in the scene
+   * keep out of it (UI-09). Cached; refreshed when the bar changes size or place.
+   */
+  insets(): Insets;
   show(): void;
   hide(): void;
   dispose(): void;
@@ -173,6 +192,8 @@ export interface BarOptions {
   onDepthChange: (depth: number) => void;
   /** Diagnostics: root presses, levels opened and closed, confirmation results, notices. */
   onEvent?: (type: string, data: Record<string, unknown>) => void;
+  /** The space the bar takes changed (a level opened, the layout or the hand changed). */
+  onInsets?: (insets: Insets) => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -269,6 +290,39 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
   const settingItems: SettingItem[] = [];
   let settingsOpen = false;
   let hand: Hand = 'right';
+  let layout: BarLayout = 'bottom';
+  let insets: Insets = { top: 0, right: 0, bottom: 120, left: 0 };
+  /** Reads the bar's place on the screen (only on changes, never per frame). */
+  const measureInsets = (): void => {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+    let next: Insets;
+    if (root.hidden) next = { ...none, bottom: 120 };
+    else if (layout === 'bottom') next = { ...none, bottom: dock.offsetHeight || 120 };
+    else {
+      const r = rows.getBoundingClientRect();
+      // The settings column lines up beside the bar's column (UI-12, UI-13).
+      root.style.setProperty('--hk-side-w', `${Math.round(r.width)}px`);
+      next =
+        hand === 'left'
+          ? { ...none, left: Math.round(r.right), bottom: SIDE_LINE_RESERVE_PX }
+          : {
+              ...none,
+              right: Math.round(window.innerWidth - r.left),
+              bottom: SIDE_LINE_RESERVE_PX,
+            };
+    }
+    const same =
+      next.top === insets.top &&
+      next.right === insets.right &&
+      next.bottom === insets.bottom &&
+      next.left === insets.left;
+    insets = next;
+    if (!same) options.onInsets?.(insets);
+  };
+  const sizeObserver =
+    typeof ResizeObserver === 'function' ? new ResizeObserver(() => measureInsets()) : undefined;
+  sizeObserver?.observe(dock);
+  sizeObserver?.observe(rows);
   /** Open levels and the settings column both capture taps on the scene. */
   const captureDepth = (): number => stack.length + (settingsOpen ? 1 : 0);
   const setSettingsOpen = (open: boolean): void => {
@@ -287,10 +341,15 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       )
       .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
+  /** The fade on the side that hides more items: across in the bottom bar, down in the column. */
   const updateFades = (row: HTMLElement): void => {
-    const max = row.scrollWidth - row.clientWidth;
-    row.classList.toggle('hk-row--more-left', row.scrollLeft > 2);
-    row.classList.toggle('hk-row--more-right', row.scrollLeft < max - 2);
+    const side = layout === 'side';
+    const max = side ? row.scrollHeight - row.clientHeight : row.scrollWidth - row.clientWidth;
+    const at = side ? row.scrollTop : row.scrollLeft;
+    row.classList.toggle('hk-row--more-left', !side && at > 2);
+    row.classList.toggle('hk-row--more-right', !side && at < max - 2);
+    row.classList.toggle('hk-row--more-up', side && at > 2);
+    row.classList.toggle('hk-row--more-down', side && at < max - 2);
   };
   for (const row of [rootRow, levelRow])
     row.addEventListener('scroll', () => updateFades(row), { passive: true });
@@ -486,6 +545,7 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
         ...items.map(renderItem).filter((n): n is HTMLElement => n !== undefined),
       );
       levelRow.scrollLeft = 0;
+      levelRow.scrollTop = 0;
       updateFades(levelRow);
     } else {
       rootRow.replaceChildren(
@@ -583,6 +643,7 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
   const onResize = (): void => {
     updateFades(rootRow);
     updateFades(levelRow);
+    measureInsets();
   };
   window.addEventListener('resize', onResize);
 
@@ -623,6 +684,8 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
         hand = next;
         root.classList.toggle('hk-ui--left', hand === 'left');
         paint();
+        // In the side layout the whole column changes edge.
+        measureInsets();
       },
       hand: () => hand,
     },
@@ -745,15 +808,27 @@ export function createBar(overlay: HTMLElement, options: BarOptions): Bar {
       context = next;
       paint();
     },
+    setLayout(next) {
+      if (next === layout) return;
+      layout = next;
+      root.classList.toggle('hk-ui--side', layout === 'side');
+      emit('ui-layout', { layout });
+      paint();
+      measureInsets();
+    },
+    layout: () => layout,
+    insets: () => insets,
     show() {
       root.hidden = false;
       paint();
+      measureInsets();
     },
     hide() {
       root.hidden = true;
     },
     dispose() {
       unsubscribe();
+      sizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
       if (noticeTimer) clearTimeout(noticeTimer);
       overlay.removeEventListener('beforexrselect', onBeforeSelect);

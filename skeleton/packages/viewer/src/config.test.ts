@@ -10,6 +10,13 @@ describe('parseManifest', () => {
     expect(m.capabilities).toEqual({ required: [], optional: [] });
     expect(m.fallback).toBe('preview');
     expect(m.placement.surface).toBe('horizontal');
+    expect(m.orientation).toBe('portrait');
+  });
+
+  it('accepts the three orientations and names a wrong one (UI-13)', () => {
+    for (const o of ['portrait', 'landscape', 'any'] as const)
+      expect(parseManifest({ ...valid, orientation: o }).orientation).toBe(o);
+    expect(() => parseManifest({ ...valid, orientation: 'sideways' })).toThrow(/orientation/);
   });
 
   it('names every invalid field by its path', () => {

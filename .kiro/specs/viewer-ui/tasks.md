@@ -13,3 +13,5 @@
 - [x] 11. Phone check of the dimmer: content bright, room darkened, frame rate unchanged (FN-028)
 - [x] 12. The settings gear and its column (UI-12, ADR-025): `bar.settings`, `ctx.ui.settings.add`, the dimmer as its first entry, Surfaces and "Mano izquierda" from the viewer; hello-ar's settings moved there; `layout.spec.ts`, `stages.spec.ts`
 - [ ] 13. Phone check of the gear: found without help, the column readable over the camera, the left hand
+- [x] 14. Orientation (9.1 to 9.4, UI-13, ADR-026): manifest `orientation`, `ui/orientation.ts` with P7, the turn request on the start screen, the warning line in the 3D view, the side column (`bar.setLayout`, `.hk-ui--side`), `ctx.ui.insets()` for arrows and labels; hello-ar `?orientation=`; `orientation.spec.ts`
+- [ ] 15. Phone check of orientation: Chrome keeps the start orientation during AR (rotate mid-session, read the `orientation` event and `screen.orientation.type`), the turn request on the start screen, a landscape session with the side column

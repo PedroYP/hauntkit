@@ -16,6 +16,7 @@ import {
   type LevelStack,
 } from './level-stack.ts';
 import { isPhaseVisible, type Phase } from './phase.ts';
+import { barLayout, rotateTo, screenShape, type OrientationOption } from './orientation.ts';
 
 const level: fc.Arbitrary<LevelEntry> = fc.record(
   {
@@ -219,5 +220,37 @@ describe('the camera dimmer (P6, UI-11)', () => {
       ),
     );
     expect(dimLevels([0.9, 0.3])).toEqual([0, 0.3]);
+  });
+});
+
+describe('P7: orientation (UI-13)', () => {
+  const option = fc.constantFrom<OrientationOption>('portrait', 'landscape', 'any');
+  const size = fc.integer({ min: 200, max: 3000 });
+  it('a turn is asked only of a handheld device held against the app, and turning ends it', () => {
+    fc.assert(
+      fc.property(option, size, size, fc.boolean(), (o, w, h, handheld) => {
+        const shape = screenShape(w, h);
+        const turn = rotateTo(o, shape, handheld);
+        if (!handheld || o === 'any' || o === shape) expect(turn).toBeUndefined();
+        else {
+          expect(turn).toBe(o);
+          expect(turn).not.toBe(shape);
+          // Turned as asked: the screen's sides swap, nothing more is asked.
+          if (w !== h) expect(rotateTo(o, screenShape(h, w), handheld)).toBeUndefined();
+        }
+      }),
+    );
+  });
+  it('the side column appears only on a landscape screen of an app that allows it', () => {
+    fc.assert(
+      fc.property(option, size, size, (o, w, h) => {
+        const shape = screenShape(w, h);
+        const layout = barLayout(o, shape);
+        expect(layout === 'side').toBe(o !== 'portrait' && w > h);
+        // Never a side column on a screen taller than wide.
+        if (h >= w) expect(layout).toBe('bottom');
+      }),
+    );
+    expect(screenShape(400, 400)).toBe('portrait');
   });
 });

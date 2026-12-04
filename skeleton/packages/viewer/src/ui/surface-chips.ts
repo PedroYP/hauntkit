@@ -5,6 +5,7 @@
  */
 import { Vector3, type Camera } from 'three';
 import type { Vec3 } from '../geometry.ts';
+import type { Insets } from './edge.ts';
 import type { VisibleKind } from './surface-overlay.ts';
 
 export const MAX_CHIPS = 6;
@@ -38,8 +39,8 @@ const EDGE_MARGIN_PX = 6;
 
 export interface SurfaceChips {
   update(camera: Camera, items: readonly ChipItem[], enabled: boolean): void;
-  /** Space the bar takes at the bottom: chips never sit under it. */
-  setBottomInset(px: number): void;
+  /** Space the bar takes at each edge (bottom, or a side in landscape): chips stay out of it. */
+  setInsets(insets: Insets): void;
   dispose(): void;
 }
 
@@ -51,7 +52,7 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
   const nodes = new Map<string, HTMLElement>();
   let width = window.innerWidth;
   let height = window.innerHeight;
-  let bottomInset = 120;
+  let bar: Insets = { top: 0, right: 0, bottom: 120, left: 0 };
   const onResize = (): void => {
     width = window.innerWidth;
     height = window.innerHeight;
@@ -81,7 +82,7 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
         if (Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.95) return undefined;
         const x = ((v.x + 1) / 2) * width;
         const y = ((1 - v.y) / 2) * height;
-        if (y > height - bottomInset) return undefined;
+        if (y > height - bar.bottom || x > width - bar.right || x < bar.left) return undefined;
         if (Math.hypot(x - width / 2, y - height / 2) < RETICLE_CLEARANCE_PX) return undefined;
         return { x, y, d };
       };
@@ -125,10 +126,11 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
         if (node.textContent !== item.text) node.textContent = item.text;
         // Keep the whole label on screen (FN-014: "Suelo" was cut at the right edge).
         const half = estimateWidth(item.text) / 2 + EDGE_MARGIN_PX;
-        const cx = Math.min(Math.max(x, half), width - half);
+        // Beside the bar when it is a side column (UI-13).
+        const cx = Math.min(Math.max(x, bar.left + half), width - bar.right - half);
         // And vertically: below the top edge, above the bar (FN-016: labels touched the top).
         const halfH = CHIP_HEIGHT_PX / 2 + EDGE_MARGIN_PX;
-        const cy = Math.min(Math.max(y, halfH), height - bottomInset - halfH);
+        const cy = Math.min(Math.max(y, bar.top + halfH), height - bar.bottom - halfH);
         node.dataset.kind = item.kind;
         node.style.borderLeftColor = item.colour ?? '';
         node.classList.toggle('hk-chip--doubt', item.doubt);
@@ -145,8 +147,8 @@ export function createSurfaceChips(overlay: HTMLElement): SurfaceChips {
         }
       }
     },
-    setBottomInset(px) {
-      bottomInset = px;
+    setInsets(next) {
+      bar = next;
     },
     dispose() {
       window.removeEventListener('resize', onResize);

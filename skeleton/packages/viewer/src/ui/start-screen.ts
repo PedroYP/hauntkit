@@ -5,7 +5,9 @@
  */
 import type { ARAppContext } from '../app.ts';
 import type { Capability } from '../config.ts';
+import { isHandheld } from '../platform/device.ts';
 import type { PreviewReason } from '../platform/select.ts';
+import { rotateTo, screenShape } from './orientation.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -42,6 +44,8 @@ export function renderStartScreen(ctx: ARAppContext, actions: StartScreenActions
   const screen = el('section', 'hk-start');
   screen.setAttribute('aria-labelledby', 'hk-start-title');
   ctx.overlay.appendChild(screen);
+  /** The last turn asked for, so the event log records each change once. */
+  let asked: string | undefined;
 
   const paint = (): void => {
     if (!screen.isConnected) return;
@@ -78,6 +82,24 @@ export function renderStartScreen(ctx: ARAppContext, actions: StartScreenActions
           el('p', 'hk-start__legend', t(key, { features: capabilityList(ctx, req.missing) })),
         );
       }
+      // Chrome keeps the orientation the AR session starts in: turn the phone first (UI-13).
+      const turn = rotateTo(
+        ctx.manifest.orientation,
+        screenShape(window.innerWidth, window.innerHeight),
+        isHandheld(),
+      );
+      if (turn !== asked) {
+        asked = turn;
+        ctx.events.push('rotate-request', { to: turn ?? null });
+      }
+      if (turn) {
+        const ask = el('p', 'hk-start__legend hk-start__rotate', t(`viewer.rotate.${turn}.legend`));
+        ask.id = 'hk-start-rotate';
+        ask.setAttribute('role', 'status');
+        ask.dataset.rotate = turn;
+        screen.appendChild(ask);
+        screen.appendChild(el('p', 'hk-start__legend', t('viewer.rotate.locked.legend')));
+      }
       const start = el(
         'button',
         'hk-button hk-button--primary',
@@ -85,6 +107,10 @@ export function renderStartScreen(ctx: ARAppContext, actions: StartScreenActions
       );
       start.type = 'button';
       start.dataset.hkControl = '';
+      if (turn) {
+        start.disabled = true;
+        start.setAttribute('aria-describedby', 'hk-start-rotate');
+      }
       start.addEventListener('click', () => {
         screen.remove();
         actions.onStart();
@@ -107,9 +133,13 @@ export function renderStartScreen(ctx: ARAppContext, actions: StartScreenActions
 
   paint();
   const unsubscribe = ctx.i18n.onChange(paint);
+  // Turning the phone resizes the page: the request and the start button follow.
+  const onResize = (): void => paint();
+  window.addEventListener('resize', onResize);
   new MutationObserver((_, observer) => {
     if (!screen.isConnected) {
       unsubscribe();
+      window.removeEventListener('resize', onResize);
       observer.disconnect();
     }
   }).observe(ctx.overlay, { childList: true });

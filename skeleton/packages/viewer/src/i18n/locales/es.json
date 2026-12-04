@@ -152,5 +152,10 @@
   "viewer.settings.hint": "Opciones del visor y de la app",
   "viewer.dim.setting.label": "Atenuar: {pct} %",
   "viewer.hand.label": "Mano izquierda",
-  "viewer.hand.hint": "Lleva los ajustes a la esquina izquierda"
+  "viewer.hand.hint": "Lleva los ajustes a la esquina izquierda",
+  "viewer.rotate.portrait.legend": "Pon el teléfono en vertical para empezar.",
+  "viewer.rotate.landscape.legend": "Pon el teléfono en horizontal para empezar.",
+  "viewer.rotate.locked.legend": "¿No gira? Activa la rotación automática.",
+  "viewer.rotate.portrait.hint": "Pon el teléfono en vertical",
+  "viewer.rotate.landscape.hint": "Pon el teléfono en horizontal"
 }

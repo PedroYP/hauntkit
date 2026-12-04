@@ -18,8 +18,8 @@ export interface EdgeIndicators {
   track(id: string, target: EdgeTarget): () => void;
   update(camera: Camera): void;
   setEnabled(enabled: boolean): void;
-  /** Space the bar takes at the bottom, so arrows never sit under it. */
-  setBottomInset(px: number): void;
+  /** Space the bar takes at each edge (bottom, or a side in landscape): arrows stay out of it. */
+  setInsets(insets: Insets): void;
   dispose(): void;
 }
 
@@ -41,7 +41,7 @@ export function createEdgeIndicators(overlay: HTMLElement, i18n: Translator): Ed
   const entries = new Map<string, Entry>();
   let width = window.innerWidth;
   let height = window.innerHeight;
-  let bottomInset = 120;
+  let bar: Insets = { top: 0, right: 0, bottom: 120, left: 0 };
   let enabled = true;
   const onResize = (): void => {
     width = window.innerWidth;
@@ -78,10 +78,10 @@ export function createEdgeIndicators(overlay: HTMLElement, i18n: Translator): Ed
     },
     update(camera) {
       const insets: Insets = {
-        top: MARGIN_PX + 40,
-        right: MARGIN_PX,
-        bottom: bottomInset + MARGIN_PX,
-        left: MARGIN_PX,
+        top: bar.top + MARGIN_PX + 40,
+        right: bar.right + MARGIN_PX,
+        bottom: bar.bottom + MARGIN_PX,
+        left: bar.left + MARGIN_PX,
       };
       for (const e of entries.values()) {
         const world = enabled ? e.target.position() : undefined;
@@ -105,8 +105,8 @@ export function createEdgeIndicators(overlay: HTMLElement, i18n: Translator): Ed
       enabled = next;
       if (!next) for (const e of entries.values()) e.node.hidden = true;
     },
-    setBottomInset(px) {
-      bottomInset = px;
+    setInsets(next) {
+      bar = next;
     },
     dispose() {
       unsubscribe();

@@ -949,3 +949,35 @@ FN-032 records the tests.
 **Evidence:** verified on desktop. On the phone, **not verified** yet (viewer-ui task 13).
 
 **Next.** The orientation option.
+
+## 2026-12-04 · T05 · The app chooses its orientation; landscape gets a side column
+
+**What happened.** After the university tests the person asked why the viewer could not be used sideways, and approved an orientation option with portrait as the default. The viewer had been built for portrait only without any decision saying so: an omission.
+
+**Findings.**
+
+- **Chrome keeps the start orientation.** We read Chromium's `XrImmersiveOverlay.java` and `ArOverlayDelegate.java`. When the AR surface is ready, Chrome locks the screen to its current orientation, and it refuses `screen.orientation.lock()` during the session. Read from the source, **not verified** on the phone yet.
+- **The lock API does not help before AR either.** It needs fullscreen, and `requestFullscreen()` consumes the tap that `requestSession()` needs.
+- **The ARCore guidelines** ask for both modes where possible, or the one best for the experience, and say to rotate the UI rather than cut the camera feed.
+
+**Decisions.** ADR-026; rule UI-13 added, UI-01 points to it.
+
+- **Manifest:** `orientation` is `portrait` (default), `landscape` or `any`.
+- **Before starting:** on a phone held the other way, the start screen asks the person to turn it, with a hint about auto-rotate, and keeps the start button disabled. A desktop window is never asked.
+- **During the session:** in the 3D view, a phone turned the other way gets one warning line.
+- **Landscape layout:** the same bar becomes a column on the right edge (left with "Mano izquierda"). Crumbs are on top, the row scrolls down, and the gear sits at the bottom corner. The line runs along the bottom of the scene. The settings column opens beside the bar's column.
+
+**What was done.**
+
+- `ui/orientation.ts` (`screenShape`, `rotateTo`, `barLayout`) with property P7.
+- `isHandheld` in `platform/device.ts`, and the turn request in the start screen.
+- `bar.setLayout`, `bar.insets` and the `.hk-ui--side` styles. Arrows and labels now keep out of the bar on any edge through `setInsets`. Modules read `ctx.ui.insets()`; the marks module does.
+- The events `orientation` (at each session start, with `screen.orientation.type`), `rotate-request` and `ui-layout`, for the phone check.
+- hello-ar takes `?orientation=landscape` or `?orientation=any`.
+- `orientation.spec.ts` (12 tests). It measures the side column at 780 × 360, 852 × 393 and 915 × 412 in both languages, the left hand, an edge arrow beside the column, and the turn request on an emulated touch phone.
+
+**Numbers.** At 852 × 393 in Spanish the root column is 111 px wide, 13 % of the width (**measured** in the emulator). 226 unit and property tests pass (152 in the viewer), and all 40 e2e tests pass one spec at a time.
+
+**Evidence:** verified on desktop with Playwright. Chrome's lock and the layout on the phone are **not verified** yet (viewer-ui task 15).
+
+**Next.** The phone check of the gear and of orientation, when the phone is connected; then T11 (crowds).

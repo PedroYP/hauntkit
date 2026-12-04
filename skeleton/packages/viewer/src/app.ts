@@ -80,7 +80,12 @@ import {
 import { WebXRAdapter } from './platform/webxr.ts';
 import { farHit, farWords, type FarHit } from './places/far.ts';
 export { farWords } from './places/far.ts';
-import { createDeviceSignals, createMotionProbe, sensorSupport } from './platform/device.ts';
+import {
+  createDeviceSignals,
+  createMotionProbe,
+  isHandheld,
+  sensorSupport,
+} from './platform/device.ts';
 import { SUPPORT_CHECK } from './depth/rules.ts';
 import {
   initialQuality,
@@ -129,7 +134,9 @@ import {
   type Level,
   type SettingItem,
 } from './ui/bar.ts';
+import type { Insets } from './ui/edge.ts';
 import { createEdgeIndicators, type EdgeTarget } from './ui/edge-indicators.ts';
+import { barLayout, rotateTo, screenShape, type ScreenShape } from './ui/orientation.ts';
 import { createReticle } from './ui/reticle.ts';
 import { createDimmer, dimAlpha, dimLevels, nextDimLevel } from './ui/dimmer.ts';
 import { createSurfaceChips, type ChipItem } from './ui/surface-chips.ts';
@@ -281,6 +288,11 @@ export interface ViewerUI {
    * next to the viewer's own (the camera dimmer, Surfaces, the hand). Returns a remover.
    */
   settings: { add(item: SettingItem): () => void };
+  /**
+   * Space the bar takes at each screen edge, in CSS px: at the bottom, or on a side in
+   * landscape (UI-13). Labels and HUD elements an app draws over the scene keep out of it.
+   */
+  insets(): Insets;
 }
 
 /** Which corner holds the settings gear, kept on this device. */
@@ -539,17 +551,30 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       dispatchPlacement({ type: 'capture', owner: 'ui-level', active: depth > 0 }),
     // UI actions go to the event log, so a phone session can tell who did what.
     onEvent: (type, data) => events.push(type, data),
+    // The dock grows when a level opens, and in landscape the bar is a side column:
+    // arrows and chips keep out of it (FN-017, UI-13).
+    onInsets: (insets) => {
+      edges.setInsets(insets);
+      chips.setInsets(insets);
+    },
   });
   const edges = createEdgeIndicators(overlay, i18n);
   const chips = createSurfaceChips(overlay);
-  // The dock grows when a level opens; arrows and chips keep above it. Observe the dock
-  // itself: the bar's root fills the screen and never changes size (FN-017).
-  const dockEl = bar.root.querySelector('.hk-dock') ?? bar.root;
-  new ResizeObserver(() => {
-    const dock = dockEl.getBoundingClientRect().height || 120;
-    edges.setBottomInset(dock);
-    chips.setBottomInset(dock);
-  }).observe(dockEl);
+
+  // Orientation (UI-13): the bar's layout follows the screen's shape, and a handheld
+  // device held the other way is asked to turn. Chrome keeps the orientation an AR
+  // session starts in, so in AR this only changes on the start screen.
+  let rotateNow: ScreenShape | undefined;
+  const applyOrientation = (): void => {
+    const shape = screenShape(window.innerWidth, window.innerHeight);
+    bar.setLayout(barLayout(manifest.orientation, shape));
+    document.body.dataset.layout = bar.layout();
+    const turn = rotateTo(manifest.orientation, shape, isHandheld());
+    if (turn !== rotateNow && inSession) events.push('rotate-request', { to: turn ?? null });
+    rotateNow = turn;
+  };
+  applyOrientation();
+  window.addEventListener('resize', applyOrientation);
 
   /** "Floor", "Table?", "Table · 74 cm", "Wall", "Side". */
   const surfaceName = (c: ClassifiedSurface): string => {
@@ -1321,6 +1346,9 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       // One line: the recovery strip or the idle warning first, then scanning coaching (UI-05).
       if (cared.line) {
         bar.status(cared.line.key, cared.line.params, 'warning');
+      } else if (rotateNow) {
+        // The 3D view on a phone turned the other way (AR keeps its start orientation).
+        bar.status(`viewer.rotate.${rotateNow}.hint`, {}, 'warning');
       } else if (scanning && farHitNow) {
         // Far placement says how far, and how sure (requirement 1.2 of T09).
         bar.status('viewer.scan.far.hint', farWords(farHitNow));
@@ -1493,6 +1521,14 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     touched = true;
     if (adapter.kind === 'preview')
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, PREVIEW_PIXEL_RATIO_BY_TIER[tier]));
+    // What the session starts with: Chrome keeps this orientation until it ends (UI-13).
+    events.push('orientation', {
+      option: manifest.orientation,
+      shape: screenShape(window.innerWidth, window.innerHeight),
+      layout: bar.layout(),
+      handheld: isHandheld(),
+      screen: typeof screen === 'object' ? (screen.orientation?.type ?? null) : null,
+    });
     signals.holdScreen(true);
     sessionHook('onSessionStart');
   }
@@ -1688,6 +1724,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       edge: { track: (id, target) => edges.track(id, target) },
       surfaces: surfacesUI,
       settings: { add: (item) => bar.settings.add(item) },
+      insets: () => bar.insets(),
     },
   };
 

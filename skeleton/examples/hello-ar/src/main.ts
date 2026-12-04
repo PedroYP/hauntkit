@@ -78,6 +78,9 @@ function labelledCube(): { mesh: Mesh; setFrontColour: (hex: string) => void } {
 }
 
 const cube = labelledCube();
+const ORIENTATIONS = ['portrait', 'landscape', 'any'] as const;
+const orientationParam = new URLSearchParams(location.search).get('orientation');
+const ORIENTATION = ORIENTATIONS.find((o) => o === orientationParam) ?? 'portrait';
 const MODELS = ['cube', 'ghost'] as const;
 type ModelId = (typeof MODELS)[number];
 const GHOST_URL = './models/ghost/asset.json';
@@ -125,6 +128,8 @@ await createARApp({
     capabilities: { required: ['hitTest'], optional: ['anchors', 'planes', 'light', 'depth'] },
     fallback: 'preview',
     placement: { surface: 'horizontal', footprintM: [0.2, 0.2], far: true },
+    // Portrait by default; `?orientation=landscape` or `?orientation=any` tries the others (UI-13).
+    orientation: ORIENTATION,
   },
   strings: { en, es },
   modules: [depth, marks, space],

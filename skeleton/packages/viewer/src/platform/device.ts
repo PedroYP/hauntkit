@@ -103,6 +103,18 @@ export function orientationKind(
 }
 
 /**
+ * A phone or tablet held in the hand: the primary pointer is a finger (Media Queries 4,
+ * `pointer: coarse`). Only such a device is asked to turn (UI-13); a desktop window never is.
+ */
+export function isHandheld(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Development builds only: counts `devicemotion` events, to measure on a phone whether
  * motion events keep arriving during an AR session and how often (FN-022 plan). It
  * reads no values. Production builds do not listen to motion at all.

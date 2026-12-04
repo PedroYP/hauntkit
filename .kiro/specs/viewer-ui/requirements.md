@@ -72,6 +72,13 @@ It also starts `skeleton/docs/design-rules.md`, where each rule has an ID, a sou
 8.3 THE dimmer SHALL darken only the camera image, never the virtual content, and SHALL draw nothing when off.
 8.4 THE room SHALL be shown in full while scanning, while tracking is lost and in the 3D view; the person's chosen level SHALL return when the experience resumes.
 
+### 9. Orientation (UI-13, ADR-026)
+
+9.1 THE manifest SHALL accept `orientation`: `portrait` (default), `landscape` or `any`.
+9.2 WHEN a handheld device is held against the app's orientation on the start screen THE viewer SHALL say which way to turn it, mention auto-rotate, and keep the start button disabled until the screen has the right shape. A desktop window SHALL never be asked to turn.
+9.3 WHEN a phone is turned against the app during the 3D view THE line SHALL show one warning until it is turned back.
+9.4 WHEN a `landscape` or `any` app runs on a screen wider than tall THE bar SHALL stand as a column on the side edge of the gear's hand, at most 40 % of the width, with the gear at the bottom corner and the line along the bottom of the scene. Arrows and labels SHALL keep out of it.
+
 ## Correctness properties
 
 - P1 After any sequence of open/back/close operations, the stack never contains duplicates of an id, and `back` from depth n leads to depth n − 1 (or n if `onBack` handled it).
@@ -79,4 +86,5 @@ It also starts `skeleton/docs/design-rules.md`, where each rule has an ID, a sou
 - P3 Breadcrumbs are the titles of the stack from the last root level to the top.
 - P4 Phase visibility: a button is visible iff its phase matches the stage (or is `always`) and tracking is not lost.
 - P6 Dimmer: the drawn alpha is in [0, 0.7], and 0 outside the experience, without a pose or without a camera; one tap is one step, and the steps return to off.
+- P7 Orientation: a turn is asked only of a handheld device held against the app, and turning as asked ends it; the side column appears only on a landscape screen of an app that allows landscape.
 - P5 Edge indicator geometry: for any off-screen point, the arrow lies on the inner rectangle's border and points in the direction of the target's projection.
