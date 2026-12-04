@@ -112,6 +112,7 @@ for (const viewport of LANDSCAPES) {
 
       // The settings column opens beside the bar's column, from the gear upwards.
       await gear.click();
+      await expect(page.locator('.hk-settings')).toBeVisible();
       const col = await page.locator('.hk-settings').boundingBox();
       expect(col).not.toBeNull();
       if (col) {
@@ -136,6 +137,7 @@ for (const viewport of LANDSCAPES) {
       expect(level.outside, 'buttons outside the column (level)').toEqual([]);
       expect(level.overflowing, 'text overflow (level)').toEqual([]);
       expect(level.smallTargets, 'targets under 44 px (level)').toEqual([]);
+      await expect(page.locator('.hk-line')).toBeVisible();
       const line = await page.locator('.hk-line').boundingBox();
       expect(line).not.toBeNull();
       if (line) {
@@ -148,6 +150,9 @@ for (const viewport of LANDSCAPES) {
       // The kit's Surfaces section fits the column too.
       await gear.click();
       await page.locator('[data-hk-button="hk-surfaces"]').click();
+      await expect(page.locator('.hk-level__path')).toHaveText(
+        lang === 'en' ? 'Surfaces' : 'Superficies',
+      );
       const review = await measureSide(page);
       expect(review.outside, 'buttons outside the column (surfaces)').toEqual([]);
       expect(review.overflowing, 'text overflow (surfaces)').toEqual([]);

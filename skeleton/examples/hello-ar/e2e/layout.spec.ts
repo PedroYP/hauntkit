@@ -175,7 +175,9 @@ test('the settings column closes on a tap outside, and the left hand moves it (U
   expect(await page.evaluate(() => localStorage.getItem('hk.viewer.hand'))).toBe('left');
   await page.reload();
   await page.locator('.hk-button--primary').click();
-  expect((await gear.boundingBox())?.x ?? 999).toBeLessThan(24);
+  // CI renders slowly: wait for the gear before reading where it is.
+  await expect(gear).toBeVisible();
+  await expect.poll(async () => (await gear.boundingBox())?.x ?? 999).toBeLessThan(24);
   await page.evaluate(() => localStorage.removeItem('hk.viewer.hand'));
 });
 test('reset asks first, Cancel keeps the placement, the action resets', async ({ page }) => {
