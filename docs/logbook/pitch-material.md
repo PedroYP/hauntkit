@@ -48,5 +48,6 @@ Phone screen videos in `sessions/<folder>/recording.mp4` (git-ignored, kept on t
 | `2026-12-03T21-07-22-fantasma-carga-y-nivel-de-detalle`        | The ghost at its real size, facing the person; the edge arrow "Fantasma"                     | FN-031     |
 | `2026-12-03T22-42-50-universidad-1-superficies-correcciones-y` | A large courtyard: marks, a far target at 4 m, the recovery strip, the dimmer                | FN-032     |
 | `2026-12-03T22-53-26-universidad-2-guardar-un-lugar-con-marca` | A place saved from door-frame corners; a floor answer that hides five floors (the bug, 2:32) | FN-032     |
+| `2026-12-03T23-27-43-universidad-3-volver-al-lugar-guardado`   | Returning to the place: "Casi coinciden", "Usar igual", ±55 cm, the five marks back          | FN-032     |
 | `2026-12-03T12-37-23-superficies-sentado-pregunta-y-reubicar`  | Seated start ("¿Suelo?"), the second question, "Reubicar" without a crash                    | FN-024     |
 | `2026-12-03T13-47-14-cubo-sobre-el-suelo-real-y-lugar-con-la`  | The support check keeping the cube on the real floor                                         | FN-026     |
