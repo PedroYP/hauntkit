@@ -565,3 +565,42 @@ Our own measurements, with conditions. IDs are stable (`FN-NNN`) so rules and AD
   - The support check moved the ghost up 9 cm onto the floor that depth measured (TR-19), and announced it.
   - Frame rate: 12 to 19 per second, frame p90 70 to 100 ms, at the low tier and 53 to 56 °C. That is the same range as the cube in FN-029 and FN-030 at the same heat. That the ghost costs no frames is **not verified**, because heat and tier confound it.
 - **Next:** a level-switch test with room to walk, over Wi-Fi debugging instead of the cable.
+
+## FN-032 · A large space: floor planes at many heights, a floor answer that hid five floors, and a settings button out of reach
+
+- **Date:** 2026-12-03, at night. **Device:** FN-001 phone, on USB to a laptop carried by the person. **Place:** a university's covered concrete courtyard and its corridors, under artificial light.
+- **Method:** three guided tests, each with a 720 × 1600 video and a page sample every second, plus the page's event log read over the DevTools protocol after each test. Skin 39.3 to 52.3 °C, recorded (ADR-018). Times are seconds into each recording.
+  - "Universidad 1: superficies, correcciones y giro", 168 s.
+  - "Universidad 2: guardar un lugar con marcas", 158 s. Its first launch stopped because the USB link dropped and came back.
+  - "Universidad 3: volver al lugar guardado": not started, because nobody answered at the computer within 300 s.
+- **Label:** measured, unless marked.
+- **Floor planes at many heights:**
+  - In test 2 the platform reported floor planes from −1.0 to −1.6 m across the courtyard, all within one session. They included 77.3 m² at −1.323 m, 39.7 m² at −1.41 m and 27.8 m² at −1.407 m. In the video they are the same flat concrete.
+  - The floor memory moved by 17 to 38 cm several times in tests 1 and 2.
+  - Flat floor patches read "Mesa · 25 cm" and "Mesa · 26 cm" (video 2:21). One "table" was 18.1 m², far larger than any table.
+  - The floor was cleared from about 72 to 134 s of test 2. For those 62 s no far target could be offered and no height could be read.
+  - Likely cause: tracking drift over tens of metres, which tilts and shifts planes far from where the session started (Scargill et al. 2022 measured 3.4 to 25.1 cm of drift after walking away and back). The viewer keeps one floor height for the whole space. This is **not verified** in the platform.
+- **A floor answer hid five floors (the person's report, reproduced in test 2):**
+  - At 154 s the person marked a 1.14 m² surface as "Suelo", which the viewer had read as a table. The line said "Suelo marcado: alturas desde él".
+  - Within 31 s, five floor planes 8 to 36 cm lower were ignored as reflections: 77.3, 39.7, 27.8, 1.8 and 2.4 m². In the video their fill vanished at once (2:34 to 2:36) and did not come back.
+  - Cause, **verified** by reading the code: since FN-024, a surface more than 8 cm below a floor the person marked counts as a mirror image (TR-05). The rule holds for the whole space and the whole session. And the person's answer sets one floor height for every surface.
+- **"No es superficie" (the person's report, not recorded):**
+  - The person reported that an area marked "No es superficie" never shows a surface again.
+  - Cause, **verified** by reading the code: a correction sticks to the surface for the whole session. The platform keeps merging planes as it sees more; in test 1 one floor grew from 2.7 to 71.9 m² under the same key. So an ignored patch can take the area around it.
+  - An ignored surface shows nothing to press, so the person cannot take the answer back. Only Settings › Superficies › "Olvidar todas" undoes it, for every surface at once.
+- **Tracking:**
+  - 25 short losses in test 1 (50 to 400 ms, most with cause "unknown"), and 3 strips past 0.9 s.
+  - Frame rate 10 to 14 per second at the low tier, at 46 to 52 °C.
+  - Covering the camera in test 2: the strip "Sin seguimiento", then the question about the content after 5.1 s; tracking came back after 7.8 s.
+- **Marks and places, verified on the phone:**
+  - Test 1: four "⚠ Peligro" on the floor and a "🚪 Salida" on an open gate's frame. The edge arrow "Cubo" pointed at the cube while it was out of view.
+  - Test 1, far placement: depth refused a far point 4.3 m away once, then allowed it ("A unos 4 m ± 1 m").
+  - Test 2: a place saved from two door-frame corners 1.02 m apart, with five marks; two "• Nota" were added with no surface name.
+  - The return was **not tested** (test 3 did not start).
+- **Interface:**
+  - The app's "⚙ Ajustes" sits at the end of the scrolling row. In the videos the row ends at "Lug…" and the button is out of view (the person's report: "perdido al final").
+  - Taps on the scene while the Marks level was open got "Usa los botones de abajo, no la pantalla" again.
+- **Landscape:**
+  - The viewer has no orientation handling: it neither locks nor adapts.
+  - During test 1's step that asked to turn the phone, the page stayed 392 × 872, portrait-primary. Whether the person turned the phone, and what Chrome does with an AR session when it is turned, are **not verified**.
+- **Videos kept** for the demo (`sessions/`, git-ignored): `2026-12-03T22-42-50-universidad-1-…` and `2026-12-03T22-53-26-universidad-2-…`.

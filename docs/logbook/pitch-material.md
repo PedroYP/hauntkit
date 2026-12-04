@@ -35,3 +35,18 @@ Lines, numbers and moments for the video, the Devpost text and the README. **Rul
 4. The beach horde on the San Miguel shoreline with arrows inland (T26).
 5. The dentistry student talking to `ar-guide` in Spanish (T29).
 6. Kiro's hook asking "test on the phone?" and the agent reading the live session (T04).
+
+## Recordings kept
+
+Phone screen videos in `sessions/<folder>/recording.mp4` (git-ignored, kept on the team's computer for the demo; never deleted). Each folder also holds the page samples and the telemetry.
+
+| Folder                                                         | What it shows                                                                                | Field note |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------- |
+| `2026-12-03T14-30-23-atenuar-la-c-mara-y-lugar-con-la-mesa`    | The camera dimmer darkening the room while the cube stays bright                             | FN-028     |
+| `2026-12-03T17-45-31-marca-lejana-y-marca-en-una-pared`        | A mark on a plain wall; a far target offered behind that wall (the bug)                      | FN-030     |
+| `2026-12-03T18-02-41-marca-lejana-otra-vez`                    | The same wall after the fix: no far target behind it                                         | FN-030     |
+| `2026-12-03T21-07-22-fantasma-carga-y-nivel-de-detalle`        | The ghost at its real size, facing the person; the edge arrow "Fantasma"                     | FN-031     |
+| `2026-12-03T22-42-50-universidad-1-superficies-correcciones-y` | A large courtyard: marks, a far target at 4 m, the recovery strip, the dimmer                | FN-032     |
+| `2026-12-03T22-53-26-universidad-2-guardar-un-lugar-con-marca` | A place saved from door-frame corners; a floor answer that hides five floors (the bug, 2:32) | FN-032     |
+| `2026-12-03T12-37-23-superficies-sentado-pregunta-y-reubicar`  | Seated start ("¿Suelo?"), the second question, "Reubicar" without a crash                    | FN-024     |
+| `2026-12-03T13-47-14-cubo-sobre-el-suelo-real-y-lugar-con-la`  | The support check keeping the cube on the real floor                                         | FN-026     |
