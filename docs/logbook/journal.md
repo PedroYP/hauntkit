@@ -1052,3 +1052,27 @@ FN-032 records the tests.
 **Evidence:** FN-034 (measured and verified on the phone); `layout.spec.ts` (verified on desktop). The scroll fix is **not verified** on the phone.
 
 **Next.** Task 12 (instant drawing to 3D in the browser).
+
+## 2026-12-04 · Planning · Essential tasks first, and a faster test routine
+
+**What happened.** The submission is due today. The person asked for the pending plan, with each task's importance and estimate, and for a faster test routine that keeps the same coverage.
+
+**Decisions.**
+
+- **Scope:**
+  - Essential tasks go first, in roadmap order: 12, 13 (reduced), 14, 15, 17 to 23, 27 to 32.
+  - Postponed until after them: 16 (GPU shape provider), 24 (street stops), 25 (tsunami tabletop), 26 (beach AR).
+  - T13 is reduced to the view standard and a visual hull from 2 to 4 views, with no part-aware inflation.
+  - T10 is closed. The walking level-switch check stays as an optional carried-over item.
+- **Home mode (T22):** two points (PL-03, verified in FN-029). Place cards (ADR-023) are not adopted for v1.
+- **Tests:**
+  - After every change: format, lint, types, unit and property tests, and the e2e specs of the area changed.
+  - After every push: CI runs the whole suite, in three parallel shards next to the checks. Its result is read before the next push and always before a new task. A red CI is fixed before anything else.
+  - Once per task: the whole e2e suite locally, before the phone test.
+  - Rejected: running e2e locally while editing (the tests share the dev server, which reloads on every save), and testing only every two changes (a failure is harder to pin to its change).
+
+**Numbers (measured).** Locally, the whole e2e suite takes about 3.6 min of tests; CI's e2e step took 7 to 13 min with one worker.
+
+**Evidence:** decision only; the CI shards are verified by the next run.
+
+**Next.** T12 (instant drawing to 3D in the browser).

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. 2026-12-03. Tasks: a kit task before T22 (Z-Day Drill home mode); to be confirmed with the team. Extends PL-03.
+Not adopted for v1. Proposed 2026-12-03; on 2026-12-04 the team chose two points for the home mode (PL-03, FN-029), which are already verified on the phone. Kept as a recipe for later. Extends PL-03.
 
 ## Context
 

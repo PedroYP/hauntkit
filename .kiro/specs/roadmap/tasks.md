@@ -22,8 +22,9 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
 - [x] 9. Marks, spaces with two-point realignment, far placement
   - _Requirements: R4_
   - Carried over: a far mark beyond hit-test on the phone, outdoors (task 26; viewer-places 8c, FN-030). Open observations: viewer-surfaces O1 to O6, viewer-places O1 to O5.
-- [ ] 10. Asset contract, loader, LOD and validation CLI
+- [x] 10. Asset contract, loader, LOD and validation CLI
   - _Requirements: R6_
+  - Carried over (optional): level switches seen while walking 0.5 to 4 m on the phone (assets task 10).
 - [x] 11. Crowds: instancing, shader sway, VAT playback, formations
   - _Requirements: R4_
   - Spec: `viewer-crowds` (ADR-027, CR-01 to CR-03, FN-034). Not measured: the `medium` and `high` budgets on a phone.
@@ -31,12 +32,14 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R6_
 - [ ] 13. Studio pipeline and view standard
   - _Requirements: R6_
+  - Reduced scope (2026-12-04): the view standard and a visual hull from 2 to 4 views; no part-aware inflation.
 - [ ] 14. Kiro vision tasks, asset-artist agent and Studio page
   - _Requirements: R6_
 - [ ] 15. Headless Blender scripts (and optional Blender MCP)
   - _Requirements: R6_
 - [ ] 16. Local GPU shape provider
   - _Requirements: R6_
+  - Postponed (2026-12-04): after the essential tasks.
 - [ ] 17. Geo package: location, heading, simulation, geofences
   - _Requirements: R7_
 - [ ] 18. OSM tabletop bake and hazard-aware routes
@@ -49,15 +52,18 @@ Top-level tasks of the approved plan. Each task opens or updates its own module 
   - _Requirements: R8_
 - [ ] 22. Z-Day Drill: home mode
   - _Requirements: R8_
-  - Open decision before it starts: how the home mode realigns, with two points (verified in FN-029) or with place cards (ADR-023, proposed). If the team accepts ADR-023, a kit task for place cards comes first.
+  - Decided (2026-12-04): the home mode realigns with two points (PL-03, FN-029). Place cards (ADR-023) are not adopted for v1.
 - [ ] 23. Z-Day Drill: drill mode (timeline and body cues in the kit)
   - _Requirements: R8_
 - [ ] 24. Z-Day Drill: street stops
   - _Requirements: R8_
+  - Postponed (2026-12-04): after the essential tasks.
 - [ ] 25. Z-Day Drill: tsunami tabletop
   - _Requirements: R8_
+  - Postponed (2026-12-04): after the essential tasks.
 - [ ] 26. Z-Day Drill: beach AR
   - _Requirements: R8_
+  - Postponed (2026-12-04): after the essential tasks.
   - Includes the far-mark check on the phone carried over from task 9 (viewer-places 8c): the waterline 20 to 40 m away, beyond hit-test.
 - [ ] 27. Lessons module (kit)
   - _Requirements: R4, R5_
