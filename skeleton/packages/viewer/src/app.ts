@@ -152,6 +152,13 @@ export type { Stage } from './placement.ts';
 
 export type SurfaceWanted = 'horizontal' | 'vertical' | 'any';
 
+/** What an aiming tool adds (FN-036): its scene-tap action and the reticle's colour. */
+export interface AimOptions {
+  onTap?: () => void;
+  /** CSS colour of the reticle's ring while this tool aims. */
+  colour?: string;
+}
+
 /** The reticle's target, for tools (T09). */
 export interface CandidateInfo {
   position: Vec3;
@@ -245,10 +252,10 @@ export interface ARAppContext {
   /**
    * A tool aims with the reticle (marks, spaces): the reticle shows outside scanning
    * too, and candidates of `surface` orientation are accepted while any tool aims.
-   * With `onTap`, a tap in the scene calls it (the latest aiming tool's); without, the
-   * tap gets a notice to use the bar.
+   * Options: with `onTap`, a tap in the scene calls it (the latest aiming tool's); without,
+   * the tap gets a notice to use the bar. `colour` tints the reticle's ring.
    */
-  setAiming(owner: string, on: boolean, surface?: SurfaceWanted, onTap?: () => void): void;
+  setAiming(owner: string, on: boolean, surface?: SurfaceWanted, options?: AimOptions): void;
   /** Run or pause the platform's depth sensing (it costs power; modules ask for it). */
   setDepthActive(on: boolean): void;
   /**
@@ -498,8 +505,10 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
   let requestedFar = false;
   /** Modules that aim with the reticle outside scanning (marks), and what they accept. */
   const aimers = new Map<string, SurfaceWanted>();
-  /** Aiming tools that act on a tap in the scene (FN-036); the latest one gets it. */
-  const aimTaps = new Map<string, () => void>();
+  /** Aiming tools' options: the latest tool's tap handler and colour win (FN-036). */
+  const aimTools = new Map<string, AimOptions>();
+  const latestAim = <K extends keyof AimOptions>(key: K): AimOptions[K] | undefined =>
+    [...aimTools.values()].map((o) => o[key]).findLast((v) => v !== undefined);
   let lastAimTapNoticeMs = -Infinity;
   const aimingSurface = (): SurfaceWanted | undefined => {
     const wanted = new Set(aimers.values());
@@ -1390,7 +1399,7 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
       // gets an answer instead of silence (FN-021).
       if (aimers.size > 0) {
         // A tool that takes taps acts on them (people tap to mark, FN-036).
-        const tap = [...aimTaps.values()].at(-1);
+        const tap = latestAim('onTap');
         if (tap) {
           if (nowMs >= placement.guardUntilMs) tap();
           return;
@@ -1482,7 +1491,8 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
     inSession = false;
     sessionHook('onSessionEnd');
     aimers.clear();
-    aimTaps.clear();
+    aimTools.clear();
+    reticle.setTint(undefined);
     farHitNow = undefined;
     signals.holdScreen(false);
     care.reset();
@@ -1677,12 +1687,13 @@ export async function createARApp(config: ARAppConfig): Promise<ARAppContext> {
         ...(kind ? { surface: kind } : {}),
       };
     },
-    setAiming(owner, on, surface = 'any', onTap) {
-      aimTaps.delete(owner);
+    setAiming(owner, on, surface = 'any', options) {
+      aimTools.delete(owner);
       if (on) {
         aimers.set(owner, surface);
-        if (onTap) aimTaps.set(owner, onTap);
+        if (options) aimTools.set(owner, options);
       } else aimers.delete(owner);
+      reticle.setTint(latestAim('colour'));
     },
     setDepthActive(on) {
       adapter.setDepthActive?.(on);

@@ -21,7 +21,7 @@ import { createGuide, type Card, type Guide, type Tone } from './guide.ts';
 import en from './locales/en.json';
 import es from './locales/es.json';
 import { DRILL, formatTime, keepBest, timeAllowedS } from './score.ts';
-import { createRoute, createZone, type Vec3 } from './zone.ts';
+import { createRoute, createSafeSigns, createZone, type Vec3 } from './zone.ts';
 import { loadZombie, type Zombie } from './zombie.ts';
 
 type Kind = 'danger' | 'safe' | 'route' | 'zone';
@@ -93,6 +93,7 @@ const marks = createMarksModule({
 const crowds = createCrowdModule();
 const zone = createZone(DRILL.zoneRadiusM);
 const route = createRoute();
+const signs = createSafeSigns('#3ccf7a');
 
 type Phase = 'setup' | 'countdown' | 'shaking' | 'evacuate' | 'done';
 interface XZ {
@@ -165,6 +166,7 @@ function drawMarks(ctx: ARAppContext): void {
   const z = of('zone')[0];
   const at = z ? onFloor(ctx, z) : undefined;
   zone.place(at);
+  signs.set(of('safe').map((m) => onFloor(ctx, m)));
   if (phase === 'evacuate') return;
   const points = of('route').map((m) => ({ p: onFloor(ctx, m), dot: true }));
   route.set(at ? [...points, { p: at, dot: false }] : points, at ? DRILL.zoneRadiusM : 0);
@@ -242,7 +244,8 @@ function openStep(ctx: ARAppContext): void {
   const t = ctx.i18n.t.bind(ctx.i18n);
   const count = (): number => of(s.kind).length;
   // A tap in the scene marks too: that is what people tried first (FN-036).
-  ctx.setAiming(AIM, true, s.surface, () => add(ctx, s));
+  // The reticle takes the step's colour.
+  ctx.setAiming(AIM, true, s.surface, { onTap: () => add(ctx, s), colour: s.colour });
   ctx.ui.menu.open({
     id: STEP_LEVEL,
     noBack: true,
@@ -597,7 +600,7 @@ await createARApp({
   theme: { accent: '#e8503a', accent2: '#f39a80' },
   modules: [marks, crowds],
   build(ctx) {
-    ctx.scene.add(zone.root, route.root);
+    ctx.scene.add(zone.root, route.root, signs.root);
     guide = createGuide(ctx.overlay, (open) => {
       // A card owns the screen: taps close it and place nothing.
       ctx.setCapture('zd-guide', open);
@@ -629,6 +632,7 @@ await createARApp({
   onFrame(ctx, frame) {
     const timeS = frame.timeMs / 1000;
     zone.update(timeS, phase === 'evacuate');
+    signs.update(timeS);
     route.update(
       timeS,
       phase === 'evacuate',

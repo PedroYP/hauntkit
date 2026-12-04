@@ -192,7 +192,7 @@ export {
   occlusionBiasM,
 } from './depth/rules.ts';
 export type { DepthStatus } from './depth/rules.ts';
-export type { CandidateInfo, FarGuard, FarVerdict, SurfaceWanted } from './app.ts';
+export type { AimOptions, CandidateInfo, FarGuard, FarVerdict, SurfaceWanted } from './app.ts';
 export { farBlockedByDepth, farHit, FAR, farUncertaintyM, farWords } from './places/far.ts';
 export type { FarHit } from './places/far.ts';
 export {

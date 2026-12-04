@@ -11,6 +11,7 @@ import {
   CanvasTexture,
   CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -317,6 +318,74 @@ export function createRoute(): RouteView {
         m.ring.opacity = passed ? 0.2 : isNext ? 1 : 0.6;
         m.dot.opacity = passed ? 0.25 : 0.9;
       });
+    },
+  };
+}
+
+export interface SignsView {
+  readonly root: Group;
+  /** One sign per point (world, on the floor). */
+  set(points: readonly Vec3[]): void;
+  update(timeS: number): void;
+}
+
+/** Height of a sign's arrow tip above the floor: at eye level it shows across a room. */
+const SIGN_TIP_M = 0.75;
+
+/**
+ * Safe-spot signs, big enough to see across a room (FN-036 follow-up: the pins alone were
+ * hard to notice): a green ring on the floor, a faint light column and a green arrow that
+ * floats above it, pointing down and bobbing.
+ */
+export function createSafeSigns(colour: string): SignsView {
+  const root = new Group();
+  root.name = 'zd-safe-signs';
+  const tint = new Color(colour);
+  const ringGeometry = new RingGeometry(0.26, 0.32, 56);
+  const discGeometry = new CircleGeometry(0.26, 56);
+  const headGeometry = new ConeGeometry(0.11, 0.2, 24).rotateX(Math.PI).translate(0, 0.1, 0);
+  const shaftGeometry = new CylinderGeometry(0.035, 0.035, 0.24, 16).translate(0, 0.32, 0);
+  const beamGeometry = new CylinderGeometry(0.05, 0.05, SIGN_TIP_M, 16, 1, true).translate(
+    0,
+    SIGN_TIP_M / 2,
+    0,
+  );
+  const ringMat = glow(0.9);
+  ringMat.color.copy(tint);
+  const discMat = glow(0.18);
+  discMat.color.copy(tint);
+  const beamMat = glow(0.16);
+  beamMat.color.copy(tint);
+  // The arrow is opaque so it shows against a bright window too.
+  const arrowMat = new MeshBasicMaterial({ color: tint });
+  let signs: { arrow: Group; phase: number }[] = [];
+
+  return {
+    root,
+    set(points) {
+      root.clear();
+      signs = points.map((p, i) => {
+        const g = new Group();
+        g.position.set(p[0], p[1] + LIFT_M, p[2]);
+        const arrow = new Group();
+        arrow.add(new Mesh(headGeometry, arrowMat), new Mesh(shaftGeometry, arrowMat));
+        arrow.position.y = SIGN_TIP_M;
+        g.add(
+          flat(new Mesh(discGeometry, discMat)),
+          flat(new Mesh(ringGeometry, ringMat)),
+          new Mesh(beamGeometry, beamMat),
+          arrow,
+        );
+        root.add(g);
+        return { arrow, phase: i * 0.9 };
+      });
+    },
+    update(timeS) {
+      ringMat.opacity = 0.7 + 0.3 * Math.sin(timeS * 3);
+      for (const s of signs) {
+        s.arrow.position.y = SIGN_TIP_M + 0.06 * Math.sin(timeS * 2.4 + s.phase);
+        s.arrow.rotation.y = timeS * 0.8 + s.phase;
+      }
     },
   };
 }

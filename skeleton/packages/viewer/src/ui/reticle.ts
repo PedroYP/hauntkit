@@ -32,6 +32,8 @@ export interface Reticle {
   ): void;
   setColors(horizontal: string, vertical: string): void;
   setKindColours(colours: Partial<Record<VisibleKind, string>>): void;
+  /** One colour for the ring whatever the surface (an aiming tool's own), or none. */
+  setTint(colour: string | undefined): void;
 }
 
 export function createReticle(): Reticle {
@@ -68,6 +70,7 @@ export function createReticle(): Reticle {
     wall: new Color(SURFACE_COLOURS.wall),
     side: new Color(SURFACE_COLOURS.side),
   };
+  let tint: Color | undefined;
 
   return {
     object: group,
@@ -83,12 +86,16 @@ export function createReticle(): Reticle {
       ringMaterial.opacity = far ? 0.7 : 0.95;
       group.updateMatrix();
       ringMaterial.color.copy(
-        kind
-          ? kinds[kind]
-          : candidate.orientation === 'vertical'
-            ? colors.vertical
-            : colors.horizontal,
+        tint ??
+          (kind
+            ? kinds[kind]
+            : candidate.orientation === 'vertical'
+              ? colors.vertical
+              : colors.horizontal),
       );
+    },
+    setTint(colour) {
+      tint = colour === undefined ? undefined : new Color(colour);
     },
     setColors(horizontal, vertical) {
       colors.horizontal.set(horizontal);
