@@ -1,0 +1,22 @@
+{
+  "name": "@hauntkit/drawing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HauntKit drawing to 3D: a photo of a drawing becomes a rounded model at its real size, in the browser and in Node (ADR-003, ADR-028).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hauntkit/assets": "*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

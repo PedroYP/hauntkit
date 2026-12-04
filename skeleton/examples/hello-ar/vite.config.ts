@@ -7,5 +7,9 @@ export default defineConfig({
   base: './',
   server: { host: '127.0.0.1', port: 5170, strictPort: true },
   preview: { host: '127.0.0.1', port: 5171, strictPort: true },
-  build: { target: 'es2022' },
+  // Two pages: the AR app, and the drawing page reached before AR (T12).
+  build: {
+    target: 'es2022',
+    rolldownOptions: { input: { main: 'index.html', drawing: 'drawing.html' } },
+  },
 });

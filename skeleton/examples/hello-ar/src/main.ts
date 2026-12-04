@@ -7,6 +7,7 @@
  * group (shader sway), within the quality tier's budget (T11, ADR-027).
  */
 import { creditLine, loadAsset, loadVat, type LoadedAsset, type VatClip } from '@hauntkit/assets';
+import { drawingMesh, drawingMotion, type DrawingModel } from '@hauntkit/drawing';
 import {
   createARApp,
   createCrowdModule,
@@ -27,6 +28,7 @@ import {
 } from 'three';
 import en from './locales/en.json';
 import es from './locales/es.json';
+import { loadDrawing, modelOf } from './drawing-store.ts';
 
 const CUBE_SIZE_M = 0.1;
 const COLOURS: Record<string, string> = { orange: '#ff7a1a', blue: '#82b1ff', green: '#69f0ae' };
@@ -84,7 +86,7 @@ const cube = labelledCube();
 const ORIENTATIONS = ['portrait', 'landscape', 'any'] as const;
 const orientationParam = new URLSearchParams(location.search).get('orientation');
 const ORIENTATION = ORIENTATIONS.find((o) => o === orientationParam) ?? 'portrait';
-const MODELS = ['cube', 'ghost'] as const;
+const MODELS = ['cube', 'ghost', 'drawing'] as const;
 const CROWDS = ['none', 'ring', 'cluster'] as const;
 type CrowdId = (typeof CROWDS)[number];
 const crowdParam = new URLSearchParams(location.search).get('crowd');
@@ -100,8 +102,8 @@ const settings: {
   spin: false,
   size: 1,
   colour: 'orange',
-  // `?model=ghost` starts with the ghost (5.2).
-  model: new URLSearchParams(location.search).get('model') === 'ghost' ? 'ghost' : 'cube',
+  // `?model=ghost` starts with the ghost (5.2); `?model=drawing` with the person's drawing (T12).
+  model: MODELS.find((m) => m === new URLSearchParams(location.search).get('model')) ?? 'cube',
   // `?crowd=ring` or `?crowd=cluster` starts with ghosts around the model (T11).
   crowd: CROWDS.find((c) => c === crowdParam) ?? 'none',
 };
@@ -111,6 +113,9 @@ model.name = 'hello-model';
 model.add(cube.mesh);
 cube.mesh.position.y = CUBE_SIZE_M / 2; // pivot at the base: it rests on the surface
 let ghost: LoadedAsset | undefined;
+/** The person's drawing, rebuilt from the photo the drawing page kept (T12). */
+const storedDrawing = loadDrawing();
+let drawing: { model: DrawingModel; object: Mesh } | undefined;
 let lastLevel = -1;
 const levelAt = new Vector3();
 // Real things in front hide the cube when the phone gives depth (T08); without depth it does nothing.
@@ -135,7 +140,11 @@ const applySize = (): void => {
 applySize();
 /** The shown model's real height, for the size slider's label. */
 const modelHeightM = (): number =>
-  settings.model === 'ghost' && ghost ? ghost.manifest.sizeM.height : CUBE_SIZE_M;
+  settings.model === 'ghost' && ghost
+    ? ghost.manifest.sizeM.height
+    : settings.model === 'drawing' && drawing
+      ? drawing.model.sizeM.height
+      : CUBE_SIZE_M;
 
 await createARApp({
   manifest: {
@@ -147,6 +156,8 @@ await createARApp({
     placement: { surface: 'horizontal', footprintM: [0.2, 0.2], far: true },
     // Portrait by default; `?orientation=landscape` or `?orientation=any` tries the others (UI-13).
     orientation: ORIENTATION,
+    // The drawing page, before AR: photographing a drawing during AR would end the session.
+    links: [{ label: 'app.drawing.open.label', href: './drawing.html', icon: '✏️' }],
   },
   strings: { en, es },
   modules: [depth, marks, space, crowds],
@@ -155,8 +166,38 @@ await createARApp({
     const show = (id: ModelId): void => {
       settings.model = id;
       model.clear();
-      model.add(id === 'ghost' && ghost ? ghost.object : cube.mesh);
+      model.add(
+        id === 'ghost' && ghost
+          ? ghost.object
+          : id === 'drawing' && drawing
+            ? drawing.object
+            : cube.mesh,
+      );
     };
+    // The drawing rebuilds in about a second; until then the cube stands in.
+    const drawingLoad = storedDrawing
+      ? modelOf(storedDrawing).then(
+          (m) => {
+            if (m.levels.length === 0) throw new Error(m.problems.join(', '));
+            drawing = { model: m, object: drawingMesh(m, 0) };
+            ctx.events.push('drawing-loaded', {
+              triangles: m.levels.map((l) => l.triangles),
+              heightM: m.sizeM.height,
+            });
+            if (settings.model === 'drawing') show('drawing');
+            return drawing;
+          },
+          (e: unknown) => {
+            ctx.events.push('drawing-failed', { reason: String(e) });
+            if (settings.model === 'drawing') {
+              show('cube');
+              ctx.ui.notice('app.model.drawingFailed.toast');
+            }
+            return undefined;
+          },
+        )
+      : Promise.resolve(undefined);
+    if (settings.model === 'drawing' && !storedDrawing) settings.model = 'cube';
     // The ghost loads in the background; its least detailed level is enough to show it.
     const startedMs = performance.now();
     const ghostLoad = loadAsset(GHOST_URL).then(
@@ -189,8 +230,16 @@ await createARApp({
     );
     // Nothing in silence: choosing the ghost before it arrives says so, and so does a failure.
     const choose = (id: ModelId): void => {
+      if (id === 'drawing') {
+        settings.model = 'drawing';
+        if (drawing) show('drawing');
+        else void drawingLoad.then((d) => d && settings.model === 'drawing' && show('drawing'));
+        void refreshCrowd();
+        return;
+      }
       if (id === 'cube' || ghost) {
         show(id);
+        void refreshCrowd();
         return;
       }
       settings.model = 'ghost';
@@ -221,6 +270,39 @@ await createARApp({
       settings.crowd = id;
       crowds.get(CROWD_ID)?.remove();
       if (id === 'none') return;
+      // With the person's drawing shown, the crowd is made of it: zombies from a drawing.
+      if (settings.model === 'drawing') {
+        const d = await drawingLoad;
+        if (settings.crowd !== id || !d) return;
+        const source = drawingMesh(d.model, 1);
+        crowds.add({
+          id: CROWD_ID,
+          source,
+          ground: 'floor',
+          formation:
+            id === 'ring'
+              ? {
+                  kind: 'ring',
+                  count: 12,
+                  spacingM: Math.max(0.25, d.model.sizeM.width * 1.2),
+                  facing: 'center',
+                  seed: 7,
+                }
+              : {
+                  kind: 'cluster',
+                  count: 60,
+                  spacingM: Math.max(0.22, d.model.sizeM.width * 1.1),
+                  facing: 'random',
+                  scaleJitter: 0.15,
+                  seed: 11,
+                },
+          motion:
+            id === 'ring'
+              ? { kind: 'vat', clip: drawingMotion(d.model, 1, 'shamble') }
+              : { kind: 'sway' },
+        });
+        return;
+      }
       if (!ghost && chosen) ctx.ui.notice('app.crowd.loading.toast');
       const asset = await ghostLoad;
       const clip = asset ? await clipFor(asset) : undefined;
@@ -259,6 +341,9 @@ await createARApp({
       );
     };
     if (settings.crowd !== 'none') void showCrowd(settings.crowd, false);
+    /** A new model brings a crowd of its own kind. */
+    const refreshCrowd = (): Promise<void> =>
+      settings.crowd === 'none' ? Promise.resolve() : showCrowd(settings.crowd, false);
     const crowdLevel = () => ({
       id: 'hello-crowd',
       title: 'app.crowd.title',
@@ -280,14 +365,20 @@ await createARApp({
       legend: () =>
         settings.model === 'ghost' && ghost
           ? ctx.i18n.t('app.model.credit.legend', { line: creditLine(ghost.credit) })
-          : ctx.i18n.t('app.model.cubeCredit.legend'),
+          : settings.model === 'drawing'
+            ? ctx.i18n.t('app.model.drawingCredit.legend')
+            : ctx.i18n.t('app.model.cubeCredit.legend'),
       items: [
         {
           type: 'options' as const,
           label: 'app.model.label',
           value: () => settings.model,
-          choices: MODELS.map((m) => ({ value: m, label: `app.model.${m}.label` })),
-          onChoose: (value: string) => choose(value === 'ghost' ? 'ghost' : 'cube'),
+          // "Mi dibujo" only once the drawing page kept one.
+          choices: MODELS.filter((m) => m !== 'drawing' || storedDrawing).map((m) => ({
+            value: m,
+            label: `app.model.${m}.label`,
+          })),
+          onChoose: (value: string) => choose(MODELS.find((m) => m === value) ?? 'cube'),
         },
       ],
     });
@@ -385,6 +476,11 @@ await createARApp({
     ctx.ui.edge.track('hello-cube', {
       label: 'app.cube.label',
       position: () => (cube.mesh.parent ? cube.mesh.getWorldPosition(world) : undefined),
+    });
+    ctx.ui.edge.track('hello-drawing', {
+      label: 'app.model.drawing.label',
+      position: () =>
+        drawing && drawing.object.parent ? drawing.object.getWorldPosition(world) : undefined,
     });
     ctx.ui.edge.track('hello-ghost', {
       label: 'app.model.ghost.label',

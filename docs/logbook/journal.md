@@ -1076,3 +1076,31 @@ FN-032 records the tests.
 **Evidence:** decision only; the CI shards are verified by the next run.
 
 **Next.** T12 (instant drawing to 3D in the browser).
+
+## 2026-12-04 · T12 · Instant drawing to 3D in the browser
+
+**What happened.** A photo of a drawing on paper now becomes a rounded 3D model at its real size, in the browser, for free. That model can be placed in AR, and a crowd can be made of it.
+
+**Decisions.** ADR-028; rules DW-01 to DW-05; the drawing spec.
+
+- **Finding the drawing:** ink is what is darker than the local paper colour by more than Otsu's threshold, so a shadow across the sheet is not ink. A closed outline gives a solid shape, and only the largest piece is kept.
+- **Shape:** Poisson inflation, h = √(2u), so each part is about as thick as it is wide (as in Ink-and-Ray and Monster Mash). The front, the back and a wall along the outline make the mesh closed.
+- **The asset contract by construction:** the declared height is exact, the base's centre is at the origin, and the drawing faces +Z. The validator's own checks pass at every level.
+- **Colours from the drawing:** the front is the photo; the back is the photo blurred, which keeps the colours and loses the face. The first screenshots showed paper-coloured stripes on the sides, so the wall now reads its colour from just inside the outline.
+- **Before AR:** the drawing page is reached from the start screen (`links` in the manifest), because the camera app would end an AR session. The link keeps the chosen language; the first e2e run caught it opening in English.
+- **Zombies from a drawing:** the VAT bake moved to the asset contract, so the browser bakes the `shamble` loop for the drawing's lighter level.
+
+**What was done.**
+
+- The `@hauntkit/drawing` package, with 8 unit and property tests: segmentation, inflation, mesh, texture, problems, the manifest, and the three.js helpers.
+- hello-ar: `drawing.html`, "Mi dibujo" in Settings › Modelo, a crowd of the drawing, and `drawing.spec.ts` (3 tests).
+
+**Numbers (measured on desktop).**
+
+- A 600 × 800 figure becomes a model in about 0.3 s, with 10,400 and 1,696 triangles.
+- By step, on a 1,024 × 960 photo: segmentation 83 ms, inflation 32 ms, mesh 49 ms, texture 192 ms. A blur with running sums cut the texture from 726 ms.
+- A crowd of 12 of the drawing costs 1 draw call.
+
+**Evidence:** verified on desktop. On the phone, **not verified** yet (drawing task 7, FN-035).
+
+**Next.** The phone check with a real drawing, then T13 (Studio, reduced).

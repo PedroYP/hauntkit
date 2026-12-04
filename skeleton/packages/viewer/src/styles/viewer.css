@@ -108,9 +108,20 @@ body[data-platform='emulated'] .hk-overlay {
   color: var(--hk-danger);
 }
 
-.hk-start__languages {
+.hk-start__languages,
+.hk-start__links {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Links styled as buttons: the same 44 px target. */
+a.hk-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 .hk-button {

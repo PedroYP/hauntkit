@@ -69,6 +69,21 @@ export const manifestSchema = z
      * the phone first. `any` follows the phone. In landscape the bar is a side column.
      */
     orientation: z.enum(['portrait', 'landscape', 'any']).default('portrait'),
+    /**
+     * Pages of the app reachable from the start screen, before AR starts (for example the
+     * drawing page): at most 3, relative to the app or https. A link during AR would end it.
+     */
+    links: z
+      .array(
+        z.strictObject({
+          /** i18n key of the link's label. */
+          label: z.string().min(1),
+          href: z.string().regex(/^(\.{0,2}\/|https:\/\/)/, 'must be relative or https'),
+          icon: z.string().max(4).optional(),
+        }),
+      )
+      .max(3)
+      .default([]),
   })
   .superRefine((m, ctx) => {
     const both = m.capabilities.required.filter((c) => m.capabilities.optional.includes(c));

@@ -11,7 +11,7 @@ Each rule has:
 - **Verified by**: the test or measurement that checks it, with its status: **verified** (an automated test or a session we ran), **measured** (with the number) or **not verified**.
 - **Derby Dozen**: the heuristic of the Derby Dozen checklist the rule belongs to (Derby, Aros, Chaparro 2025, https://doi.org/10.3389/frvir.2025.1700915; the 11 categories of the 2022 checklist on p. 2, plus Privacy, added on p. 3). The evaluation in task 30 uses these categories.
 
-Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `PL-` marks, spaces and far placement (from task 9), `AS-` assets (from task 10), `CR-` crowds (from task 11), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
+Prefixes: `UI-` interface, `TR-` surfaces, tracking and recovery (from task 6), `PL-` marks, spaces and far placement (from task 9), `AS-` assets (from task 10), `CR-` crowds (from task 11), `DW-` drawing to 3D (from task 12), `SF-` safety in physical spaces (from task 20). Sources are annotated in [docs/logbook/sources.md](../../docs/logbook/sources.md); field notes (`FN-NNN`) are in [docs/logbook/field-notes.md](../../docs/logbook/field-notes.md).
 
 To add a rule: give it the next free ID, a source, the code that enforces it and a test that verifies it. A rule without a verification is a proposal, not a rule; list it under [Planned](#planned).
 
@@ -61,6 +61,11 @@ To add a rule: give it the next free ID, a source, the code that enforces it and
 | CR-01 | A crowd costs the same draw calls at any size; members keep their spacing                    | C1 to C4; `crowds.spec.ts`                           |
 | CR-02 | The quality tier sets how many members show, and hiding them is announced                    | C5; `crowds.spec.ts`                                 |
 | CR-03 | Members move in the vertex shader, never in step; a baked animation fits its model           | C6, AS8, AS9; `crowds.spec.ts`                       |
+| DW-01 | The drawing is found on uneven paper, and only the drawing                                   | DW1; `drawing.spec.ts`                               |
+| DW-02 | Each part is about as thick as it is wide; the person may set the thickness                  | DW4; `drawing.spec.ts`                               |
+| DW-03 | A drawn model follows the asset contract by construction, at every level                     | DW2, DW3, DW5; `drawing.spec.ts`                     |
+| DW-04 | The colours are the person's drawing; the back keeps them without the face                   | `drawing.test.ts`                                    |
+| DW-05 | Every problem the person can fix is named, before AR                                         | `drawing.test.ts`; `drawing.spec.ts`                 |
 
 Test files: [`packages/viewer/src/ui/ui-logic.test.ts`](../packages/viewer/src/ui/ui-logic.test.ts), [`packages/viewer/src/placement.test.ts`](../packages/viewer/src/placement.test.ts), [`packages/viewer/src/config.test.ts`](../packages/viewer/src/config.test.ts), [`examples/hello-ar/e2e/layout.spec.ts`](../examples/hello-ar/e2e/layout.spec.ts), [`examples/hello-ar/e2e/stages.spec.ts`](../examples/hello-ar/e2e/stages.spec.ts). The layout tests run in Edge through Playwright at 360 × 780, 393 × 852 and 412 × 915 CSS px, in English and Spanish.
 
@@ -430,6 +435,48 @@ Every model an app places comes with an `asset.json` file (ADR-024). The contrac
 - **Enforced by:** `swayOffset` and `crowdMaterial` in [`crowd/motion.ts`](../packages/viewer/src/crowd/motion.ts); `vatLayout`, `vatTexel`, `vatFrame` in [`assets/src/vat.ts`](../packages/assets/src/vat.ts); `checkAnimations` in `check.ts`; `loadVat`; `bakeVat` in `tools/cli/src/vat.ts`.
 - **Verified by:** C6 in `crowd.test.ts`; AS8 and AS9 in `assets.test.ts`; `crowds.spec.ts` (the ring and the group change the picture between two frames, a scene without a crowd does not; members on the floor under a model on its table). **Verified** on desktop.
 - **Derby Dozen:** Integration of Physical & Virtual Worlds; Device Maintainability.
+
+## Drawing to 3D (DW, task 12)
+
+### DW-01 · The drawing is found on uneven paper, and only the drawing
+
+- **Rule:** ink is what is darker than the local paper colour (the brightest value within 1/12 of the image) by more than Otsu's threshold, at least 30 of 255. Lines are closed over gaps of about 4 px. The drawing is everything the photo's edge cannot reach, so a closed outline gives a solid shape. Only the largest piece is kept. A cut-out with transparency uses its alpha.
+- **Why:** a sheet in a photo darkens from one side to the other, and a fixed threshold would take the shadow for ink. Otsu (1979) picks the threshold that best separates two classes. Children draw outlines as often as fills. The window and the closing radius are ours.
+- **Enforced by:** `segmentDrawing` in [`drawing/src/segment.ts`](../packages/drawing/src/segment.ts).
+- **Verified by:** DW1 in `drawing.test.ts` (random ellipses, outlined or filled, under a 45-level shadow: IoU > 0.9; a stray dot left out; alpha used); `drawing.spec.ts` (a figure on a shaded sheet). **Verified** on desktop; on the phone, **not verified** yet.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### DW-02 · Each part is about as thick as it is wide; the person may set the thickness
+
+- **Rule:** the silhouette is inflated by solving ∇²u = −1 inside it (u = 0 outside) and taking h = √(2u): a strip of width W gets a half circle of radius W / 2. With one view the person sets the real height, and the thickness from 30 to 150 % of the round one (ADR-004).
+- **Why:** one view cannot give depth, so a prior is needed; round cross-sections are the usual one (Teddy, Igarashi et al. 1999; Ink-and-Ray, Sýkora et al. 2014; Monster Mash, Dvorožňák et al. 2020). ADR-004 asks for the height always, and for the thickness when there is one view.
+- **Enforced by:** `inflate` in [`drawing/src/inflate.ts`](../packages/drawing/src/inflate.ts); the sliders of hello-ar's drawing page.
+- **Verified by:** DW4 (a body 20 cells wide is more than 3 times thicker than an arm 4 cells wide; the arm's half-thickness is between 1.8 and 2.6 cells); `drawing.spec.ts` (150 % gives 1.5 times the thickness). **Verified** on desktop.
+- **Derby Dozen:** User Interaction.
+
+### DW-03 · A drawn model follows the asset contract by construction, at every level
+
+- **Rule:** the model is closed: a front, a back, and a wall along the outline. It is at the declared height exactly, its base's centre at the origin, the drawing facing +Z (AS-01). Its main level stays within 50,000 triangles. A lighter level for crowds has the same width, height and depth. The same photo gives the same model.
+- **Why:** the rest of the kit (placement, crowds, the validator) relies on the contract (ADR-024). Closed meshes shade and occlude correctly.
+- **Enforced by:** `buildMesh` in [`drawing/src/mesh.ts`](../packages/drawing/src/mesh.ts); `drawingToModel` in `drawing.ts`.
+- **Verified by:** DW2 (every welded edge in two triangles), DW3 (the validator's `checkScale` and `checkPivot` find nothing at any level), DW5; `drawing.spec.ts` (a 30 cm model stands 30 cm tall in the 3D view). **Verified** on desktop.
+- **Derby Dozen:** Device Maintainability.
+
+### DW-04 · The colours are the person's drawing; the back keeps them without the face
+
+- **Rule:** the front shows the photo of the drawing, with its colours spread past the outline so no paper shows at the edges. The back shows the same photo blurred (5 % of its size), so it keeps the colours but not the eyes. The sides read the drawing 1.5 cells inside the outline. One atlas of at most 1024 × 512 px.
+- **Why:** ADR-003 keeps the child's drawing recognisable: colours come from the drawing, never from a model's guess. A face on the back would be wrong for most figures. The numbers are ours (the first screenshots had paper-coloured stripes on the sides).
+- **Enforced by:** `drawingAtlas` and `blur` in [`drawing/src/texture.ts`](../packages/drawing/src/texture.ts); the UVs of `buildMesh`.
+- **Verified by:** `drawing.test.ts` (the front surface uses the left half of the atlas; the middle of the texture is the drawing's green). **Verified** on desktop.
+- **Derby Dozen:** Integration of Physical & Virtual Worlds.
+
+### DW-05 · Every problem the person can fix is named, before AR
+
+- **Rule:** the drawing page names, in one line with what to do: no drawing found, the drawing touching the photo's edge, a drawing too small, faint lines, an unreadable photo, storage that refused it. "Verlo en AR" stays disabled until there is a model. The page is reached from the start screen, before AR, so the camera app never ends a session; its link keeps the chosen language.
+- **Why:** nothing in silence; a photo the app cannot use must say why. On Android, opening the camera or the file picker takes Chrome out of the AR session.
+- **Enforced by:** `drawingProblems` in `drawing.ts`; [`examples/hello-ar/src/drawing-page.ts`](../examples/hello-ar/src/drawing-page.ts); `links` in the manifest and the start screen.
+- **Verified by:** `drawing.test.ts` (blank paper, a cut-off drawing); `drawing.spec.ts` (blank paper named, AR disabled; the link from the start screen keeps Spanish). **Verified** on desktop.
+- **Derby Dozen:** Feedback; Help & Documentation.
 
 ## Planned
 

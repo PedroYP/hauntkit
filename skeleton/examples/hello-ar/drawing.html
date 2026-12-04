@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b12" />
+    <title>hello-ar · drawing to 3D</title>
+    <style>
+      /* A page before AR: full screen is allowed, and it scrolls on short screens. */
+      .hk-drawing {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+        box-sizing: border-box;
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      .hk-drawing__input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .hk-drawing__pick {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      .hk-drawing__status {
+        white-space: normal;
+      }
+      .hk-drawing__views {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .hk-drawing__photo,
+      .hk-drawing__view {
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        object-fit: contain;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .hk-drawing__slider .hk-slider__input {
+        flex: 1 1 auto;
+        width: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="hk-drawing" class="hk-drawing"></main>
+    <script type="module" src="./src/drawing-page.ts"></script>
+  </body>
+</html>

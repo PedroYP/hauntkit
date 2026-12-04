@@ -116,6 +116,20 @@ export function renderStartScreen(ctx: ARAppContext, actions: StartScreenActions
         actions.onStart();
       });
       screen.appendChild(start);
+      // The app's own pages, before AR (for example its drawing page).
+      if (ctx.manifest.links.length > 0) {
+        const links = el('div', 'hk-start__links');
+        for (const link of ctx.manifest.links) {
+          const a = el('a', 'hk-button hk-button--small hk-start__link');
+          // The app's own pages keep the language the person chose.
+          a.href = link.href.startsWith('https://')
+            ? link.href
+            : `${link.href}${link.href.includes('?') ? '&' : '?'}lang=${encodeURIComponent(ctx.i18n.lang)}`;
+          a.textContent = `${link.icon ? `${link.icon} ` : ''}${t(link.label)}`;
+          links.appendChild(a);
+        }
+        screen.appendChild(links);
+      }
     }
 
     const langs = el('div', 'hk-start__languages');

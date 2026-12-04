@@ -1,0 +1,9 @@
+# Tasks: drawing to 3D in the browser (Task 12)
+
+- [x] 1. `@hauntkit/drawing` package: `image.ts`, `segment.ts` (DW1), `inflate.ts` (DW4), `mesh.ts` (DW2, DW3), `texture.ts`, `drawing.ts` (problems, levels, `drawingManifest`)
+- [x] 2. three.js helpers: `imageFromBlob` (photo orientation), `atlasTexture`, `drawingMesh`, `drawingMotion` (a crowd's shamble, ADR-027)
+- [x] 3. The VAT bake moved to the asset contract (`vat-bake.ts`), shared by the browser and `hk assets vat`
+- [x] 4. Viewer: `links` in the manifest, on the start screen, keeping the language
+- [x] 5. hello-ar: `drawing.html` and `drawing-page.ts`; "Mi dibujo" in Settings › Modelo; a crowd of the drawing; `drawing.spec.ts`
+- [x] 6. ADR-028; DW-01 to DW-05
+- [ ] 7. Phone check: a real drawing photographed with the phone, the time to build, the model in AR, a crowd of it (FN-035)

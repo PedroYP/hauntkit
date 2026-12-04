@@ -55,6 +55,7 @@ export {
   checkStrings,
   createTranslator,
   DEFAULT_LANGUAGE,
+  LANGUAGE_STORAGE_KEY,
   interpolate,
   mergeDictionaries,
   resolveLanguage,

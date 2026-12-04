@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@hauntkit/assets": "*",
+    "@hauntkit/drawing": "*",
     "@hauntkit/viewer": "*",
     "three": "0.187.0"
   }

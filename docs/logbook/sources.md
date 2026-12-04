@@ -160,6 +160,9 @@ _Monster Mash: A Single-View Approach to Casual 3D Modeling and Animation._ ACM 
 
 _A Method for Animating Children's Drawings of the Human Figure._ ACM TOG 42(3), pp. 1–15. https://doi.org/10.1145/3592788 (figure detection and pose on amateur drawings; code and weights MIT, per the repository).
 
+- Otsu, N. (1979). _A Threshold Selection Method from Gray-Level Histograms._ IEEE Transactions on Systems, Man, and Cybernetics 9(1), pp. 62–66. https://doi.org/10.1109/TSMC.1979.4310076 (**not verified** in Crossref). The threshold that maximises the variance between two classes of a histogram. **Applied:** `otsu` in `skeleton/packages/drawing/src/segment.ts` (DW-01).
+- Sýkora, D., Kavan, L., Čadík, M., et al. (2014). _Ink-and-Ray: Bas-Relief Meshes for Adding Global Illumination Effects to Hand-Drawn Characters._ ACM TOG 33(2), article 16. https://doi.org/10.1145/2591011 (**not verified** in Crossref). Inflating a drawn region by solving a Poisson equation and taking a square root, for round cross-sections. **Applied:** `inflate` in `skeleton/packages/drawing/src/inflate.ts` (DW-02, ADR-028).
+
 ### Laurentini (1994)
 
 _The Visual Hull Concept for Silhouette-Based Image Understanding._ IEEE TPAMI 16(2), pp. 150–162. https://doi.org/10.1109/34.273735 (ADR-004).
