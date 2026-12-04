@@ -125,8 +125,8 @@ test('members move, and stand on the floor under the model on its table (CR-03)'
       page.evaluate(
         () => (window as unknown as Hk).__hk.events().filter((e) => e.type === 'quality').length,
       );
-    let a = Buffer.alloc(0);
-    let b = Buffer.alloc(0);
+    let a: Buffer = Buffer.alloc(0);
+    let b: Buffer = Buffer.alloc(0);
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const before = await qualitySteps();
       a = await page.screenshot({ clip: scene });
