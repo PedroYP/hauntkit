@@ -35,6 +35,8 @@ const state = (page: Page) => page.evaluate(() => (window as unknown as Hk).__hk
 test('emulated room: surfaces are classified, shown, corrected and used for placement', async ({
   page,
 }) => {
+  // CI (software WebGL) took 27 to 42 s for this test (2026-12-04), near the 60 s default.
+  test.setTimeout(150_000);
   await page.goto('/?emulate&lang=en');
   await expect(page.getByRole('button', { name: 'Start AR' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Start AR' }).click();
@@ -136,7 +138,8 @@ const lookDown = (page: Page, deg: number): Promise<void> =>
 test('Relocate keeps surfaces and corrections; the Surfaces section reviews them with the content placed (FN-022)', async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  // CI (software WebGL) took 1.2 to 1.9 min for this test (2026-12-04): 300 s.
+  test.setTimeout(300_000);
   await page.goto('/?emulate&lang=en');
   await page.getByRole('button', { name: 'Start AR' }).click();
   await expect.poll(async () => (await state(page)).stage, { timeout: 20_000 }).toBe('scanning');

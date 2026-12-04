@@ -979,6 +979,8 @@ FN-032 records the tests.
 
 **Numbers.** At 852 × 393 in Spanish the root column is 111 px wide, 13 % of the width (**measured** in the emulator). 226 unit and property tests pass (152 in the viewer), and all 40 e2e tests pass one spec at a time.
 
+**CI got slower, not the viewer.** After this change, CI's e2e step took 665 to 757 s, against 444 to 483 s before, on the same runner image. Every test slowed, including 3D-view tests that run before the new spec. The dimmer test then hit its 150 s limit. Locally, with software WebGL as on CI, the frame rate is the same before and after the change: 10 fps in the emulator and 42 to 45 fps in the 3D view (**measured**, two runs each). We raised the limits of the long emulator tests: dimmer and Relocate to 300 s, marks to 420 s, two others to 150 s.
+
 **Evidence:** verified on desktop with Playwright. Chrome's lock and the layout on the phone are **not verified** yet (viewer-ui task 15).
 
 **Next.** The phone check of the gear and of orientation, when the phone is connected; then T11 (crowds).

@@ -70,8 +70,8 @@ test('marks are added and undone; a saved space brings them back in a new sessio
   page,
 }) => {
   // Two sessions, nine aims and a refused pair: with software WebGL (CI) the page runs at
-  // about 10 frames per second, and the test took more than 3 minutes there.
-  test.setTimeout(300_000);
+  // about 10 frames per second. CI took 2.2 to 3.6 min for this test (2026-12-04): 420 s.
+  test.setTimeout(420_000);
   await page.goto('/?emulate&lang=en');
   await page.evaluate(() => window.localStorage.removeItem('hk.space.hello-ar.room'));
   await startAr(page);

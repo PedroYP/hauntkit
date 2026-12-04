@@ -38,6 +38,8 @@ test('language switch repaints the intro', async ({ page }) => {
 });
 
 test('emulated AR: scan, see a candidate, tap to place, exit', async ({ page }) => {
+  // CI (software WebGL) took 22 to 41 s for this test (2026-12-04), near the 60 s default.
+  test.setTimeout(150_000);
   await page.goto('/?emulate&lang=en');
   await expect(page.getByRole('button', { name: 'Start AR' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Start AR' }).click();
@@ -67,8 +69,8 @@ test('the camera dimmer: in the settings column, three steps, never while scanni
   page,
 }) => {
   // Two placements and seven presses: with software WebGL (CI) the page runs at about
-  // 10 frames per second and the test needs more than the default 60 s.
-  test.setTimeout(150_000);
+  // 10 frames per second. CI took 1.3 to 2.5 min for this test (2026-12-04): 300 s.
+  test.setTimeout(300_000);
   type Hk = {
     __hk: {
       telemetry(): { dim: number };
