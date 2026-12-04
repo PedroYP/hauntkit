@@ -959,6 +959,7 @@ FN-032 records the tests.
 - **Chrome keeps the start orientation.** We read Chromium's `XrImmersiveOverlay.java` and `ArOverlayDelegate.java`. When the AR surface is ready, Chrome locks the screen to its current orientation, and it refuses `screen.orientation.lock()` during the session. Read from the source, **not verified** on the phone yet.
 - **The lock API does not help before AR either.** It needs fullscreen, and `requestFullscreen()` consumes the tap that `requestSession()` needs.
 - **The ARCore guidelines** ask for both modes where possible, or the one best for the experience, and say to rotate the UI rather than cut the camera feed.
+- **The first university session does not settle it.** Its plan asked for the phone sideways for 10 s at 108 s. The screen read `portrait-primary 392×872` in all 143 samples. The video from 104 to 126 s does not show the phone turned, because the person was placing marks at that moment. Two phone plans are ready for the check: `orient-1-portrait-lock` and `orient-2-landscape`.
 
 **Decisions.** ADR-026; rule UI-13 added, UI-01 points to it.
 
